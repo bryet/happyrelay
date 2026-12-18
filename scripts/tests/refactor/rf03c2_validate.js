@@ -10,10 +10,10 @@ async function main(){
  const cli=path.join(run.raw,'node-config.exe');run.local('build-cli','go',['build','-o',cli,'./cmd/node']);
  const rows=[];
  function cliCase(label,args,env,expected){
-  const r=cp.spawnSync(cli,['-t','fixture','-u','http://127.0.0.1:1',...args],{cwd:run.raw,encoding:'utf8',windowsHide:true,timeout:10000,env:{...process.env,NYANPASS_PROCESS_PENDING_LIMIT:'1024',NYANPASS_PEER_PENDING_LIMIT:'128',...env}});
+  const r=cp.spawnSync(cli,['-t','fixture','-u','http://127.0.0.1:1',...args],{cwd:run.raw,encoding:'utf8',windowsHide:true,timeout:10000,env:{...process.env,HAPPYRELAY_PROCESS_PENDING_LIMIT:'1024',HAPPYRELAY_PEER_PENDING_LIMIT:'128',...env}});
   const raw=path.join(run.raw,'cli-'+rows.length+'.log');fs.writeFileSync(raw,(r.stdout||'')+(r.stderr||''));assert.equal(r.status,1,label);assert((r.stderr||'').includes(expected),label);rows.push({label,exit_code:r.status,raw:run.relative(raw),raw_sha256:sha(raw)});
  }
- for(const [flag,env]of [['process-pending-limit','NYANPASS_PROCESS_PENDING_LIMIT'],['peer-pending-limit','NYANPASS_PEER_PENDING_LIMIT']]){
+ for(const [flag,env]of [['process-pending-limit','HAPPYRELAY_PROCESS_PENDING_LIMIT'],['peer-pending-limit','HAPPYRELAY_PEER_PENDING_LIMIT']]){
   for(const value of ['0','-1','invalid'])cliCase(flag+'='+value,['-'+flag,value],{},flag+' must be a positive integer');
   cliCase(env+' invalid',[],{[env]:'0'},flag+' must be a positive integer');
   cliCase(flag+' overrides invalid environment',['-'+flag,'3','-pool-size','0'],{[env]:'invalid'},'pool-size must be an integer from 1 to 16');

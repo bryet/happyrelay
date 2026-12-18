@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"hyperrelay/internal/master/service"
+	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -40,7 +40,7 @@ func HandlePrometheusMetrics(c *gin.Context) {
 		}
 	}
 	if len(provided) == 0 || subtle.ConstantTimeCompare([]byte(provided), []byte(cfg.Token)) != 1 {
-		c.Header("WWW-Authenticate", `Bearer realm="hyperrelay-metrics"`)
+		c.Header("WWW-Authenticate", `Bearer realm="happyrelay-metrics"`)
 		c.String(http.StatusUnauthorized, "unauthorized\n")
 		return
 	}

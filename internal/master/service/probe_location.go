@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"hyperrelay/internal/master/geoip"
+	"happyrelay/internal/master/geoip"
 )
 
 var sharedIPv4 = netip.MustParsePrefix("100.64.0.0/10")

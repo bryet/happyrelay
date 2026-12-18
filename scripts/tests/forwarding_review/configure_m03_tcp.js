@@ -4,20 +4,20 @@ async function configure(size=4,mode='auto',prewarm=true){
  if(![1,2,4,8].includes(size)||!['auto','stream'].includes(mode)||typeof prewarm!=='boolean')throw Error('Invalid benchmark options');
  await checked(hosts.ingress,'python3 -',`import pathlib,json,os
 p=pathlib.Path('/etc/systemd/system/nyanpass-node.service.d/70-review-benchmark.conf')
-b=pathlib.Path('/opt/hyperrelay/review-backups/M03');b.mkdir(parents=True,exist_ok=True);os.chmod(b,0o700)
+b=pathlib.Path('/opt/happyrelay/review-backups/M03');b.mkdir(parents=True,exist_ok=True);os.chmod(b,0o700)
 original=p.read_text() if p.exists() else None
 if original is not None and not original.startswith('# nyanpass-review-M03:'):raise RuntimeError('Unrelated benchmark drop-in')
 backup=b/'benchmark-env-before.json'
 if not backup.exists():backup.write_text(json.dumps({'path':str(p),'content':original}));os.chmod(backup,0o600)
 p.parent.mkdir(parents=True,exist_ok=True)
-p.write_text('# nyanpass-review-M03: controlled benchmark options\\n[Service]\\nEnvironment="NYANPASS_TUNNEL_POOL_SIZE=${size}"\\nEnvironment="NYANPASS_QUIC_UDP_MODE=${mode}"\\nEnvironment="NYANPASS_NO_PREWARM=${prewarm?'0':'1'}"\\n')
+p.write_text('# nyanpass-review-M03: controlled benchmark options\\n[Service]\\nEnvironment="HAPPYRELAY_TUNNEL_POOL_SIZE=${size}"\\nEnvironment="HAPPYRELAY_QUIC_UDP_MODE=${mode}"\\nEnvironment="HAPPYRELAY_NO_PREWARM=${prewarm?'0':'1'}"\\n')
 `);
  await checked(hosts.ingress,'systemctl daemon-reload && systemctl restart nyanpass-node');
  return {size,mode,prewarm};
 }
 async function restore(){
  const r=await checked(hosts.ingress,'python3 -',`import pathlib,json
-b=pathlib.Path('/opt/hyperrelay/review-backups/M03/benchmark-env-before.json')
+b=pathlib.Path('/opt/happyrelay/review-backups/M03/benchmark-env-before.json')
 if b.exists():
  original=json.loads(b.read_text());p=pathlib.Path(original['path'])
  if p.exists() and not p.read_text().startswith('# nyanpass-review-M03:'):raise RuntimeError('Benchmark drop-in changed externally')

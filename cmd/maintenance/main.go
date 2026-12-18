@@ -9,9 +9,9 @@ import (
 	"os"
 	"strings"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/migration"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/migration"
+	"happyrelay/internal/master/model"
 )
 
 func main() {

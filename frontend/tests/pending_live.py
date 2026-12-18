@@ -36,7 +36,7 @@ def login(username, password):
 
 
 def show(token, route, title):
-    driver.execute_script("sessionStorage.setItem('hyperrelay.console.session', arguments[0])", token)
+    driver.execute_script("sessionStorage.setItem('happyrelay.console.session', arguments[0])", token)
     driver.get(c.ROOT + '/console/#' + route)
     driver.refresh()
     c.text(title, 'h1')
@@ -140,12 +140,12 @@ def group_status(group_id):
 
 @contextlib.contextmanager
 def node(group, outbound=False):
-    path=cfg.get('node_path','/opt/hyperrelay/reinit-20261111-d2c79c42/node')
+    path=cfg.get('node_path','/opt/happyrelay/reinit-20261111-d2c79c42/node')
     args=[path,'-u',c.ROOT,'-t',group['token'],'-state-dir',c.ARTIFACTS+'/node-'+str(group['id'])]
     if outbound:
         args+=['-o','-ws-port','28993']
     with open(Path(c.ARTIFACTS)/('node-'+str(group['id'])+'.log'),'w') as output:
-        process=subprocess.Popen(args,stdout=output,stderr=output,env=dict(os.environ,SSL_CERT_FILE='/opt/hyperrelay/security-p0/tls.crt'))
+        process=subprocess.Popen(args,stdout=output,stderr=output,env=dict(os.environ,SSL_CERT_FILE='/opt/happyrelay/security-p0/tls.crt'))
     try:
         c.wait(lambda:group_status(group['id']).get('online'),30)
         yield

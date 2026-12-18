@@ -15,15 +15,16 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/xtaci/smux"
 
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
+// ALPN values identify the happyrelay TLS protocols.
 const (
-	tlsTunnelALPN         = "hyperrelay-tls"
-	tlsSmuxV2ALPN         = "hyperrelay-tls-smux-v2"
-	tlsFastAuthALPN       = "hyperrelay-tls-fastauth"
-	tlsSmuxV2FastAuthALPN = "hyperrelay-tls-smux-v2-fastauth"
+	tlsTunnelALPN         = "happyrelay-tls"
+	tlsSmuxV2ALPN         = "happyrelay-tls-smux-v2"
+	tlsFastAuthALPN       = "happyrelay-tls-fastauth"
+	tlsSmuxV2FastAuthALPN = "happyrelay-tls-smux-v2-fastauth"
 	tlsSmuxLongRTT        = 40 * time.Millisecond
 )
 
@@ -87,16 +88,16 @@ func NewTLSTunnelClient(serverAddr string) (Client, error) {
 
 // TLSTunnelServer 出口服务端 TLS 1.3 + smux 多路复用监听器
 type TLSTunnelServer struct {
-	nativeBudget *nativebudget.Budget
-	security     *ServerSecurity
-	ownsSecurity bool
-	connections  map[net.Conn]struct{}
-	listenPort   int
-	tlsConfig    *tls.Config
-	listener     net.Listener
-	wsListener   *wsTunnelListener
-	mu           sync.Mutex
-	closed       bool
+	nativeBudget  *nativebudget.Budget
+	security      *ServerSecurity
+	ownsSecurity  bool
+	connections   map[net.Conn]struct{}
+	listenPort    int
+	tlsConfig     *tls.Config
+	listener      net.Listener
+	wsListener    *wsTunnelListener
+	mu            sync.Mutex
+	closed        bool
 	dialerFunc    func(network, addr string) (net.Conn, error)
 	inbound       *resource.InboundBudget
 	unauth        unauthTransportGate

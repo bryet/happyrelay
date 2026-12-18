@@ -111,7 +111,7 @@ export function Dashboard({ context, user }: { context: Context; user: Row }) {
   const data = stats.data
   let siteInfo: Row = {}
   try { siteInfo = jsonObject(site.data) } catch { /* Leave unavailable metadata blank. */ }
-  const title = string(siteInfo.title) || 'HyperRelay'
+  const title = string(siteInfo.title) || 'happyrelay'
   return <>
     <PageTitle title="概览" description={`${title} · 欢迎，${string(user.username)}`}>
       <a className="button primary" href="#/forward_rules">管理转发规则<ArrowUpRight size={16} /></a>
@@ -137,10 +137,10 @@ export function Dashboard({ context, user }: { context: Context; user: Row }) {
       </details>
       <details className="panel-block site-details"><summary>后端信息</summary>
         <LoadState {...system} />
-        {system.data && <dl className="details"><dt>服务</dt><dd>{string(system.data.name, 'HyperRelay')}</dd>
+        {system.data && <dl className="details"><dt>服务</dt><dd>{string(system.data.name, 'happyrelay')}</dd>
           <dt>Master 版本</dt><dd>{string(system.data.version, '—')}</dd>
           {user.admin === true && <>
-            <dt>文档</dt><dd><a className="text-link" href="https://hyperrelay.pages.dev" target="_blank" rel="noopener noreferrer">HyperRelay 文档</a></dd></>}
+            <dt>文档</dt><dd><a className="text-link" href="https://happyrelay.pages.dev" target="_blank" rel="noopener noreferrer">happyrelay 文档</a></dd></>}
         </dl>}
       </details>
     </div>

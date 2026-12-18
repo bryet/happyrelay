@@ -3,9 +3,9 @@ package forwarder
 import (
 	"context"
 	"github.com/sirupsen/logrus"
+	"happyrelay/pkg/resource"
 	"net"
 	"net/netip"
-	"hyperrelay/pkg/resource"
 	"sync"
 	"testing"
 	"time"

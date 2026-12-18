@@ -6,7 +6,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function audit(task){
  if(!/^[A-Z][0-9]{2}$/.test(task))throw Error('Invalid task');
  const dbResult=await exec(hosts.master,'python3 -',`import sqlite3,json
-c=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10)
+c=sqlite3.connect('/opt/happyrelay/master/data/data.db',timeout=10)
 q=lambda sql:c.execute(sql).fetchall()
 print(json.dumps({'users':q("select id,username from users where username like 'review_%'"),'rules':q("select id,name from forward_rules where name like 'review_%'"),'groups':q("select id,name from device_groups where name like 'review_%'"),'triggers':q("select name from sqlite_master where type='trigger'"),'pending_inbox':q('select count(*) from traffic_inboxes where applied=0')[0][0],'retained_rejections':q("select device_group_id,sequence,rejected from traffic_inboxes where rejected not in ('','[]')"),'configs':q('select id,config from device_groups where id in (10,20)'),'original_rule_ids':[x[0] for x in q('select id from forward_rules where id between 101 and 112 or id=122 order by id')]}))
 `);save(task+'-final-database-audit',dbResult);
@@ -23,14 +23,14 @@ print(json.dumps({'users':q("select id,username from users where username like '
 run=lambda args:subprocess.check_output(args,text=True).strip()
 units=run(['systemctl','list-units','--all','--state=running','--no-legend','--no-pager','nyanpass-review-*'])
 tables=run(['nft','list','tables'])
-`+(host===hosts.master?`pid=run(['systemctl','show','hyperrelay-master.service','-p','MainPID','--value'])
-active=run(['systemctl','is-active','hyperrelay-master.service'])
+`+(host===hosts.master?`pid=run(['systemctl','show','happyrelay-master.service','-p','MainPID','--value'])
+active=run(['systemctl','is-active','happyrelay-master.service'])
 `:`pid=run(['systemctl','show','${service}','-p','MainPID','--value'])
 active=run(['systemctl','is-active','${service}'])
 `)+`exe=os.readlink('/proc/'+pid+'/exe')
 binary=hashlib.sha256(open('/proc/'+pid+'/exe','rb').read()).hexdigest()
 journals=[]
-for p in pathlib.Path('/opt/hyperrelay/node/data/state').glob('*/traffic.json'):
+for p in pathlib.Path('/opt/happyrelay/node/data/state').glob('*/traffic.json'):
  j=json.loads(p.read_text());pending=j.get('pending') or {};n=sum(v['bytes'] for v in pending.get('stats',[]));b=sum(j.get('backlog',{}).values());journals.append({'sequence':j.get('sequence'),'pending_bytes':n,'backlog_bytes':b})
 print(json.dumps({'running_review_units':units,'owned_nft_tables':[t for t in tables.splitlines() if 'review' in t.lower()],'executable':exe,'sha256':binary,'active':active,'journals':journals}))
 `;
@@ -39,7 +39,7 @@ print(json.dumps({'running_review_units':units,'owned_nft_tables':[t for t in ta
  const audits=[];for(const r of results){if(r.status!=='fulfilled')throw r.reason;audits.push(r.value)}save(task+'-final-host-audits',audits);
  for(const a of audits){
   if(a.running_review_units||a.owned_nft_tables.length||a.journals.some(j=>j.pending_bytes||j.backlog_bytes))throw Error('Host cleanup incomplete: '+a.host);
-  const path=a.host===hosts.master?'release/bin/master_linux':'release/bin/node_linux';
+  const path=a.host===hosts.master?'release/bin/master_linux_amd64':'release/bin/node_linux_amd64';
   const expected=crypto.createHash('sha256').update(fs.readFileSync(path)).digest('hex');if(expected!==a.sha256)throw Error('Actual running binary mismatch: '+a.host);
  }
  const token=await login();let statuses;

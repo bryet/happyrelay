@@ -3,8 +3,8 @@ package api
 import (
 	"encoding/json"
 	"github.com/gin-gonic/gin"
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"

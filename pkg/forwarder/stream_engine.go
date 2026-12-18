@@ -13,8 +13,8 @@ import (
 
 	"github.com/pires/go-proxyproto"
 	"github.com/sirupsen/logrus"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
 const defaultProxyHeaderTimeout = 3 * time.Second
@@ -90,7 +90,7 @@ func NewStreamEngine(cfg StreamEngineConfig) *StreamEngine {
 	}
 	trusted := append([]netip.Prefix(nil), cfg.TrustedProxyCIDRs...)
 	if len(trusted) == 0 {
-		if env := strings.TrimSpace(os.Getenv("HYPERRELAY_TRUSTED_PROXY_CIDRS")); env != "" {
+		if env := strings.TrimSpace(os.Getenv("HAPPYRELAY_TRUSTED_PROXY_CIDRS")); env != "" {
 			trusted = parseTrustedProxyCIDRs(env)
 		}
 	}

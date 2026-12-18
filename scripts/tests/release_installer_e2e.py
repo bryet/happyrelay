@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-HyperRelay Release Installer, Certificate Manager & Node --ca-cert E2E Test.
+happyrelay Release Installer, Certificate Manager & Node --ca-cert E2E Test.
 
-Must run as root on an isolated Linux test host (refuses to run if /opt/hyperrelay/master/data/data.db
+Must run as root on an isolated Linux test host (refuses to run if /opt/happyrelay/master/data/data.db
 already exists so production or shared hosts cannot be overwritten).
 
 Verifies:
   1. bash -n syntax validation across the native release & installer shell scripts
   2. Fresh install via install.sh --tarball --tls-mode self-signed --tls-ip <ip>
   3. RSA-4096 signing key generation + amd64/arm64 signed node binaries & offline tarballs
-  4. hyperrelay CLI: status, pubkey, backup, reset-pass (with live login verification)
-  5. hyperrelay cert: status (IP SAN + expiry), http <-> self-signed live toggle
-  6. Real Node installation via hyperrelay-install.sh --ca-cert (strict TLS without -k,
+  4. happyrelay CLI: status, pubkey, backup, reset-pass (with live login verification)
+  5. happyrelay cert: status (IP SAN + expiry), http <-> self-signed live toggle
+  6. Real Node installation via happyrelay-install.sh --ca-cert (strict TLS without -k,
      OS CA trust store import, RSA-4096 signature verify, WSS online connection is_online=true)
   7. In-place upgrade via install.sh --tarball (preserves sentinel DB user, password, and RSA signing key)
   8. Full cleanup restoring the host to its pre-test state
@@ -66,7 +66,7 @@ def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.
         add_file(master_bin, "master", 0o755)
         add_bytes("VERSION", (version_str + "\n").encode(), 0o644)
         add_file(REPO_ROOT / "scripts/release/offline.sh", "offline.sh", 0o755)
-        add_file(REPO_ROOT / "scripts/release/hyperrelay.sh", "hyperrelay.sh", 0o755)
+        add_file(REPO_ROOT / "scripts/release/happyrelay.sh", "happyrelay.sh", 0o755)
         add_file(REPO_ROOT / "scripts/release/cert.sh", "cert.sh", 0o755)
         add_file(REPO_ROOT / "config.example.yml", "config.example.yml", 0o644)
 
@@ -84,7 +84,7 @@ def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.
             for p in docs_dir.rglob("*"):
                 if p.is_file():
                     add_file(p, "public/docs/" + p.relative_to(docs_dir).as_posix(), 0o644)
-        for f in ("hyperrelay-install.sh", "hyperrelay_config.json", "hyperrelay_update.json"):
+        for f in ("happyrelay-install.sh", "happyrelay_config.json", "happyrelay_update.json"):
             p = REPO_ROOT / "public/download" / f
             if p.exists():
                 add_file(p, f"public/download/{f}", 0o755 if f.endswith(".sh") else 0o644)
@@ -94,17 +94,17 @@ def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.
 
 def cleanup():
     subprocess.run(
-        "systemctl stop hyperrelay-node hyperrelay-master 2>/dev/null || true; "
-        "systemctl disable hyperrelay-node hyperrelay-master 2>/dev/null || true; "
-        "rm -f /etc/systemd/system/hyperrelay-node.service /etc/systemd/system/hyperrelay-master.service "
-        "/etc/systemd/system/hyperrelay-cert-renew.service /etc/systemd/system/hyperrelay-cert-renew.timer "
-        "/usr/local/bin/hyperrelay /usr/local/share/ca-certificates/hyperrelay-master.crt; "
+        "systemctl stop happyrelay-node happyrelay-master 2>/dev/null || true; "
+        "systemctl disable happyrelay-node happyrelay-master 2>/dev/null || true; "
+        "rm -f /etc/systemd/system/happyrelay-node.service /etc/systemd/system/happyrelay-master.service "
+        "/etc/systemd/system/happyrelay-cert-renew.service /etc/systemd/system/happyrelay-cert-renew.timer "
+        "/usr/local/bin/happyrelay /usr/local/share/ca-certificates/happyrelay-master.crt; "
         "update-ca-certificates --fresh >/dev/null 2>&1 || true; "
         "systemctl daemon-reload 2>/dev/null || true; "
-        "rm -rf /opt/hyperrelay/master/bin/master /opt/hyperrelay/node/bin/node /opt/hyperrelay/node/logs/node.log /opt/hyperrelay/cert.sh "
-        "/opt/hyperrelay/VERSION /opt/hyperrelay/master/config/config.yml /opt/hyperrelay/master/logs/master.log "
-        "/opt/hyperrelay/master/data /opt/hyperrelay/master/public /var/lib/hyperrelay "
-        "/etc/hyperrelay /opt/hyperrelay/master/keys /opt/hyperrelay/master/backups",
+        "rm -rf /opt/happyrelay/master/bin/master /opt/happyrelay/node/bin/node /opt/happyrelay/node/logs/node.log /opt/happyrelay/cert.sh "
+        "/opt/happyrelay/VERSION /opt/happyrelay/master/config/config.yml /opt/happyrelay/master/logs/master.log "
+        "/opt/happyrelay/master/data /opt/happyrelay/master/public /var/lib/happyrelay "
+        "/etc/happyrelay /opt/happyrelay/master/keys /opt/happyrelay/master/backups",
         shell=True,
     )
 
@@ -118,16 +118,16 @@ def main():
 
     if sys.platform != "linux" or os.geteuid() != 0:
         raise SystemExit("release_installer_e2e.py must run as root on Linux")
-    if pathlib.Path("/opt/hyperrelay/master/data/data.db").exists() or pathlib.Path("/opt/hyperrelay/data/data.db").exists():
-        raise SystemExit("Refusing to run: /opt/hyperrelay/master/data/data.db already exists on this host")
+    if pathlib.Path("/opt/happyrelay/master/data/data.db").exists() or pathlib.Path("/opt/happyrelay/data/data.db").exists():
+        raise SystemExit("Refusing to run: /opt/happyrelay/master/data/data.db already exists on this host")
 
     # 1. Syntax check the native shell scripts
     scripts = [
         REPO_ROOT / "install.sh",
         REPO_ROOT / "scripts/release/cert.sh",
-        REPO_ROOT / "scripts/release/hyperrelay.sh",
+        REPO_ROOT / "scripts/release/happyrelay.sh",
         REPO_ROOT / "scripts/release/offline.sh",
-        REPO_ROOT / "public/download/hyperrelay-install.sh",
+        REPO_ROOT / "public/download/happyrelay-install.sh",
     ]
     for sc in scripts:
         run(["bash", "-n", str(sc)])
@@ -167,25 +167,25 @@ def main():
             "--tarball", str(t1), "--tls-mode", "self-signed", "--tls-ip", host_ip,
             "--port", str(port), "--admin", "admin", "--admin-pass", "InitRelPass_2026!", "--yes",
         ])
-        assert pathlib.Path("/opt/hyperrelay/VERSION").read_text().strip() == "v1.0.0-e2e"
-        key_sha_1 = subprocess.check_output(["sha256sum", "/opt/hyperrelay/master/keys/release-signing.key"], text=True).split()[0]
+        assert pathlib.Path("/opt/happyrelay/VERSION").read_text().strip() == "v1.0.0-e2e"
+        key_sha_1 = subprocess.check_output(["sha256sum", "/opt/happyrelay/master/keys/release-signing.key"], text=True).split()[0]
 
-        st_cert = subprocess.check_output(["hyperrelay", "cert", "status"], text=True)
+        st_cert = subprocess.check_output(["happyrelay", "cert", "status"], text=True)
         assert "self-signed" in st_cert and f"IP Address:{host_ip}" in st_cert, st_cert
-        print("[PASS] 2. Fresh self-signed IP install + RSA-4096 signing + hyperrelay cert status", flush=True)
+        print("[PASS] 2. Fresh self-signed IP install + RSA-4096 signing + happyrelay cert status", flush=True)
 
         # 3. CLI commands: status, pubkey, backup, backup-cron, reset-pass + sentinel user
-        assert "v1.0.0-e2e" in subprocess.check_output(["hyperrelay", "status"], text=True)
-        assert "BEGIN PUBLIC KEY" in subprocess.check_output(["hyperrelay", "pubkey"], text=True)
-        run(["hyperrelay", "backup"])
-        run(["hyperrelay", "backup-cron", "enable", "4", "5"])
-        assert "HYPERRELAY_BACKUP_KEEP=5" in subprocess.check_output(["hyperrelay", "backup-cron", "status"], text=True)
-        run(["hyperrelay", "backup-cron", "disable"])
-        assert not pathlib.Path("/etc/cron.d/hyperrelay-backup").exists()
-        run(["hyperrelay", "reset-pass", "NewRelPass_2026!"])
+        assert "v1.0.0-e2e" in subprocess.check_output(["happyrelay", "status"], text=True)
+        assert "BEGIN PUBLIC KEY" in subprocess.check_output(["happyrelay", "pubkey"], text=True)
+        run(["happyrelay", "backup"])
+        run(["happyrelay", "backup-cron", "enable", "4", "5"])
+        assert "HAPPYRELAY_BACKUP_KEEP=5" in subprocess.check_output(["happyrelay", "backup-cron", "status"], text=True)
+        run(["happyrelay", "backup-cron", "disable"])
+        assert not pathlib.Path("/etc/cron.d/happyrelay-backup").exists()
+        run(["happyrelay", "reset-pass", "NewRelPass_2026!"])
         time.sleep(2.0)
 
-        ctx = ssl.create_default_context(cafile="/opt/hyperrelay/node/certs/master-ca.crt")
+        ctx = ssl.create_default_context(cafile="/opt/happyrelay/node/certs/master-ca.crt")
         req_login = urllib.request.Request(
             f"https://{host_ip}:{port}/api/v1/auth/login",
             json.dumps({"username": "admin", "password": "NewRelPass_2026!"}).encode(),
@@ -203,13 +203,13 @@ def main():
             context=ctx, timeout=10,
         ))["data"]
         node_token = dgs[0]["token"]
-        print("[PASS] 3. hyperrelay CLI status/pubkey/backup/reset-pass & strict TLS API login", flush=True)
+        print("[PASS] 3. happyrelay CLI status/pubkey/backup/reset-pass & strict TLS API login", flush=True)
 
-        # 4. Real Node installation via hyperrelay-install.sh --ca-cert (strict TLS, NO -k!)
+        # 4. Real Node installation via happyrelay-install.sh --ca-cert (strict TLS, NO -k!)
         run([
             "bash", "-c",
-            f"NET_MODE=1 bash <(curl --cacert /opt/hyperrelay/node/certs/master-ca.crt -fLSs 'https://{host_ip}:{port}/download/hyperrelay-install.sh') "
-            f"--ca-cert /opt/hyperrelay/node/certs/master-ca.crt -t '{node_token}' -u 'https://{host_ip}:{port}'",
+            f"NET_MODE=1 bash <(curl --cacert /opt/happyrelay/node/certs/master-ca.crt -fLSs 'https://{host_ip}:{port}/download/happyrelay-install.sh') "
+            f"--ca-cert /opt/happyrelay/node/certs/master-ca.crt -t '{node_token}' -u 'https://{host_ip}:{port}'",
         ])
         dl = time.time() + 25
         while time.time() < dl:
@@ -224,20 +224,20 @@ def main():
             raise AssertionError("Node failed to connect online over strict self-signed IP TLS")
         print("[PASS] 4. Node installed via --ca-cert (zero -k) & connected online over strict WSS", flush=True)
 
-        # 5. hyperrelay cert http <-> self-signed live toggle
-        subprocess.run(["systemctl", "stop", "hyperrelay-node"], check=False)
-        run(["hyperrelay", "cert", "http", str(port)])
+        # 5. happyrelay cert http <-> self-signed live toggle
+        subprocess.run(["systemctl", "stop", "happyrelay-node"], check=False)
+        run(["happyrelay", "cert", "http", str(port)])
         run(["curl", "-fsS", f"http://127.0.0.1:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
-        run(["hyperrelay", "cert", "self-signed", host_ip, str(port)])
-        run(["curl", "--cacert", "/opt/hyperrelay/node/certs/master-ca.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
-        print("[PASS] 5. hyperrelay cert http <-> self-signed toggle", flush=True)
+        run(["happyrelay", "cert", "self-signed", host_ip, str(port)])
+        run(["curl", "--cacert", "/opt/happyrelay/node/certs/master-ca.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
+        print("[PASS] 5. happyrelay cert http <-> self-signed toggle", flush=True)
 
         # 6. In-place upgrade preserving sentinel user, reset password, and RSA-4096 signing key
         run(["bash", str(REPO_ROOT / "install.sh"), "--tarball", str(t2), "--yes"])
-        assert pathlib.Path("/opt/hyperrelay/VERSION").read_text().strip() == "v1.0.1-e2e"
-        key_sha_2 = subprocess.check_output(["sha256sum", "/opt/hyperrelay/master/keys/release-signing.key"], text=True).split()[0]
+        assert pathlib.Path("/opt/happyrelay/VERSION").read_text().strip() == "v1.0.1-e2e"
+        key_sha_2 = subprocess.check_output(["sha256sum", "/opt/happyrelay/master/keys/release-signing.key"], text=True).split()[0]
         assert key_sha_1 == key_sha_2, "Signing private key changed during in-place upgrade!"
-        ctx2 = ssl.create_default_context(cafile="/opt/hyperrelay/node/certs/master-ca.crt")
+        ctx2 = ssl.create_default_context(cafile="/opt/happyrelay/node/certs/master-ca.crt")
         tok2 = json.load(urllib.request.urlopen(urllib.request.Request(
             f"https://{host_ip}:{port}/api/v1/auth/login",
             json.dumps({"username": "admin", "password": "NewRelPass_2026!"}).encode(),
@@ -251,7 +251,7 @@ def main():
         print("[PASS] 6. In-place upgrade preserved DB, password, and RSA-4096 signing key", flush=True)
         print("\nALL_RELEASE_INSTALLER_E2E_PASSED", flush=True)
     finally:
-        pathlib.Path("/etc/cron.d/hyperrelay-backup").unlink(missing_ok=True)
+        pathlib.Path("/etc/cron.d/happyrelay-backup").unlink(missing_ok=True)
         cleanup()
         shutil.rmtree(work, ignore_errors=True)
 

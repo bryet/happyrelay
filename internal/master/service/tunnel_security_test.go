@@ -1,9 +1,9 @@
 package service
 
 import (
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 	"testing"
 	"time"
 )

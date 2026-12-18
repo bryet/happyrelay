@@ -9,8 +9,8 @@ import (
 
 	"os"
 
-	"hyperrelay/internal/master/config"
-	"hyperrelay/pkg/apppath"
+	"happyrelay/internal/master/config"
+	"happyrelay/pkg/apppath"
 )
 
 var (
@@ -78,7 +78,7 @@ func NormalizeTelegramBotUsername(raw string) (string, error) {
 		return "", nil
 	}
 	if !telegramBotUsernamePattern.MatchString(value) {
-		return "", errors.New("Telegram Bot 用户名格式无效，请填写如 @OurHyperRelayBot")
+		return "", errors.New("Telegram Bot 用户名格式无效，请填写如 @OurhappyrelayBot")
 	}
 	return value, nil
 }
@@ -101,7 +101,7 @@ func (s *configService) DefaultValue(key string) string {
 	switch key {
 	case "site_info":
 		defaultInfo := map[string]interface{}{
-			"title":                        "HyperRelay",
+			"title":                        "happyrelay",
 			"allow_register":               false,
 			"allow_single_tunnel":          true,
 			"register_captcha_policy":      0,

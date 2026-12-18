@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 )
 
 // Resource/lifecycle tests inspect the transport beneath optional observation.

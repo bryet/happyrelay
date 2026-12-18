@@ -20,55 +20,55 @@ const [inPort, outPort, serverPort] = Array.from({ length: 3 }, (_, index) => {
     if (index === 0) return crypto.randomInt(23000, 31000);
     return crypto.randomInt(31000 + index * 6000, 37000 + index * 6000);
 });
-const rateMbps = Number(process.env.NYANPASS_BENCH_FIXED_MBPS || 0);
-const udpMode = process.env.NYANPASS_BENCH_UDP_MODE || "";
+const rateMbps = Number(process.env.HAPPYRELAY_BENCH_FIXED_MBPS || 0);
+const udpMode = process.env.HAPPYRELAY_BENCH_UDP_MODE || "";
 if (udpMode && !["auto", "stream"].includes(udpMode)) throw new Error("invalid UDP mode");
 if (!Number.isSafeInteger(rateMbps) || rateMbps < 0 || rateMbps % 4 !== 0) {
-    throw new Error("NYANPASS_BENCH_FIXED_MBPS must be a positive multiple of four");
+    throw new Error("HAPPYRELAY_BENCH_FIXED_MBPS must be a positive multiple of four");
 }
 const allPairs = ["go-go", "rust-go", "go-rust", "rust-rust"];
-const pairs = process.env.NYANPASS_BENCH_PAIRS?.split(",") || (rateMbps ? ["go-go", "rust-rust"] : allPairs);
+const pairs = process.env.HAPPYRELAY_BENCH_PAIRS?.split(",") || (rateMbps ? ["go-go", "rust-rust"] : allPairs);
 const allWindows = [
     { streams: 1, reverse: false },
     { streams: 1, reverse: true },
     { streams: 4, reverse: false },
     { streams: 4, reverse: true },
 ];
-const scenarios = process.env.NYANPASS_BENCH_CASES?.split(",");
+const scenarios = process.env.HAPPYRELAY_BENCH_CASES?.split(",");
 const windows = allWindows.filter(work => !scenarios || scenarios.includes((work.reverse ? "r" : "f") + work.streams));
 if (!pairs.every(pair => allPairs.includes(pair)) || !windows.length || (scenarios && windows.length !== scenarios.length)) {
     throw new Error("invalid pair list or TCP scenarios (f1,r1,f4,r4)");
 }
 const omit = 2;
 const duration = 8;
-const memory = process.env.NYANPASS_BENCH_MEMORY === "1";
+const memory = process.env.HAPPYRELAY_BENCH_MEMORY === "1";
 if (udpMode && (memory || rateMbps)) throw new Error("choose one benchmark mode");
-const udpRates = process.env.NYANPASS_BENCH_UDP_PPS?.split(",").map(Number) || [5000, 15000];
+const udpRates = process.env.HAPPYRELAY_BENCH_UDP_PPS?.split(",").map(Number) || [5000, 15000];
 if (!udpRates.every(pps => Number.isInteger(pps) && pps >= 1000 && pps <= 30000)) throw new Error("invalid UDP PPS");
 const udpWindows = [64, 1400].flatMap(size => udpRates.map(pps => ({ size, pps })));
-const variants = process.env.NYANPASS_BENCH_VARIANTS?.split(",");
+const variants = process.env.HAPPYRELAY_BENCH_VARIANTS?.split(",");
 const candidateVars = {
-    w8: ["NYANPASS_QUIC_SEND_WINDOW_MIB=8"],
-    w16: ["NYANPASS_QUIC_SEND_WINDOW_MIB=16"],
-    w32: ["NYANPASS_QUIC_SEND_WINDOW_MIB=32"],
-    chunks: ["NYANPASS_QUIC_SEND_WINDOW_MIB=32", "NYANPASS_TCP_COPY=chunks"],
-    buffer32k: ["NYANPASS_QUIC_SEND_WINDOW_MIB=32", "NYANPASS_TCP_COPY=buffered-32k"],
-    sendchunks: ["NYANPASS_QUIC_SEND_WINDOW_MIB=32", "NYANPASS_TCP_COPY=send-chunks"],
-    batch1: ["NYANPASS_UDP_RX_BATCH=1"],
-    batch8: ["NYANPASS_UDP_RX_BATCH=8"],
-    batch16: ["NYANPASS_UDP_RX_BATCH=16"],
+    w8: ["HAPPYRELAY_QUIC_SEND_WINDOW_MIB=8"],
+    w16: ["HAPPYRELAY_QUIC_SEND_WINDOW_MIB=16"],
+    w32: ["HAPPYRELAY_QUIC_SEND_WINDOW_MIB=32"],
+    chunks: ["HAPPYRELAY_QUIC_SEND_WINDOW_MIB=32", "HAPPYRELAY_TCP_COPY=chunks"],
+    buffer32k: ["HAPPYRELAY_QUIC_SEND_WINDOW_MIB=32", "HAPPYRELAY_TCP_COPY=buffered-32k"],
+    sendchunks: ["HAPPYRELAY_QUIC_SEND_WINDOW_MIB=32", "HAPPYRELAY_TCP_COPY=send-chunks"],
+    batch1: ["HAPPYRELAY_UDP_RX_BATCH=1"],
+    batch8: ["HAPPYRELAY_UDP_RX_BATCH=8"],
+    batch16: ["HAPPYRELAY_UDP_RX_BATCH=16"],
 };
 if (variants?.some(v => !Object.hasOwn(candidateVars, v) || v.startsWith("batch") !== Boolean(udpMode))) {
     throw new Error("invalid benchmark variants for the current protocol");
 }
 const candidates = variants ? variants.map(name => ({ name, pair: "rust-rust" })) : pairs.map(pair => ({ name: pair, pair }));
-const profile = process.env.NYANPASS_BENCH_PERF === "1";
-const perfHome = process.env.NYANPASS_BENCH_PERF_HOME;
-const traceQuic = process.env.NYANPASS_BENCH_QUIC_TRACE === "1";
+const profile = process.env.HAPPYRELAY_BENCH_PERF === "1";
+const perfHome = process.env.HAPPYRELAY_BENCH_PERF_HOME;
+const traceQuic = process.env.HAPPYRELAY_BENCH_QUIC_TRACE === "1";
 if (traceQuic && (udpMode || memory)) throw new Error("QUIC send trace requires the TCP workload");
-const rounds = Number(process.env.NYANPASS_BENCH_ROUNDS || (memory || rateMbps ? 2 : 3));
+const rounds = Number(process.env.HAPPYRELAY_BENCH_ROUNDS || (memory || rateMbps ? 2 : 3));
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 5) {
-    throw new Error("NYANPASS_BENCH_ROUNDS must be between 1 and 5");
+    throw new Error("HAPPYRELAY_BENCH_ROUNDS must be between 1 and 5");
 }
 const q = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -116,8 +116,8 @@ async function prepare(role, lang) {
     }
     await cmd(host, "umask 077; : >" + dir + "/" + role + ".log; " +
         "test -p " + dir + "/" + role + ".fifo || mkfifo " + dir + "/" + role + ".fifo");
-    await service(host, role, "exec 3<>" + role + ".fifo; exec env NYANPASS_BENCH_ROLE=" + role +
-        " NYANPASS_BENCH_UDP_MODE=" + q(udpMode) +
+    await service(host, role, "exec 3<>" + role + ".fifo; exec env HAPPYRELAY_BENCH_ROLE=" + role +
+        " HAPPYRELAY_BENCH_UDP_MODE=" + q(udpMode) +
         " ./go -test.run='^TestRustQUICBenchRole$' -test.timeout=0 <&3 >" + role + ".log 2>&1");
     return (await ready(host, role, "public")).split(" ")[1];
 }
@@ -134,9 +134,9 @@ async function start(role, lang, peer, variant) {
         const args = role === "ingress" ? [bind, remote, target] : [bind, target];
         const modeArgs = udpMode && role === "ingress" ? [udpMode] : [];
         const command = udpMode ? role + "-udp" : role;
-        const vars = udpMode ? ["NYANPASS_UDP_STATS=1"] : [];
+        const vars = udpMode ? ["HAPPYRELAY_UDP_STATS=1"] : [];
         if (variant) vars.push(...candidateVars[variant]);
-        if (variant && !udpMode) vars.push("NYANPASS_QUIC_STATS=1");
+        if (variant && !udpMode) vars.push("HAPPYRELAY_QUIC_STATS=1");
         const program = ["env", ...vars, "./rust"];
         await cmd(host, ": >" + dir + "/" + role + ".log");
         await service(host, role, "exec " + [...program, command, ...args, "7", role + ".pk8", peer, ...modeArgs].map(q).join(" ") +
@@ -210,7 +210,7 @@ async function tcpSample(pair, round, work) {
     }
     if (traceQuic) {
         const sender = work.reverse ? "egress" : "ingress";
-        const args = [start + omit, duration, process.env.NYANPASS_BENCH_INTERFACE || "ens32", perfHome || ""];
+        const args = [start + omit, duration, process.env.HAPPYRELAY_BENCH_INTERFACE || "ens32", perfHome || ""];
         probes.push(cmd(hosts[sender], pidCommand(sender) + "python3 " + dir +
             "/sender-trace.py \"$pid\" " + args.map(q).join(" ")).then(JSON.parse));
     }

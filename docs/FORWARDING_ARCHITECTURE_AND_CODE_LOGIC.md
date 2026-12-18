@@ -97,7 +97,7 @@ flowchart TD
 | ws | HTTP/1.1 Upgrade + WebSocket + smux | 有WS握手/帧，与http裸TCP不同 |
 | quic | UDP上的QUIC Stream与RFC9221 DATAGRAM | TCP用可靠Stream；UDP可原生或回退，仍受拥塞与预算影响 |
 
-Go Node 的 TLS 隧道默认通过 ALPN 优先协商 SMUX v2，旧对端在同一次握手中选回 v1。可用 `-tls-smux-v2=false` 或 `HYPERRELAY_TLS_SMUX_V2=0` 强制使用 v1，命令行参数优先。WS 和内网明文 SMUX 仍使用 v1。4 MiB 会话预算计 SMUX 有效载荷，元数据和单帧接收越界另计。TLS v2 默认每流 2 MiB，Linux 在握手后读到至少 40 ms 的平滑 TCP RTT 时，为该物理会话配置 3 MiB 的单流窗口。RTT 在每次物理建连时读取一次。 [双帧、ALPN 与 RTT 验证](P03_SMALL_REQUEST_RESULTS.md)
+Go Node 的 TLS 隧道默认通过 ALPN 优先协商 SMUX v2，旧对端在同一次握手中选回 v1。可用 `-tls-smux-v2=false` 或 `HAPPYRELAY_TLS_SMUX_V2=0` 强制使用 v1，命令行参数优先。WS 和内网明文 SMUX 仍使用 v1。4 MiB 会话预算计 SMUX 有效载荷，元数据和单帧接收越界另计。TLS v2 默认每流 2 MiB，Linux 在握手后读到至少 40 ms 的平滑 TCP RTT 时，为该物理会话配置 3 MiB 的单流窗口。RTT 在每次物理建连时读取一次。 [双帧、ALPN 与 RTT 验证](P03_SMALL_REQUEST_RESULTS.md)
 
 QUIC Stream接收窗口初始16MiB/最高64MiB，连接初始32MiB/最高128MiB；是配置边界，不是启动即占用或已验收容量。当前使用`quic.DialAddr`，不能因库支持0-RTT就宣称项目已使用。
 

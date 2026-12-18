@@ -3,13 +3,13 @@ package forwarder
 import (
 	"context"
 	"fmt"
+	"happyrelay/pkg/diagnostics"
 	"net"
-	"hyperrelay/pkg/diagnostics"
 	"sync/atomic"
 
-	"hyperrelay/pkg/limiter"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/limiter"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/resource"
 )
 
 // RulePolicy may have a shared user parent, scoped to one ingress process.

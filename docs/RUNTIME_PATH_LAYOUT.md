@@ -1,11 +1,11 @@
 # 统一运行目录
 
-所有项目运行文件以 `/opt/hyperrelay` 为根目录，主控与节点分开管理。构建源码及发布归档仍位于仓库中；HTTP 路由保持 `/console/`、`/docs/`、`/download/` 和 `/api/v1/`。
+所有项目运行文件以 `/opt/happyrelay` 为根目录，主控与节点分开管理。构建源码及发布归档仍位于仓库中；HTTP 路由保持 `/console/`、`/docs/`、`/download/` 和 `/api/v1/`。
 
 | 内容 | 主控 | 节点 |
 | --- | --- | --- |
-| 根目录 | `/opt/hyperrelay/master` | `/opt/hyperrelay/node` |
-| 二进制 | `bin/master`、`bin/maintenance`、`bin/hyperrelay` | `bin/node` |
+| 根目录 | `/opt/happyrelay/master` | `/opt/happyrelay/node` |
+| 二进制 | `bin/master`、`bin/maintenance`、`bin/happyrelay` | `bin/node` |
 | 配置 | `config/config.yml`、`config/admin.env` | `config/node.env` |
 | 签名材料 | `keys/release-signing.key`、`keys/release-signing.pub` | `keys/release-signing.pub` |
 | TLS 材料 | `certs/tls.crt`、`certs/tls.key`、`certs/master-ca.crt` | `certs/master-ca.crt`、`certs/node-ca-bundle.crt` |
@@ -19,10 +19,10 @@
 
 systemd、系统命令 PATH 和 sysctl 的注册入口仍由操作系统管理；这些入口使用指向上述目录的链接，不在系统目录存放项目二进制、密码、密钥或业务数据。系统 CA 信任库、`/proc` 等共享只读资源不属于项目运行文件。
 
-普通安装和升级保留账号、规则、节点身份、journal、序号及 ACK 水位。旧平铺目录与原 `/etc/hyperrelay`、`/var/lib/hyperrelay` 只作为兼容迁移输入；不会用空 journal 替代未确认批次。显式自定义路径仍作为管理员覆盖选项保留。
+普通安装和升级保留账号、规则、节点身份、journal、序号及 ACK 水位。旧平铺目录与原 `/etc/happyrelay`、`/var/lib/happyrelay` 只作为兼容迁移输入；不会用空 journal 替代未确认批次。显式自定义路径仍作为管理员覆盖选项保留。
 
 主控安装器在取得新发布包后迁移旧平铺目录，保留一致性数据库副本和旧数据用于恢复。节点安装器先停止旧服务，使用 `node traffic-migrate` 转移原显式 journal；失败恢复同样采用该工具保持最新确认状态。无法完成恢复时保留状态和安装备份目录，供运维恢复。
 
 主控卸载操作仅处理主控组件，保留节点目录；主控备份与签名材料仍按卸载命令的说明保留。彻底清空全部数据须另行明确要求。
 
-2026-12-18 22:01 UTC，本机已按用户明确要求清空重装，实际切换到本布局；主控使用公网 HTTPS 18888 端口。当前运行路径与验证记录见 [本机部署记录](LOCAL_HTTPS_DEPLOYMENT.md)。
+2026-12-18 22:01 UTC 的本机部署使用更名前的 `/opt/hyperrelay` 布局，尚未因本次源码更名重新部署。原始运行记录见 [本机部署记录](LOCAL_HTTPS_DEPLOYMENT.md)。

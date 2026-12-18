@@ -2,8 +2,8 @@ package tunnel
 
 import (
 	"encoding/json"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/resource"
 	"testing"
 	"unsafe"
 )

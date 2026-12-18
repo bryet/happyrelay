@@ -3,8 +3,8 @@ package service
 import (
 	"errors"
 	"fmt"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/storage"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/storage"
 	"testing"
 	"time"
 )

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 func inboundEventually(t *testing.T, check func() bool) {

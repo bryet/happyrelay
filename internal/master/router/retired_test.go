@@ -1,8 +1,8 @@
 package router
 
 import (
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/model"
 	"net/http"
 	"net/http/httptest"
 	"strings"

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/resource"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/resource"
+	"happyrelay/pkg/tunnel"
 )
 
 func rf03LiveBudgets() map[string]int64 {

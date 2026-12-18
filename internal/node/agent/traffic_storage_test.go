@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRF07StorageThresholdsAndNonblockingStaleAdmission(t *testing.T) {

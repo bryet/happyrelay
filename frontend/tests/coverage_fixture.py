@@ -167,5 +167,5 @@ class Fixture(BaseHTTPRequestHandler):
         pass
 
 
-assert directory.name.startswith('hyperrelay-coverage-') and config['isolated'] is True
+assert directory.name.startswith('happyrelay-coverage-') and config['isolated'] is True
 ThreadingHTTPServer((config['fixture_bind'], config['fixture_port']), Fixture).serve_forever()

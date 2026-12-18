@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"

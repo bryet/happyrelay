@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
 umask 077
 
-ROOT_DIR=/opt/hyperrelay
+ROOT_DIR=/opt/happyrelay
 APP_DIR="$ROOT_DIR/node"
 BIN_DIR="$APP_DIR/bin"
 CONFIG_DIR="$APP_DIR/config"
@@ -10,19 +11,18 @@ KEY_DIR="$APP_DIR/keys"
 CERT_DIR="$APP_DIR/certs"
 SERVICE_DIR="$APP_DIR/systemd"
 ENV_FILE="$CONFIG_DIR/node.env"
-UNIT_FILE="$SERVICE_DIR/hyperrelay-node.service"
-SYSTEM_UNIT_FILE=/etc/systemd/system/hyperrelay-node.service
+SERVICE=happyrelay-node.service
+UNIT_FILE="$SERVICE_DIR/$SERVICE"
+SYSTEM_UNIT_FILE="/etc/systemd/system/$SERVICE"
 READ_UNIT_FILE="$UNIT_FILE"
 [[ -r "$READ_UNIT_FILE" ]] || READ_UNIT_FILE="$SYSTEM_UNIT_FILE"
 READ_ENV_FILE="$CONFIG_DIR/node.env"
-[[ -r "$READ_ENV_FILE" ]] || READ_ENV_FILE=/etc/hyperrelay/node.env
 KEY_FILE="$KEY_DIR/release-signing.pub"
 CA_BUNDLE="$CERT_DIR/node-ca-bundle.crt"
-SERVICE=hyperrelay-node.service
 
 fail() { printf '错误: %s\n' "$*" >&2; exit 1; }
 usage() {
-    printf '%s\n' '用法: hyperrelay-install.sh [-o|--inbound] -t TOKEN -u MASTER_URL'
+    printf '%s\n' '用法: happyrelay-install.sh [-o|--inbound] -t TOKEN -u MASTER_URL'
     printf '%s\n' '可选: --public-key FILE --public-key-sha256 SHA256 --ca-cert FILE'
     printf '%s\n' '      --state-dir DIR --allow-targets CIDRS --ws-port PORT --tunnel-type TYPE'
     printf '%s\n' '      --trust-private-network --no-trust-private-network --mode preserve|1|2'
@@ -64,21 +64,21 @@ if [[ -z "$OUTBOUND" ]]; then
 fi
 TRUST_DEFAULT=0
 if [[ -r "$READ_UNIT_FILE" ]] && grep -Eq '^ExecStart=.*[[:space:]]-trust-private-network([[:space:]]|$)' "$READ_UNIT_FILE"; then TRUST_DEFAULT=1; fi
-TRUST_PRIVATE=${HYPERRELAY_TRUST_PRIVATE_NETWORK:-$(previous_setting HYPERRELAY_TRUST_PRIVATE_NETWORK "$TRUST_DEFAULT")}
-ALLOW_TARGETS=${HYPERRELAY_ALLOW_TARGETS:-$(read_saved "$READ_ENV_FILE" HYPERRELAY_ALLOW_TARGETS)}
-STATE_DIR=${HYPERRELAY_STATE_DIR:-}
+TRUST_PRIVATE=${HAPPYRELAY_TRUST_PRIVATE_NETWORK:-$(previous_setting HAPPYRELAY_TRUST_PRIVATE_NETWORK "$TRUST_DEFAULT")}
+ALLOW_TARGETS=${HAPPYRELAY_ALLOW_TARGETS:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_ALLOW_TARGETS)}
+STATE_DIR=${HAPPYRELAY_STATE_DIR:-}
 DATA_MIGRATE_FROM=""
 STATE_EXPLICIT=0
 [[ -z "$STATE_DIR" ]] || STATE_EXPLICIT=1
-PUBLIC_KEY=${HYPERRELAY_RELEASE_PUBLIC_KEY:-$KEY_FILE}
+PUBLIC_KEY=${HAPPYRELAY_RELEASE_PUBLIC_KEY:-$KEY_FILE}
 KEY_EXPLICIT=0
-[[ -z "${HYPERRELAY_RELEASE_PUBLIC_KEY:-}" ]] || KEY_EXPLICIT=1
+[[ -z "${HAPPYRELAY_RELEASE_PUBLIC_KEY:-}" ]] || KEY_EXPLICIT=1
 KEY_SHA256=''
-CA_CERT=${HYPERRELAY_CA_CERT:-}
+CA_CERT=${HAPPYRELAY_CA_CERT:-}
 NET_MODE=${NET_MODE:-preserve}
 OFFLINE_DIR=''
-WS_PORT=${HYPERRELAY_WS_PORT:-$(read_saved "$READ_ENV_FILE" HYPERRELAY_WS_PORT)}
-TUNNEL_TYPE=${HYPERRELAY_TUNNEL_TYPE:-$(read_saved "$READ_ENV_FILE" HYPERRELAY_TUNNEL_TYPE)}
+WS_PORT=${HAPPYRELAY_WS_PORT:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_WS_PORT)}
+TUNNEL_TYPE=${HAPPYRELAY_TUNNEL_TYPE:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_TUNNEL_TYPE)}
 if [[ -r "$READ_UNIT_FILE" ]]; then
     [[ -n "$ALLOW_TARGETS" ]] || ALLOW_TARGETS=$(sed -nE 's/^ExecStart=.*[[:space:]]--?allow-targets[[:space:]]+([^[:space:]]+).*/\1/p' "$READ_UNIT_FILE" | head -n 1)
     [[ -n "$WS_PORT" ]] || WS_PORT=$(sed -nE 's/^ExecStart=.*[[:space:]]--?ws-port[[:space:]]+([0-9]+).*/\1/p' "$READ_UNIT_FILE" | head -n 1)
@@ -86,11 +86,9 @@ if [[ -r "$READ_UNIT_FILE" ]]; then
 fi
 UPDATE_DEFAULT=1
 [[ ! -e "$READ_UNIT_FILE" ]] || UPDATE_DEFAULT=0
-REMOTE_UPDATE=${HYPERRELAY_REMOTE_UPDATE:-$(previous_setting HYPERRELAY_REMOTE_UPDATE "$UPDATE_DEFAULT")}
-REMOTE_TERMINAL=${HYPERRELAY_REMOTE_TERMINAL:-$(previous_setting HYPERRELAY_REMOTE_TERMINAL 0)}
+REMOTE_UPDATE=${HAPPYRELAY_REMOTE_UPDATE:-$(previous_setting HAPPYRELAY_REMOTE_UPDATE "$UPDATE_DEFAULT")}
+REMOTE_TERMINAL=${HAPPYRELAY_REMOTE_TERMINAL:-$(previous_setting HAPPYRELAY_REMOTE_TERMINAL 0)}
 
-# Older console commands passed this unused positional argument.
-if [[ "${1:-}" == rel_nodeclient ]]; then shift; fi
 while (($#)); do
     case "$1" in
         -t) value_required "$@"; TOKEN=$2; shift 2 ;;
@@ -134,7 +132,7 @@ case "$(uname -m)" in
     *) fail '不支持此系统架构' ;;
 esac
 
-PREVIOUS_STATE=$(read_saved "$READ_ENV_FILE" HYPERRELAY_STATE_DIR)
+PREVIOUS_STATE=$(read_saved "$READ_ENV_FILE" HAPPYRELAY_STATE_DIR)
 if [[ -z "$PREVIOUS_STATE" && -r "$READ_UNIT_FILE" ]] && grep -q -- '-state-dir' "$READ_UNIT_FILE"; then
     PREVIOUS_STATE=$(sed -nE 's/^ExecStart=.*--?state-dir[[:space:]]+([^[:space:]]+).*/\1/p' "$READ_UNIT_FILE" | head -n 1)
     PREVIOUS_STATE=${PREVIOUS_STATE#\"}; PREVIOUS_STATE=${PREVIOUS_STATE%\"}
@@ -169,7 +167,6 @@ systemctl is-active --quiet "$SERVICE" && WAS_ACTIVE=1
 systemctl is-enabled --quiet "$SERVICE" && WAS_ENABLED=1
 TARGETS=("$BIN_DIR/node" "$UNIT_FILE" "$ENV_FILE" "$KEY_FILE" "$CA_BUNDLE" "$SYSTEM_UNIT_FILE")
 DATA_MOVED=0
-LEGACY_BINARY=0
 cleanup() {
     local status=$? index rollback_failed=0
     set +e
@@ -188,15 +185,6 @@ cleanup() {
                 rm -f -- "${TARGETS[$index]}"
             fi
         done
-        if ((LEGACY_BINARY == 1 && DATA_MOVED == 0)) && [[ -d "$APP_DIR/data" ]] && [[ -n "$(find "$APP_DIR/data" -name traffic.json -print -quit)" ]]; then
-            # Runtime adoption may have transferred a default legacy journal.
-            # Keep the new state and recovery binary instead of deleting it.
-            rollback_failed=1
-        fi
-        if ((LEGACY_BINARY == 1 && rollback_failed == 0)); then
-            rm -rf -- "$APP_DIR"
-            mv "$STAGE/legacy-node" "$APP_DIR" || rollback_failed=1
-        fi
         systemctl daemon-reload >/dev/null 2>&1 || rollback_failed=1
         if ((WAS_ACTIVE == 1)); then systemctl start "$SERVICE" >/dev/null 2>&1 || rollback_failed=1; fi
     fi
@@ -209,7 +197,7 @@ cleanup() {
 trap cleanup EXIT
 
 CURL_CA_ARGS=()
-[[ -r "$KEY_FILE" || "$KEY_EXPLICIT" == 1 || ! -r /etc/hyperrelay/release-signing.pub ]] || PUBLIC_KEY=/etc/hyperrelay/release-signing.pub
+[[ -r "$KEY_FILE" || "$KEY_EXPLICIT" == 1 || ! -r /etc/happyrelay/release-signing.pub ]] || PUBLIC_KEY=/etc/happyrelay/release-signing.pub
 if [[ -n "$CA_CERT" ]]; then
     [[ -r "$CA_CERT" ]] && openssl x509 -in "$CA_CERT" -noout >/dev/null 2>&1 || fail 'CA 证书不存在或无效'
     for bundle in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt; do
@@ -219,14 +207,6 @@ if [[ -n "$CA_CERT" ]]; then
     CURL_CA_ARGS=(--cacert "$STAGE/ca-bundle.crt")
 elif [[ -r "$CA_BUNDLE" ]]; then
     cp "$CA_BUNDLE" "$STAGE/ca-bundle.crt"
-    CURL_CA_ARGS=(--cacert "$STAGE/ca-bundle.crt")
-elif [[ -r "$CERT_DIR/master-ca.crt" || -r /etc/hyperrelay/master-ca.crt ]]; then
-    legacy_ca="$CERT_DIR/master-ca.crt"
-    [[ -r "$legacy_ca" ]] || legacy_ca=/etc/hyperrelay/master-ca.crt
-    for bundle in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt; do
-        if [[ -r "$bundle" ]]; then cat "$bundle" > "$STAGE/ca-bundle.crt"; break; fi
-    done
-    cat "$legacy_ca" >> "$STAGE/ca-bundle.crt"
     CURL_CA_ARGS=(--cacert "$STAGE/ca-bundle.crt")
 fi
 download() {
@@ -259,8 +239,8 @@ fi
 
 if [[ -n "$OFFLINE_DIR" ]]; then
     [[ "$OFFLINE_DIR" == /* ]] || fail '离线目录必须为绝对路径'
-    cp -- "$OFFLINE_DIR/rel_nodeclient" "$STAGE/node"
-    cp -- "$OFFLINE_DIR/rel_nodeclient.sig" "$STAGE/node.sig"
+    cp -- "$OFFLINE_DIR/node" "$STAGE/node"
+    cp -- "$OFFLINE_DIR/node.sig" "$STAGE/node.sig"
 else
     download "$URL/download/node_linux_$ARCH" "$STAGE/node"
     download "$URL/download/node_linux_$ARCH.sig" "$STAGE/node.sig"
@@ -273,26 +253,26 @@ chmod 0755 "$STAGE/node"
 
 # Carry forward unrelated environment settings, including direct resource limits.
 if [[ -r "$READ_ENV_FILE" ]]; then
-    grep -Ev '^(NODE_TOKEN|MASTER_URL|NODE_OUTBOUND|HYPERRELAY_TRUST_PRIVATE_NETWORK|HYPERRELAY_ALLOW_TARGETS|HYPERRELAY_STATE_DIR|HYPERRELAY_WS_PORT|HYPERRELAY_TUNNEL_TYPE|HYPERRELAY_REMOTE_UPDATE|HYPERRELAY_REMOTE_TERMINAL|HYPERRELAY_RELEASE_PUBLIC_KEY|SSL_CERT_FILE)=' "$READ_ENV_FILE" > "$STAGE/node.env" || {
+    grep -Ev '^(NODE_TOKEN|MASTER_URL|NODE_OUTBOUND|HAPPYRELAY_TRUST_PRIVATE_NETWORK|HAPPYRELAY_ALLOW_TARGETS|HAPPYRELAY_STATE_DIR|HAPPYRELAY_WS_PORT|HAPPYRELAY_TUNNEL_TYPE|HAPPYRELAY_REMOTE_UPDATE|HAPPYRELAY_REMOTE_TERMINAL|HAPPYRELAY_RELEASE_PUBLIC_KEY|SSL_CERT_FILE)=' "$READ_ENV_FILE" > "$STAGE/node.env" || {
         status=$?; ((status == 1)) || fail '无法读取原节点环境配置'
     }
 fi
 {
     printf 'NODE_TOKEN="%s"\nMASTER_URL="%s"\n' "$TOKEN" "$URL"
-    printf 'NODE_OUTBOUND="%s"\nHYPERRELAY_TRUST_PRIVATE_NETWORK="%s"\n' "$OUTBOUND" "$TRUST_PRIVATE"
-    printf 'HYPERRELAY_ALLOW_TARGETS="%s"\nHYPERRELAY_STATE_DIR="%s"\n' "$ALLOW_TARGETS" "$STATE_DIR"
-    printf 'HYPERRELAY_WS_PORT="%s"\nHYPERRELAY_TUNNEL_TYPE="%s"\n' "$WS_PORT" "$TUNNEL_TYPE"
-    printf 'HYPERRELAY_REMOTE_UPDATE="%s"\nHYPERRELAY_REMOTE_TERMINAL="%s"\n' "$REMOTE_UPDATE" "$REMOTE_TERMINAL"
-    printf 'HYPERRELAY_RELEASE_PUBLIC_KEY="%s"\n' "$KEY_FILE"
+    printf 'NODE_OUTBOUND="%s"\nHAPPYRELAY_TRUST_PRIVATE_NETWORK="%s"\n' "$OUTBOUND" "$TRUST_PRIVATE"
+    printf 'HAPPYRELAY_ALLOW_TARGETS="%s"\nHAPPYRELAY_STATE_DIR="%s"\n' "$ALLOW_TARGETS" "$STATE_DIR"
+    printf 'HAPPYRELAY_WS_PORT="%s"\nHAPPYRELAY_TUNNEL_TYPE="%s"\n' "$WS_PORT" "$TUNNEL_TYPE"
+    printf 'HAPPYRELAY_REMOTE_UPDATE="%s"\nHAPPYRELAY_REMOTE_TERMINAL="%s"\n' "$REMOTE_UPDATE" "$REMOTE_TERMINAL"
+    printf 'HAPPYRELAY_RELEASE_PUBLIC_KEY="%s"\n' "$KEY_FILE"
     if [[ -f "$STAGE/ca-bundle.crt" ]]; then printf 'SSL_CERT_FILE="%s"\n' "$CA_BUNDLE"; fi
 } >> "$STAGE/node.env"
 chmod 0600 "$STAGE/node.env"
-EXEC_START='ExecStart=/opt/hyperrelay/node/bin/node -t ${NODE_TOKEN} -u ${MASTER_URL}'
+EXEC_START="ExecStart=$BIN_DIR/node"' -t ${NODE_TOKEN} -u ${MASTER_URL}'
 [[ "$OUTBOUND" == 0 ]] || EXEC_START+=' -o'
 [[ "$TRUST_PRIVATE" == 0 ]] || EXEC_START+=' -trust-private-network'
-[[ -z "$ALLOW_TARGETS" ]] || EXEC_START+=' -allow-targets ${HYPERRELAY_ALLOW_TARGETS}'
-[[ -z "$WS_PORT" ]] || EXEC_START+=' -ws-port ${HYPERRELAY_WS_PORT}'
-[[ -z "$TUNNEL_TYPE" ]] || EXEC_START+=' -tunnel-type ${HYPERRELAY_TUNNEL_TYPE}'
+[[ -z "$ALLOW_TARGETS" ]] || EXEC_START+=' -allow-targets ${HAPPYRELAY_ALLOW_TARGETS}'
+[[ -z "$WS_PORT" ]] || EXEC_START+=' -ws-port ${HAPPYRELAY_WS_PORT}'
+[[ -z "$TUNNEL_TYPE" ]] || EXEC_START+=' -tunnel-type ${HAPPYRELAY_TUNNEL_TYPE}'
 if [[ -r "$READ_UNIT_FILE" ]]; then
     # Preserve user/service limits and other unit settings; replace the managed command.
     awk -v command="$EXEC_START" -v environment="EnvironmentFile=$ENV_FILE" -v remote_update="$REMOTE_UPDATE" -v logfile="$APP_DIR/logs/node.log" '
@@ -309,8 +289,8 @@ if [[ -r "$READ_UNIT_FILE" ]]; then
     ' "$READ_UNIT_FILE" > "$STAGE/node.service" || fail '旧服务文件缺少有效的 Service 节'
 else
     {
-        printf '%s\n' '[Unit]' 'Description=HyperRelay Node Agent' 'After=network-online.target' 'Wants=network-online.target'
-        printf '%s\n' '' '[Service]' 'Type=simple' 'WorkingDirectory=/opt/hyperrelay/node'
+        printf '%s\n' '[Unit]' 'Description=happyrelay Node Agent' 'After=network-online.target' 'Wants=network-online.target'
+        printf '%s\n' '' '[Service]' 'Type=simple' "WorkingDirectory=$APP_DIR"
         printf '%s\n' "$EXEC_START" "EnvironmentFile=$ENV_FILE" 'Restart=always' 'RestartSec=5'
         printf '%s\n' 'TimeoutStopSec=60' 'LimitNOFILE=1048576' 'UMask=0077' 'NoNewPrivileges=true'
         printf '%s\n' "StandardOutput=append:$APP_DIR/logs/node.log" "StandardError=append:$APP_DIR/logs/node.log"
@@ -328,10 +308,6 @@ for index in "${!TARGETS[@]}"; do
 done
 CHANGING=1
 if ((WAS_ACTIVE == 1)); then systemctl stop "$SERVICE"; fi
-if [[ -f "$APP_DIR" ]]; then
-    mv "$APP_DIR" "$STAGE/legacy-node"
-    LEGACY_BINARY=1
-fi
 install -d "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$KEY_DIR" "$CERT_DIR" "$SERVICE_DIR" "$APP_DIR/data" "$APP_DIR/logs"
 if [[ -n "$DATA_MIGRATE_FROM" && -f "$DATA_MIGRATE_FROM/traffic.json" ]]; then
     "$STAGE/node" traffic-migrate --from "$DATA_MIGRATE_FROM" --to "$STATE_DIR"
@@ -364,7 +340,7 @@ for ((attempt=0; attempt<30; attempt++)); do
     fi
     sleep 1
 done
-((READY == 1)) || fail '未确认节点回连，请检查 journalctl -u hyperrelay-node；已恢复原配置'
+((READY == 1)) || fail '未确认节点回连，请检查 journalctl -u happyrelay-node；已恢复原配置'
 systemctl enable "$SERVICE"
 CHANGING=0
 
@@ -387,9 +363,9 @@ if [[ "$NET_MODE" != preserve ]]; then
         printf 'net.core.default_qdisc=%s\nnet.ipv4.tcp_congestion_control=%s\n' "$QDISC" "$TCP_CC" >> "$network_stage"
         chmod 0644 "$network_stage"
         mv -f "$network_stage" "$network_config"
-        ln -sfn "$network_config" /etc/sysctl.d/99-hyperrelay-node.conf
+        ln -sfn "$network_config" /etc/sysctl.d/99-happyrelay-node.conf
         sysctl -p "$network_config" >/dev/null 2>&1 || printf '%s\n' '部分内核调优项不受本机支持，请核对 sysctl 配置。' >&2
     fi
 fi
-printf 'HyperRelay 节点已安装并启动，主控: %s\n' "$URL"
+printf 'happyrelay 节点已安装并启动，主控: %s\n' "$URL"
 printf '节点配置: %s（权限 0600）；journal 目录保持原设置。\n' "$ENV_FILE"

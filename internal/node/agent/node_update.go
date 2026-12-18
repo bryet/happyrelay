@@ -20,7 +20,7 @@ import (
 	"runtime"
 	"time"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"
@@ -127,7 +127,7 @@ func installNodeRelease(ctx context.Context, master, keyPath, executable, arch, 
 	if err != nil || !current.Mode().IsRegular() {
 		return errors.New("当前节点程序无法替换")
 	}
-	staged, err := os.CreateTemp(filepath.Dir(executable), ".hyperrelay-update-*")
+	staged, err := os.CreateTemp(filepath.Dir(executable), ".happyrelay-update-*")
 	if err != nil {
 		return errors.New("节点程序目录不可写")
 	}

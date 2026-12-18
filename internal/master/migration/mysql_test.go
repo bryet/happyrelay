@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	mysql "github.com/go-sql-driver/mysql"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 	"os"
 	"testing"
 	"time"
@@ -26,7 +26,7 @@ func TestMySQLOfflineMigrationReplayAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { server.Close() })
-	name := fmt.Sprintf("hyperrelay_nc_test_%d", time.Now().UnixNano())
+	name := fmt.Sprintf("happyrelay_nc_test_%d", time.Now().UnixNano())
 	if _, err = server.Exec("CREATE DATABASE `" + name + "`"); err != nil {
 		t.Fatal(err)
 	}

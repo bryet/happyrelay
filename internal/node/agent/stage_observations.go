@@ -1,10 +1,10 @@
 package agent
 
 import (
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/resource"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/resource"
+	"happyrelay/pkg/tunnel"
 )
 
 type stageObservations struct{ queue, build, close, reconcile, complete, outbound diagnostics.Timing }

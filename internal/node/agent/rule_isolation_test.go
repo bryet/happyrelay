@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 )
 
 func rf02BlockedRule(t *testing.T) (*PortManager, protocol.RuleItem, <-chan struct{}, func()) {

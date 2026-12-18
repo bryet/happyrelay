@@ -9,11 +9,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/limiter"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/limiter"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
 type clientKey struct {

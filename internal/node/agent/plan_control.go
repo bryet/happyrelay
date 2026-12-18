@@ -2,7 +2,7 @@ package agent
 
 import (
 	"errors"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 // One value per authenticated websocket. A Master restart or reconnect creates

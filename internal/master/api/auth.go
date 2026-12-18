@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/service"
-	"hyperrelay/pkg/cache"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/service"
+	"happyrelay/pkg/cache"
 
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"

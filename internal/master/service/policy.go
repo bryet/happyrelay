@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"gorm.io/gorm"
 )

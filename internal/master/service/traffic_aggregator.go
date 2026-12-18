@@ -3,13 +3,13 @@ package service
 import (
 	"encoding/json"
 	"errors"
-	"hyperrelay/pkg/meter"
+	"happyrelay/pkg/meter"
 	"math"
 	"sync"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/diagnostics"
 
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"

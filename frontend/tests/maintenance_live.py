@@ -32,7 +32,7 @@ def refused(ticket, token, expected, origin=None):
             'Upgrade': 'websocket',
             'Sec-WebSocket-Version': '13',
             'Sec-WebSocket-Key': base64.b64encode(os.urandom(16)).decode(),
-            'Sec-WebSocket-Protocol': 'hyperrelay-terminal, session.' + token,
+            'Sec-WebSocket-Protocol': 'happyrelay-terminal, session.' + token,
         })
         with client.getresponse() as response:
             assert response.status == expected, response.status
@@ -115,7 +115,7 @@ def test_terminal(driver, admin):
     driver.execute_script("""
         window.testTerminal = new WebSocket(
             'wss://' + location.host + '/api/v1/system/node/terminal_ws/' + arguments[0],
-            ['hyperrelay-terminal', 'session.' + arguments[1]]);
+            ['happyrelay-terminal', 'session.' + arguments[1]]);
         window.testTerminal.onmessage = () => { window.receivedTerminal = true; };
     """, ticket, admin)
     c.wait(lambda: driver.execute_script('return window.receivedTerminal'))
@@ -209,7 +209,7 @@ def test_multiple_updates(admin, mode):
 
 
 def main():
-    assert os.uname().sysname == 'Linux' and Path(c.ARTIFACTS).name.startswith('hyperrelay-maintenance-')
+    assert os.uname().sysname == 'Linux' and Path(c.ARTIFACTS).name.startswith('happyrelay-maintenance-')
     options = webdriver.ChromeOptions()
     for value in ('--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--ignore-certificate-errors', '--window-size=1400,960'):
         options.add_argument(value)

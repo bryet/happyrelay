@@ -28,7 +28,7 @@ export function probeRefresh(foreground: unknown, background: unknown) {
 }
 
 export function useProbePreferences(userId: number) {
-  const key = `hyperrelay.console.probe.${userId}`
+  const key = `happyrelay.console.probe.${userId}`
   const [prefs, setPrefs] = useState<Preferences>(() => {
     try {
       const saved = object(JSON.parse(localStorage.getItem(key) ?? '{}'))

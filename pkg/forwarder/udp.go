@@ -10,9 +10,9 @@ import (
 
 	"github.com/sirupsen/logrus"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
 // UDPForwarder owns socket/lease admission; PacketEngine owns business work.

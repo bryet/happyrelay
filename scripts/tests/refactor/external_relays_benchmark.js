@@ -13,11 +13,11 @@ async function main(){
  const run=createRun('HP06'),before=await snapshotLab(),network=await nic.capture(),base=before.find(h=>h.role==='master').database;
  assert.equal(base.rules.length,8);assert.equal(base.review_users+base.review_rules+base.pending_inbox,0);
  for(const h of before){assert(!h.running_review_units.length&&!h.review_firewall_tables.length);if(h.role!=='client')assert(h.active&&h.sha256===(h.role==='master'?release.master_sha256:release.node_sha256))}
- const artifacts=['release/bin/node_linux','release/bin/node.exe','release/bin/master_linux','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))}));
+ const artifacts=['release/bin/node_linux_amd64','release/bin/node.exe','release/bin/master_linux_amd64','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))}));
  for(const s of release.sources)assert.equal(sha(path.join(root,s.path)),s.sha256);
  const conditions=[{kind:'tcp',parallel:1},{kind:'tcp',parallel:4},{kind:'udp',parallel:1,rate:350000000,length:1400},{kind:'udp',parallel:4,rate:250000000,length:1400}];
  const cases=['direct','realm','gost','nyanpass-native'].flatMap(route=>conditions.map(c=>({...c,route,key:route+'-'+c.kind+c.parallel,clientCPU:1})));
- const remote='/opt/hyperrelay/review-tests/HP06/'+run.id,units=new Map(),rows=[],rules=[],groups=[],allUnits=[];let token,user,apiPrepared=false,accepted=false,cancelled=false;
+ const remote='/opt/happyrelay/review-tests/HP06/'+run.id,units=new Map(),rows=[],rules=[],groups=[],allUnits=[];let token,user,apiPrepared=false,accepted=false,cancelled=false;
  const cleanupUnit='nyanpass-review-hp06-restore-'+crypto.randomBytes(6).toString('hex'),guards=[];
  process.on('SIGINT',()=>{cancelled=true});process.on('SIGTERM',()=>{cancelled=true});
  const stopped=()=>cancelled||fs.existsSync(path.join(run.evidence,'CANCEL'));

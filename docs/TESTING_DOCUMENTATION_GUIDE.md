@@ -1,4 +1,4 @@
-# HyperRelay 功能与测试资料导航
+# happyrelay 功能与测试资料导航
 
 本文说明业务功能文档、测试脚本和验收记录的用途、路径及基本使用方法。仓库文档目录是 `docs/`。涉及真实浏览器、Master、Node、SQLite 或系统命令的业务验收必须在 Linux 测试环境执行；不要把生产库或共享测试实例当作隔离测试库。
 
@@ -24,7 +24,7 @@
 | 上下游数据面联动 E2E | `scripts/tests/full_system_suite/linkage_dataplane_e2e.py` | **单机自包含 Linux 实机数据面闭环**（1 隔离主控 + 3 真实节点 [入口/主出口/备用出口] + 2 组双标签回显 + `iperf3` + Mock Telegram）：覆盖 `max_rules`（含 `batch_create` 与 Push 升降）、TCP/UDP 限速与归零恢复、`ip_limit` 3 源 IP 跨规则与释放恢复、`connection_limit` 跨规则 TCP/UDP 释放恢复、流量耗尽停转 + `quota_blocked` + 全部 6 种自动恢复（手动续费/15s 自动续费/购新套餐/叠加包/卡密/管理员调额）、封禁实时停转与解封恢复、删用户组停转、设备组 `port_range`/`allowed_out`/`allowed_in`/`connect_host`/`weight=0` 容灾与停转、`batch_change` 真实切目标以及个人 `balance` 调账 Telegram 实投。 |
 | 浏览器回归 | `frontend/tests/run-linux.sh`、`frontend/tests/regression.mjs` | 构建或复用控制台，在临时端口和临时 SQLite 数据库启动隔离 Master，再由浏览器执行新版控制台回归。脚本结束时会清理自己的临时服务与数据库。 |
 | 手册一致性与 UI 专项 E2E | `frontend/tests/manual_parity_e2e.mjs` | 在临时 SQLite 与隔离 Master 上用本机 Chrome/Chromium（支持 `CONSOLE_TEST_BUILD_DIR` 复用预编译包）验证 10 组关键路径：`/docs/`、注册/登录、资料、**4 套 UI 风格 (`obsidian`/`infra`/`emerald`/`swiss` + 默认浅色)**、`theme_policy=3`、公告 XSS 防护、**套餐/用户 GB 额度（标签/小数/负数/回填/非整 GB 零漂移）**、`telegram-bot-config.bot_username`、管理端多类型设备组创建、规则批量/SSRF、实时节点、封禁实时踢出浏览器会话，以及 **Group 9 运维与运营专项（中/英 i18n 切换持久化、EPUSDT 无 PID 启用、立即热备、Prometheus `/metrics` 401/200、审计日志脱敏、浏览器 TOTP 2FA 启停与登录挑战、`#/forgot-password`）**。 |
-| 安装与证书运维 E2E | `scripts/tests/release_installer_e2e.py` | 在干净 Linux（root + systemd）上验证 6 个发布/安装脚本 `bash -n`、`install.sh` 带 IP SAN 自签安装、RSA-4096 节点签名与离线包、`hyperrelay` 快捷命令（含 `backup-cron enable/status/disable`）、`hyperrelay cert` 证书状态与模式切换、节点 `hyperrelay-install.sh --ca-cert` 全程无 `-k` 严格 TLS 鉴权上线，以及原地升级保留数据与私钥。 |
+| 安装与证书运维 E2E | `scripts/tests/release_installer_e2e.py` | 在干净 Linux（root + systemd）上验证 6 个发布/安装脚本 `bash -n`、`install.sh` 带 IP SAN 自签安装、RSA-4096 节点签名与离线包、`happyrelay` 快捷命令（含 `backup-cron enable/status/disable`）、`happyrelay cert` 证书状态与模式切换、节点 `happyrelay-install.sh --ca-cert` 全程无 `-k` 严格 TLS 鉴权上线，以及原地升级保留数据与私钥。 |
 | 详细业务脚本 | `frontend/tests/*_live.py` | 按覆盖表中的函数名执行规则、账户、套餐、列表、探针、支付/通知受控流程、终端和 Node 更新等业务用例。大多数脚本要求预先准备相应的隔离 Linux 实例、测试账号、节点和回显服务。 |
 | 验证码浏览器夹具 | `frontend/tests/captcha_fixture_browser.py` 与 `internal/master/api/captcha_registration_test.go` | 由 Go API 测试启动实际注册 API，并用浏览器完成验证码及邀请码注册流程。 |
 
@@ -43,34 +43,34 @@ python3 frontend/tests/legacy_suite.py audit
 ```bash
 node scripts/tests/full_system_suite/run_all_stations.js --legacy \
   --only stations browser captcha manual-parity linkage-dataplane \
-  --output /tmp/hyperrelay-run-$(date +%Y%m%d-%H%M%S)
+  --output /tmp/happyrelay-run-$(date +%Y%m%d-%H%M%S)
 ```
 
-在干净的 Linux 测试机（root + systemd，无既有 `/opt/hyperrelay/data/data.db`）上额外执行发布安装与证书运维回归：
+在干净的 Linux 测试机（root + systemd，无既有 `/opt/happyrelay/data/data.db`）上额外执行发布安装与证书运维回归：
 
 ```bash
 python3 scripts/tests/release_installer_e2e.py --port 18796
 ```
 
-运行所有详细业务用例前，先按覆盖矩阵准备测试实例，并创建一个新的 JSON 文件，例如 `/opt/hyperrelay/test-fixtures.json`：
+运行所有详细业务用例前，先按覆盖矩阵准备测试实例，并创建一个新的 JSON 文件，例如 `/opt/happyrelay/test-fixtures.json`：
 
 ```json
 {
-  "client-admin": "/opt/hyperrelay/fixtures/client-admin",
-  "coverage": "/opt/hyperrelay/fixtures/coverage",
-  "pending": "/opt/hyperrelay/fixtures/pending",
-  "list-parity": "/opt/hyperrelay/fixtures/list-parity",
-  "parity": "/opt/hyperrelay/fixtures/parity",
-  "probe": "/opt/hyperrelay/fixtures/probe",
-  "audit-fixes": "/opt/hyperrelay/fixtures/audit-fixes",
-  "spec-repairs": "/opt/hyperrelay/fixtures/spec-repairs",
-  "acceptance-edits": "/opt/hyperrelay/fixtures/acceptance-edits",
+  "client-admin": "/opt/happyrelay/fixtures/client-admin",
+  "coverage": "/opt/happyrelay/fixtures/coverage",
+  "pending": "/opt/happyrelay/fixtures/pending",
+  "list-parity": "/opt/happyrelay/fixtures/list-parity",
+  "parity": "/opt/happyrelay/fixtures/parity",
+  "probe": "/opt/happyrelay/fixtures/probe",
+  "audit-fixes": "/opt/happyrelay/fixtures/audit-fixes",
+  "spec-repairs": "/opt/happyrelay/fixtures/spec-repairs",
+  "acceptance-edits": "/opt/happyrelay/fixtures/acceptance-edits",
   "maintenance": {
-    "terminal": "/opt/hyperrelay/fixtures/maintenance-terminal",
-    "bad": "/opt/hyperrelay/fixtures/maintenance-bad",
-    "good": "/opt/hyperrelay/fixtures/maintenance-good",
-    "batch": "/opt/hyperrelay/fixtures/maintenance-batch",
-    "all": "/opt/hyperrelay/fixtures/maintenance-all"
+    "terminal": "/opt/happyrelay/fixtures/maintenance-terminal",
+    "bad": "/opt/happyrelay/fixtures/maintenance-bad",
+    "good": "/opt/happyrelay/fixtures/maintenance-good",
+    "batch": "/opt/happyrelay/fixtures/maintenance-batch",
+    "all": "/opt/happyrelay/fixtures/maintenance-all"
   }
 }
 ```
@@ -81,16 +81,16 @@ python3 scripts/tests/release_installer_e2e.py --port 18796
 
 ```bash
 node scripts/tests/full_system_suite/run_all_stations.js --legacy \
-  --fixtures /opt/hyperrelay/test-fixtures.json \
-  --output /opt/hyperrelay/results/run-$(date +%Y%m%d-%H%M%S)
+  --fixtures /opt/happyrelay/test-fixtures.json \
+  --output /opt/happyrelay/results/run-$(date +%Y%m%d-%H%M%S)
 ```
 
 也可以直接调用编排器：
 
 ```bash
 python3 frontend/tests/legacy_suite.py run \
-  --fixtures /opt/hyperrelay/test-fixtures.json \
-  --output /opt/hyperrelay/results/run-$(date +%Y%m%d-%H%M%S)
+  --fixtures /opt/happyrelay/test-fixtures.json \
+  --output /opt/happyrelay/results/run-$(date +%Y%m%d-%H%M%S)
 ```
 
 `--output` 必须是一个尚不存在的新目录。需要定向重跑时，用 `--only` 指定一项或多项，例如 `--only probe maintenance`；完整选项由 `legacy_suite.py run --help` 列出。任一失败、跳过、缺少结果或未完成站点都会使编排器返回非零状态。结果目录包含各组日志、JSON 结果和 `summary.json`；先查汇总，再根据失败组打开对应日志。
@@ -123,7 +123,7 @@ python3 frontend/tests/legacy_suite.py audit
 ```bash
 python3 frontend/tests/legacy_suite.py run \
   --only stations browser captcha manual-parity linkage-dataplane \
-  --output /opt/hyperrelay/results/base-$(date +%Y%m%d-%H%M%S)
+  --output /opt/happyrelay/results/base-$(date +%Y%m%d-%H%M%S)
 ```
 
 完整编排器运行方式和 Linux 夹具 JSON 见本指南“在 Linux 上执行”。11 个详细业务脚本（含 `acceptance-edits`）均已纳入 `legacy_suite.py` 编排；**仅少数依赖特殊环境参数的独立子用例（如 `chain_editor_runtime`、ARM64 QEMU 安装、`acceptance_edits_live.py --case 10-02`）以及发布安装脚本回归 `release_installer_e2e.py` 需按需单独执行并签收**。任一自动化汇总通过也不自动把验收手册全部勾成通过。

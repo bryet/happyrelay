@@ -10,8 +10,8 @@ async function main(){
  async function until(fn,label,seconds=35){const end=Date.now()+seconds*1000;while(true){try{const v=await fn();if(v)return v}catch(e){if(!e.message.includes('404 节点未连接'))throw e}if(Date.now()>end)throw Error(label);await delay(200)}}
  async function ready(){return until(async()=>{const s=await call('GET','/admin/devicegroup/10/rule_status'),o=await call('GET','/admin/devicegroup/20/rule_status');return !s.pending&&s.desired_version===s.applied_version&&s.results?.some(r=>r.rule_id===rule.id&&r.state==='running')&&o.tunnel_status.ready&&o.desired_version===o.applied_version&&s.master_traffic?.db_driver==='sqlite'&&s.master_traffic.db_max_open===1&&s},'Serialized master did not converge')}
  async function lock(duration,count){
-  const key=Date.now(),unit='nyanpass-review-b03-lock-'+key,marker='/opt/hyperrelay/review-tests/B03/lock-'+key+'.json';units.push({host:hosts.master,unit});
-  await checked(hosts.master,`systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=15 /usr/bin/python3 /opt/hyperrelay/review-tests/B03/b03_db_lock.py ${user.id} ${duration} ${count} ${marker}`);
+  const key=Date.now(),unit='nyanpass-review-b03-lock-'+key,marker='/opt/happyrelay/review-tests/B03/lock-'+key+'.json';units.push({host:hosts.master,unit});
+  await checked(hosts.master,`systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=15 /usr/bin/python3 /opt/happyrelay/review-tests/B03/b03_db_lock.py ${user.id} ${duration} ${count} ${marker}`);
   await until(async()=>{const r=await exec(hosts.master,'python3 -',`import pathlib,json
 p=pathlib.Path('${marker}');print(p.read_text() if p.exists() else '{}')
 `);return r.code===0&&JSON.parse(r.stdout).state==='locked'},'External test lock did not start',8);
@@ -22,10 +22,10 @@ p=pathlib.Path('${lock.marker}');print(p.read_text() if p.exists() else '{}')
 `);return JSON.parse(r.stdout).state==='released'},'Test lock did not release',15)}
  try{
   token=await login();user=await call('PUT','/admin/user',{username:'review_B03_'+Date.now()});
-  for(const host of [hosts.master,hosts.target])await checked(host,'mkdir -p /opt/hyperrelay/review-tests/B03');
-  await upload(hosts.master,path.join(__dirname,'b03_db_lock.py'),'/opt/hyperrelay/review-tests/B03/b03_db_lock.py');
-  await upload(hosts.target,path.join(__dirname,'tcp_echo_server.py'),'/opt/hyperrelay/review-tests/B03/tcp_echo_server.py');
-  const target='nyanpass-review-b03-target';units.push({host:hosts.target,unit:target});await checked(hosts.target,`systemd-run --quiet --collect --unit=${target} --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/hyperrelay/review-tests/B03/tcp_echo_server.py`);
+  for(const host of [hosts.master,hosts.target])await checked(host,'mkdir -p /opt/happyrelay/review-tests/B03');
+  await upload(hosts.master,path.join(__dirname,'b03_db_lock.py'),'/opt/happyrelay/review-tests/B03/b03_db_lock.py');
+  await upload(hosts.target,path.join(__dirname,'tcp_echo_server.py'),'/opt/happyrelay/review-tests/B03/tcp_echo_server.py');
+  const target='nyanpass-review-b03-target';units.push({host:hosts.target,unit:target});await checked(hosts.target,`systemd-run --quiet --collect --unit=${target} --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/happyrelay/review-tests/B03/tcp_echo_server.py`);
   rule=await call('POST','/admin/user/'+user.id+'/forward',{name:'review_B03_echo',device_group_in:10,device_group_out:20,listen_port:19181,target_host:hosts.target,target_port:53533,protocol:'tcp',tunnel_type:'tls_simple'});
   const before=await ready();
   echoRun=checked(hosts.client,'python3 -',`import concurrent.futures,socket,time,json
@@ -55,7 +55,7 @@ print(json.dumps({'workers':rows,'business_bytes':sum(r['bytes'] for r in rows)}
   const echoed=await echoRun;if(echoed.error)throw echoed.error;const payload=JSON.parse(echoed.result.stdout);
   await settleTraffic([rule.id]);
   const stored=await checked(hosts.master,'python3 -',`import sqlite3,json
-c=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10)
+c=sqlite3.connect('/opt/happyrelay/master/data/data.db',timeout=10)
 print(json.dumps({'rule':c.execute('select traffic_used from forward_rules where id=?',(${rule.id},)).fetchone()[0],'user':c.execute('select traffic_used from users where id=?',(${user.id},)).fetchone()[0]}))
 `);const usage=JSON.parse(stored.stdout);
   if(usage.rule!==payload.business_bytes||usage.user!==payload.business_bytes*2)throw Error('Concurrent accounting lost or duplicated bytes');

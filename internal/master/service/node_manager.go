@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"

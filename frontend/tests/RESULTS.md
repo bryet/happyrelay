@@ -66,9 +66,9 @@
 - 本轮验收覆盖普通用户端。管理员仅用于创建或清理测试数据和核账，管理端页面没有逐项复测。
 - 代码审查另发现，批量规则的部分后端入口没有对最终保存的设备组组合执行与单条规则一致的权限和策略校验。常规批量操作已通过，本轮客户端修复未覆盖该后端问题。
 - 测试账号、规则、订单、套餐、卡密、返佣流水及临时收银台已清理。支付配置恢复，数据库 `quick_check` 通过，七张业务表记录数与测试前一致。共享节点的流量累计包含本轮实流产生的用量。
-- 测试前 SQLite 备份留在 Master 的 `/opt/hyperrelay/client-acceptance-20261125/before.db`，权限为 `0600`。本次部署是对运行中 Linux 测试容器的静态资源更新，源代码修复已留在工作区。
+- 测试前 SQLite 备份留在 Master 的 `/opt/happyrelay/client-acceptance-20261125/before.db`，权限为 `0600`。本次部署是对运行中 Linux 测试容器的静态资源更新，源代码修复已留在工作区。
 
-实际部署脚本为 `frontend/tests/client_live.py`。它在 Linux Selenium 中运行，需要预先准备临时套餐、卡密、付款网关、节点目标和权限为 `0600` 的 `config.json`。脚本允许按阶段编号复测，使用 `HYPERRELAY_CLIENT_TEST_DIR` 指定测试数据和结果目录。
+实际部署脚本为 `frontend/tests/client_live.py`。它在 Linux Selenium 中运行，需要预先准备临时套餐、卡密、付款网关、节点目标和权限为 `0600` 的 `config.json`。脚本允许按阶段编号复测，使用 `HAPPYRELAY_CLIENT_TEST_DIR` 指定测试数据和结果目录。
 
 ## 19 个菜单页实地验收
 
@@ -107,7 +107,7 @@
 - 兑换码首轮一次输入 21 条后查到 16 条，分成三批复测时 21 条全部入库，随后验证了分页和删除末页。单次导入的差异原因未确认。
 - Telegram 与支付使用内网受控服务，真实第三方投递和商户收单继续沿用此前排除范围。普通用户个人资料里的通知配置能保存，当前事件投递实现面向管理员，普通用户配置到实际通知的链路尚未实现。批量规则设备组权限校验不一致仍是后端待处理项。
 - 已移除 23 个临时账号及关联测试数据，恢复 6 项配置，停止临时服务和节点。SQLite 完整性检查通过，11 张业务表记录数与测试前一致。共享节点历史计量保留本轮实流记录。
-- 测试前备份保存在 Master 的 `/opt/hyperrelay/full-acceptance-20261125/before.db`。普通用户与管理端脚本分别为 `frontend/tests/client_live.py` 和 `frontend/tests/admin_live.py`。验证码成功路径为手动点选用例，在管理端脚本单独使用阶段 `11`。
+- 测试前备份保存在 Master 的 `/opt/happyrelay/full-acceptance-20261125/before.db`。普通用户与管理端脚本分别为 `frontend/tests/client_live.py` 和 `frontend/tests/admin_live.py`。验证码成功路径为手动点选用例，在管理端脚本单独使用阶段 `11`。
 
 ### 待验收项补测结果
 
@@ -121,7 +121,7 @@
 | 普通用户通知 | 补齐充值、套餐购买和续费、卡密兑换、余额变更及自有单端隧道上下线事件。两个普通账号绑定内网受控 Bot。真实充值重复确认只入账一次，订单与余额订阅同时开启时只投递一条。手动续费和真实节点离线、恢复均收到消息，旁路测试账号未收到。 |
 | 批量规则权限 | 导入和按端口更新验证最终选定的设备组。批量更换设备组在同一事务检查最终组合，校验失败时暂停等同批修改也回滚。管理端按目标用户限定写入范围。Linux 浏览器复测正常批量导入、按端口更新、更换合法出口和刷新持久化。 |
 
-本轮浏览器和业务联动合计 19 项通过。Master 的 service 与 API 测试套件在 Linux 均通过。现有部署的入口和出口节点 5、6 均重新在线，临时实例和受控服务已停止。现有 SQLite `quick_check` 通过，核对七张业务表与部署前记录数一致。数据库和旧 Master 备份保存在 `/opt/hyperrelay/pending-acceptance-20261125/`。真实第三方 Telegram 和商户收单沿用此前约定。
+本轮浏览器和业务联动合计 19 项通过。Master 的 service 与 API 测试套件在 Linux 均通过。现有部署的入口和出口节点 5、6 均重新在线，临时实例和受控服务已停止。现有 SQLite `quick_check` 通过，核对七张业务表与部署前记录数一致。数据库和旧 Master 备份保存在 `/opt/happyrelay/pending-acceptance-20261125/`。真实第三方 Telegram 和商户收单沿用此前约定。
 
 ## 最终部署全量验收
 
@@ -153,7 +153,7 @@
 
 - 首次批量导入规则超过原自动化脚本的 15 秒等待。清理临时规则后单独复测，16 条有效规则写入，1 条无效行被拒绝，后续分页、编辑、清零和批量删除通过。运行中的前后端版本与首轮一致。
 - 节点终端子路由展示暂不可用。现有部署会话接口返回 HTTP 501，未分配终端会话。远程终端功能尚未实现。
-- 23 个临时账号及关联记录已清理，6 项共享配置已恢复，11 张业务表记录数与测试前一致，SQLite `quick_check` 通过。临时节点和受控服务停止。现有部署的备份文件为 `/opt/hyperrelay/release-acceptance-20261125/before.db`。
+- 23 个临时账号及关联记录已清理，6 项共享配置已恢复，11 张业务表记录数与测试前一致，SQLite `quick_check` 通过。临时节点和受控服务停止。现有部署的备份文件为 `/opt/happyrelay/release-acceptance-20261125/before.db`。
 
 ## 新旧页面复核
 
@@ -204,7 +204,7 @@ Linux 浏览器回归 20 组通过，18 站业务套件共 189 项通过，Maste
 
 **已复现的业务缺陷。** 开启「要求绑定 Telegram」后，已绑定的受邀用户可首次购买并产生佣金。未绑定的受邀用户也完成了首购，余额从 20.00 扣至 18.00，SQLite 中新增一条 2.00 的已完成订单，并向邀请人发放了 0.20 佣金。按旧版功能说明，未绑定的受邀用户首次购买应被拒绝，订单、余额和佣金都应保持原值。保留此失败断言，本轮改动限于测试和说明。参见[套餐购买事务](../../internal/master/service/subscription_service.go#L104)。
 
-SQLite `quick_check` 通过。临时 Master、受控服务、浏览器及节点已停止，测试数据库和密钥已清理。Linux 浏览器主机保留 `/opt/hyperrelay/hyperrelay-coverage-20261125/results.json`、`coverage.log` 和节点安装日志，现有共享测试控制台返回 HTTP 200。
+SQLite `quick_check` 通过。临时 Master、受控服务、浏览器及节点已停止，测试数据库和密钥已清理。Linux 浏览器主机保留 `/opt/happyrelay/happyrelay-coverage-20261125/results.json`、`coverage.log` 和节点安装日志，现有共享测试控制台返回 HTTP 200。
 
 ### 首购绑定修复与复测
 
@@ -227,7 +227,7 @@ SQLite `quick_check` 通过。临时 Master、受控服务、浏览器及节点�
 
 5 项浏览器检查通过。Master 的 Service、API 和 Node Agent 的 Go 测试均在 Linux 通过。终端及更新只由明确启用远程维护的节点提供，首次部署需分别升级 Master 和 Node。参见[节点维护配置](../README.md#节点终端与更新)。
 
-已停止临时 Master 和 Node，清理独立数据库和测试密钥。共享测试控制台返回 HTTP 200，VM4 原有节点服务保持在线。验收日志保存在 Linux 浏览器主机的 `/opt/hyperrelay/hyperrelay-maintenance-20261125`。
+已停止临时 Master 和 Node，清理独立数据库和测试密钥。共享测试控制台返回 HTTP 200，VM4 原有节点服务保持在线。验收日志保存在 Linux 浏览器主机的 `/opt/happyrelay/happyrelay-maintenance-20261125`。
 
 ## 19 个新版菜单页与老版逐页对照
 
@@ -269,7 +269,7 @@ SQLite `quick_check` 通过。临时 Master、受控服务、浏览器及节点�
 - **通知配置。** 已设置设备范围的个人通知在表格中可见，重新打开同一事件时名单为空。管理端的离线宽限和保留期只提供 JSON 编辑。
 - 补齐顺序为购买与兑换确认、用户套餐分项应用、转发规则多条件搜索与批量路径、支付通道及离线通知表单。探针详情、订单和返佣筛选排序可随后补齐。
 
-两版各 19 个页面均核实显示预期内容，共完成 3 项浏览器定向复核和 2 项真实 API 核验。真实支付渠道与第三方投递沿用此前约定。本轮结束后，独立服务已停止，测试库通过 SQLite `quick_check`，临时数据库和凭据已清理，共享测试控制台返回 HTTP 200。浏览器记录位于 Linux 测试机 `192.168.0.247` 的 `/opt/hyperrelay/ui-parity-qa-20261126/pages.json` 和 `spot.log`。[新版路由](../src/routes.tsx) · [老版控制台入口](../../public/index.html) · [老版节点探针](../../public/tz.html)
+两版各 19 个页面均核实显示预期内容，共完成 3 项浏览器定向复核和 2 项真实 API 核验。真实支付渠道与第三方投递沿用此前约定。本轮结束后，独立服务已停止，测试库通过 SQLite `quick_check`，临时数据库和凭据已清理，共享测试控制台返回 HTTP 200。浏览器记录位于 Linux 测试机 `192.168.0.247` 的 `/opt/happyrelay/ui-parity-qa-20261126/pages.json` 和 `spot.log`。[新版路由](../src/routes.tsx) · [老版控制台入口](../../public/index.html) · [老版节点探针](../../public/tz.html)
 
 ### 优先问题修复与 Linux 复测
 
@@ -287,7 +287,7 @@ SQLite `quick_check` 通过。临时 Master、受控服务、浏览器及节点�
 
 Chromium 实测 11 项通过。Master Service 和 API 的 Go 测试在 Linux 通过，TypeScript 与前端构建通过。两个运行中的 Node 文件 SHA-256 均与签名发行包一致，SQLite `quick_check` 通过，直接查询也确认了折后 `1.00` 元的完成订单。真实支付商户和第三方投递沿用此前约定。
 
-临时服务已停止，测试数据库、临时凭据和节点状态已清理。共享控制台 `192.168.0.194:18888` 返回 HTTP 200，修复版尚未发布到共享实例。浏览器记录保存在 `192.168.0.247` 的 `/opt/hyperrelay/ui-parity-fix-20261126/results.json` 和 `browser-final.log`。其余页面的列表字段、筛选及展示差异见逐页对照。[复测脚本](parity_fixes_live.py)
+临时服务已停止，测试数据库、临时凭据和节点状态已清理。共享控制台 `192.168.0.194:18888` 返回 HTTP 200，修复版尚未发布到共享实例。浏览器记录保存在 `192.168.0.247` 的 `/opt/happyrelay/ui-parity-fix-20261126/results.json` 和 `browser-final.log`。其余页面的列表字段、筛选及展示差异见逐页对照。[复测脚本](parity_fixes_live.py)
 
 ### 剩余列表、筛选与展示修复
 
@@ -311,7 +311,7 @@ Chromium 实测 11 项通过。Master Service 和 API 的 Go 测试在 Linux 通
 
 Linux Chromium 的 10 组定向检查全部通过，9 个普通菜单和 10 个管理菜单均加载成功，390 px 下用户列表和筛选区无页面横向溢出。兑换码 12 条记录按每页 10 条实际翻页，真实 Node 行内 Ping 到测试虚拟机的丢包率为 0%。Master Service 和 API 的 Go 测试在 Linux 通过，TypeScript 和 Vite 构建通过。
 
-测试 SQLite 通过 `quick_check`，直接查询核对余额与佣金各 `-0.51` 元的完成流水，以及两个测试设备组清零后的计数。已停止独立服务并清理临时数据库、凭据与节点状态。浏览器结果保存在 `192.168.0.247` 的 `/opt/hyperrelay/ui-list-parity-20261126/results.json` 和 `browser-final.log`。共享面板 `192.168.0.194:18888` 返回 HTTP 200，本轮修复版尚未发布到该实例。
+测试 SQLite 通过 `quick_check`，直接查询核对余额与佣金各 `-0.51` 元的完成流水，以及两个测试设备组清零后的计数。已停止独立服务并清理临时数据库、凭据与节点状态。浏览器结果保存在 `192.168.0.247` 的 `/opt/happyrelay/ui-list-parity-20261126/results.json` 和 `browser-final.log`。共享面板 `192.168.0.194:18888` 返回 HTTP 200，本轮修复版尚未发布到该实例。
 
 ### 节点地区和 TCP/UDP 连接数
 
@@ -326,7 +326,7 @@ Linux Chromium 的 10 组定向检查全部通过，9 个普通菜单和 10 个�
 
 Linux 浏览器和真实 API 流程 5 项通过，另单独核验了 Node 断开。GeoIP、Master Service、API、Node Agent 和 Probe 的 Go 测试均在 Linux 通过。TypeScript 与 Vite 构建通过。地区数据随 Master 内置，运行时无需访问外部查询服务。连接数采集适用于 Linux Node，统计包含监听端口。[Linux 复测脚本](probe_metrics_live.py) · [地区数据来源与更新说明](../../internal/master/geoip/README.md)
 
-独立服务已停止，测试数据库通过 SQLite `quick_check` 后与测试凭据一并清理。Linux 浏览器记录位于 `192.168.0.247` 的 `/opt/hyperrelay/ui-probe-metrics-20261126/results.json` 和 `browser.log`。共享面板 `192.168.0.194:18888` 返回 HTTP 200，修复版尚未发布。启用全部字段需更新 Master 和 Linux Node。
+独立服务已停止，测试数据库通过 SQLite `quick_check` 后与测试凭据一并清理。Linux 浏览器记录位于 `192.168.0.247` 的 `/opt/happyrelay/ui-probe-metrics-20261126/results.json` 和 `browser.log`。共享面板 `192.168.0.194:18888` 返回 HTTP 200，修复版尚未发布。启用全部字段需更新 Master 和 Linux Node。
 
 ## 最新新版的 19 页复查
 
@@ -354,7 +354,7 @@ Linux 浏览器和真实 API 流程 5 项通过，另单独核验了 Node 断开
 | 18 | 系统设置 | 支付通道表单、排序、启停和公告预览已在。旧版曾提示 ePay 回调地址可留空，新版和后端都要求有效回调地址，属于当前支付配置限制。 |
 | 19 | 推送设置 | Bot 配置、Webhook 自动填充、全局规则、设备组覆盖及白黑名单在。旧版提示 Webhook 留空会走轮询，新版缺少这条提示，后端轮询路径仍存在。 |
 
-优先处理兑换前后金额一致性与单条规则切回直连，再补设备组和用户管理的专用表单。四项定向结果和 38 个页面观察留存于 Linux 浏览器主机 `192.168.0.247` 的 `/opt/hyperrelay/ui-second-audit-20261126`。内部兑换使用测试余额，复核已同时确认余额变化与 SQLite 订单。测试库通过 `quick_check`，独立服务已停止并清理数据库及凭据。共享面板返回 HTTP 200。本轮只复查并记录，真实第三方支付与推送延续此前约定。[单条规则编辑](../src/RuleEditor.tsx) · [套餐商城与通知](../src/UserPages.tsx) · [管理页面](../src/AdminPages.tsx) · [设备和拨测页面](../src/NodePages.tsx)
+优先处理兑换前后金额一致性与单条规则切回直连，再补设备组和用户管理的专用表单。四项定向结果和 38 个页面观察留存于 Linux 浏览器主机 `192.168.0.247` 的 `/opt/happyrelay/ui-second-audit-20261126`。内部兑换使用测试余额，复核已同时确认余额变化与 SQLite 订单。测试库通过 `quick_check`，独立服务已停止并清理数据库及凭据。共享面板返回 HTTP 200。本轮只复查并记录，真实第三方支付与推送延续此前约定。[单条规则编辑](../src/RuleEditor.tsx) · [套餐商城与通知](../src/UserPages.tsx) · [管理页面](../src/AdminPages.tsx) · [设备和拨测页面](../src/NodePages.tsx)
 
 ## 19 页复查问题修复与复测
 
@@ -370,7 +370,7 @@ Linux 浏览器和真实 API 流程 5 项通过，另单独核验了 Node 断开
 | 通知与拨测 | 个人通知显示中文事件、渠道和模式，只有设备离线事件提供指定列表。列表保存后与 API 和 SQLite 一致。拨测显示设备组类型和在线设备数，分组可展开、折叠。 |
 | 管理页面 | 套餐有效期倍率只在日付或月付时展示。管理概览区分汇总、用户计费和节点实测流量。推送表单提示留空 Webhook 会启动轮询。订单补单按钮需要待支付充值单。 |
 
-SQLite `quick_check` 为 `ok`，核对了订单金额、余额、卡密剩余次数、跨用户规则删除、链式节点派生数据和通知名单。浏览器结果保存在 `192.168.0.247` 的 `/opt/hyperrelay/ui-audit-fixes-20261126/results.json` 和 `browser-final.log`，数据库核对记录保存在 `192.168.0.194` 的 `/opt/nyanpass/ui-audit-fixes-20261126/db-check.json`。独立服务已停止，测试数据库及凭据已清理。共享面板 `192.168.0.194:18888` 返回 HTTP 200，本轮修复尚未发布到该面板。
+SQLite `quick_check` 为 `ok`，核对了订单金额、余额、卡密剩余次数、跨用户规则删除、链式节点派生数据和通知名单。浏览器结果保存在 `192.168.0.247` 的 `/opt/happyrelay/ui-audit-fixes-20261126/results.json` 和 `browser-final.log`，数据库核对记录保存在 `192.168.0.194` 的 `/opt/nyanpass/ui-audit-fixes-20261126/db-check.json`。独立服务已停止，测试数据库及凭据已清理。共享面板 `192.168.0.194:18888` 返回 HTTP 200，本轮修复尚未发布到该面板。
 
 Node 链式转发的实流量和第三方实际收单、投递沿用已有验收范围。单端隧道安装命令仍从「部署」入口复制，排序通过填写排序值完成。[本轮 Linux 回归脚本](audit_fixes_live.py)
 

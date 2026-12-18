@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"github.com/gorilla/websocket"
 )

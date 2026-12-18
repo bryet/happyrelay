@@ -1,15 +1,15 @@
-# HyperRelay 主控配置文件示例
+# happyrelay 主控配置文件示例
 
 # 数据库连接字符串
-# 支持 sqlite3://data.db 或 mysql://user:password@tcp(127.0.0.1:3306)/nyanpass?charset=utf8mb4&parseTime=True&loc=Local
-database-path: "sqlite3:///opt/hyperrelay/master/data/data.db"
+# 支持 sqlite3://data.db 或 mysql://user:password@tcp(127.0.0.1:3306)/happyrelay?charset=utf8mb4&parseTime=True&loc=Local
+database-path: "sqlite3:///opt/happyrelay/master/data/data.db"
 
 # 监听地址与网络
 listen: "127.0.0.1:18888"
 listen-network: "tcp"
 
 # 静态前端资源目录
-html-path: "/opt/hyperrelay/master/public"
+html-path: "/opt/happyrelay/master/public"
 
 # 调试模式 (打印详细 SQL 与请求日志)
 debug: false
@@ -40,12 +40,12 @@ redis:
 # or TELEGRAM_BOT_TOKEN / TELEGRAM_WEBHOOK_SECRET / METRICS_TOKEN.
 operations:
   site_info:
-    title: HyperRelay
+    title: happyrelay
     allow_register: false
     allow_single_tunnel: true
     register_captcha_policy: 0
     ui_style: obsidian
-  site_notice: "欢迎使用 HyperRelay"
+  site_notice: "欢迎使用 happyrelay"
   telegram-bot-config:
     enable: false
   device-offline-notify-config:
@@ -58,6 +58,6 @@ operations:
     enable: false
     interval_hours: 24
     keep_count: 7
-    backup_dir: "/opt/hyperrelay/master/backups"
+    backup_dir: "/opt/happyrelay/master/backups"
   metrics_config:
     enable: false

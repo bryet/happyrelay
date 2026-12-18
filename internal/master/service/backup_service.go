@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/apppath"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/apppath"
 
 	"github.com/sirupsen/logrus"
 )
@@ -94,7 +94,7 @@ func resolveBackupDir(cfg AutoBackupConfig) (string, error) {
 		return dir, nil
 	}
 	if model.DB != nil {
-		if v, ok := model.DB.Statement.Settings.Load("hyperrelay:database-file"); ok {
+		if v, ok := model.DB.Statement.Settings.Load("happyrelay:database-file"); ok {
 			if dbPath, ok := v.(string); ok && dbPath != "" {
 				return filepath.Join(filepath.Dir(dbPath), "backups"), nil
 			}
@@ -126,9 +126,9 @@ func RunDatabaseBackup(ctx context.Context, trigger string) (BackupFileInfo, err
 		return BackupFileInfo{}, fmt.Errorf("创建备份目录失败: %w", err)
 	}
 
-	prefix := "hyperrelay-auto-"
+	prefix := "happyrelay-auto-"
 	if trigger == "manual" {
-		prefix = "hyperrelay-manual-"
+		prefix = "happyrelay-manual-"
 	}
 	name := fmt.Sprintf("%s%s.db", prefix, time.Now().Format("20060102-150405"))
 	dest := filepath.Join(dir, name)
@@ -147,7 +147,7 @@ func RunDatabaseBackup(ctx context.Context, trigger string) (BackupFileInfo, err
 	}
 
 	// 按 keep_count 自动轮转清理超出保留数量的自动备份文件
-	pruneOldBackups(dir, "hyperrelay-auto-", cfg.KeepCount)
+	pruneOldBackups(dir, "happyrelay-auto-", cfg.KeepCount)
 
 	lastBackupAt = time.Now()
 	lastBackupFile = name
@@ -314,38 +314,38 @@ func RenderPrometheusMetrics(ctx context.Context) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("# HELP hyperrelay_build_info HyperRelay Master build metadata.\n")
-	b.WriteString("# TYPE hyperrelay_build_info gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_build_info{release_version=\"%s\",version=\"20261022-open\"} 1\n", escLabel(BuildVersion))
-	b.WriteString("# HELP hyperrelay_process_uptime_seconds Master process uptime in seconds.\n")
-	b.WriteString("# TYPE hyperrelay_process_uptime_seconds gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_process_uptime_seconds %.2f\n", uptime)
-	b.WriteString("# HELP hyperrelay_users_total Total registered users.\n")
-	b.WriteString("# TYPE hyperrelay_users_total gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_users_total %d\n", usersTotal)
-	b.WriteString("# HELP hyperrelay_users_banned Total banned users.\n")
-	b.WriteString("# TYPE hyperrelay_users_banned gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_users_banned %d\n", usersBanned)
-	b.WriteString("# HELP hyperrelay_rules_total Total forward rules.\n")
-	b.WriteString("# TYPE hyperrelay_rules_total gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_rules_total %d\n", rulesTotal)
-	b.WriteString("# HELP hyperrelay_rules_paused Total paused forward rules.\n")
-	b.WriteString("# TYPE hyperrelay_rules_paused gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_rules_paused %d\n", rulesPaused)
-	b.WriteString("# HELP hyperrelay_device_groups_total Total device groups.\n")
-	b.WriteString("# TYPE hyperrelay_device_groups_total gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_device_groups_total %d\n", groupsTotal)
-	b.WriteString("# HELP hyperrelay_nodes_total Total registered nodes.\n")
-	b.WriteString("# TYPE hyperrelay_nodes_total gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_nodes_total %d\n", nodesTotal)
-	b.WriteString("# HELP hyperrelay_nodes_online Currently online nodes.\n")
-	b.WriteString("# TYPE hyperrelay_nodes_online gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_nodes_online %d\n", nodesOnline)
-	b.WriteString("# HELP hyperrelay_traffic_today_bytes Aggregated traffic bytes today.\n")
-	b.WriteString("# TYPE hyperrelay_traffic_today_bytes gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_traffic_today_bytes %d\n", trafficToday)
-	b.WriteString("# HELP hyperrelay_traffic_yesterday_bytes Aggregated traffic bytes yesterday.\n")
-	b.WriteString("# TYPE hyperrelay_traffic_yesterday_bytes gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_traffic_yesterday_bytes %d\n", trafficYesterday)
+	b.WriteString("# HELP happyrelay_build_info happyrelay Master build metadata.\n")
+	b.WriteString("# TYPE happyrelay_build_info gauge\n")
+	fmt.Fprintf(&b, "happyrelay_build_info{release_version=\"%s\",version=\"20261022-open\"} 1\n", escLabel(BuildVersion))
+	b.WriteString("# HELP happyrelay_process_uptime_seconds Master process uptime in seconds.\n")
+	b.WriteString("# TYPE happyrelay_process_uptime_seconds gauge\n")
+	fmt.Fprintf(&b, "happyrelay_process_uptime_seconds %.2f\n", uptime)
+	b.WriteString("# HELP happyrelay_users_total Total registered users.\n")
+	b.WriteString("# TYPE happyrelay_users_total gauge\n")
+	fmt.Fprintf(&b, "happyrelay_users_total %d\n", usersTotal)
+	b.WriteString("# HELP happyrelay_users_banned Total banned users.\n")
+	b.WriteString("# TYPE happyrelay_users_banned gauge\n")
+	fmt.Fprintf(&b, "happyrelay_users_banned %d\n", usersBanned)
+	b.WriteString("# HELP happyrelay_rules_total Total forward rules.\n")
+	b.WriteString("# TYPE happyrelay_rules_total gauge\n")
+	fmt.Fprintf(&b, "happyrelay_rules_total %d\n", rulesTotal)
+	b.WriteString("# HELP happyrelay_rules_paused Total paused forward rules.\n")
+	b.WriteString("# TYPE happyrelay_rules_paused gauge\n")
+	fmt.Fprintf(&b, "happyrelay_rules_paused %d\n", rulesPaused)
+	b.WriteString("# HELP happyrelay_device_groups_total Total device groups.\n")
+	b.WriteString("# TYPE happyrelay_device_groups_total gauge\n")
+	fmt.Fprintf(&b, "happyrelay_device_groups_total %d\n", groupsTotal)
+	b.WriteString("# HELP happyrelay_nodes_total Total registered nodes.\n")
+	b.WriteString("# TYPE happyrelay_nodes_total gauge\n")
+	fmt.Fprintf(&b, "happyrelay_nodes_total %d\n", nodesTotal)
+	b.WriteString("# HELP happyrelay_nodes_online Currently online nodes.\n")
+	b.WriteString("# TYPE happyrelay_nodes_online gauge\n")
+	fmt.Fprintf(&b, "happyrelay_nodes_online %d\n", nodesOnline)
+	b.WriteString("# HELP happyrelay_traffic_today_bytes Aggregated traffic bytes today.\n")
+	b.WriteString("# TYPE happyrelay_traffic_today_bytes gauge\n")
+	fmt.Fprintf(&b, "happyrelay_traffic_today_bytes %d\n", trafficToday)
+	b.WriteString("# HELP happyrelay_traffic_yesterday_bytes Aggregated traffic bytes yesterday.\n")
+	b.WriteString("# TYPE happyrelay_traffic_yesterday_bytes gauge\n")
+	fmt.Fprintf(&b, "happyrelay_traffic_yesterday_bytes %d\n", trafficYesterday)
 	return b.String()
 }

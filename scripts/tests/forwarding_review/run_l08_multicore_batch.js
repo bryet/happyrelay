@@ -4,7 +4,7 @@ const {configure,restore}=require('./configure_l08_perf'),{settleTraffic}=requir
 const label=process.argv[2];assert(['A1','B1','B2','A2','A3','B3'].includes(label));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function main(){
- const stamp=Date.now(),base=path.join(root,'docs/benchmarks/2026-11-02/L08/multicore-'+label+'-'+stamp),remote='/opt/hyperrelay/review-tests/L08',units=[],rules=[],rows=[];
+ const stamp=Date.now(),base=path.join(root,'docs/benchmarks/2026-11-02/L08/multicore-'+label+'-'+stamp),remote='/opt/happyrelay/review-tests/L08',units=[],rules=[],rows=[];
  fs.mkdirSync(base,{recursive:true});const write=(n,v)=>fs.writeFileSync(path.join(base,n+'.json'),JSON.stringify(v,null,2)+'\n');
  let token,user,originalConfig,configured=false,complete=false;const call=(m,p,b)=>request(token,m,p,b);
  async function ready(active=false){const until=Date.now()+60000;while(Date.now()<until){let s;try{s=await call('GET','/admin/devicegroup/10/rule_status')}catch(e){if(e.message.includes('404')&&e.message.includes('/rule_status')){await delay(500);continue}throw e}if(s.diagnostics?.enabled&&!s.pending&&s.desired_version===s.applied_version&&(!active||rules.every(r=>s.results.some(x=>x.rule_id===r.id&&x.state==='running')))){if(!active)return s;const rr=rules.map(r=>s.diagnostics.rules.find(x=>x.rule_id===r.id)),ids=new Set(rr.map(x=>x?.pool_id));const p=s.diagnostics.pools.find(p=>p.id===rr[0]?.pool_id);if(ids.size===1&&p?.slots.length===4&&p.prewarm&&p.udp_mode==='auto'&&p.warmup_finished&&p.slots.every(x=>x.connected))return s;}await delay(500)}throw Error('Rules/shared four-slot pool did not converge')}

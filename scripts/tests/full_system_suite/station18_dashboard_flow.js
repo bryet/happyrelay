@@ -68,7 +68,7 @@ async function runStation18Test() {
       sysInfoRes.code === 0 &&
       sysInfoRes.data &&
       sysInfoRes.data.version &&
-      sysInfoRes.data.name === 'HyperRelay' &&
+      sysInfoRes.data.name === 'happyrelay' &&
       sysInfoRes.data.license_expire > 1700000000 &&
       Array.isArray(sysInfoRes.data.enable_functions) &&
       sysInfoRes.data.enable_functions.includes('forward')
@@ -83,7 +83,7 @@ async function runStation18Test() {
     const guestSiteInfoRes = await fetch(`${BASE_URL}/api/v1/guest/kv/site_info`);
     const guestSiteInfoData = await guestSiteInfoRes.json();
 
-    const dbSiteInfoSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); row=c.execute('SELECT value FROM kvs WHERE key=\\'site_info\\'').fetchone(); print(row[0] if row else '')"`;
+    const dbSiteInfoSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); row=c.execute('SELECT value FROM kvs WHERE key=\\'site_info\\'').fetchone(); print(row[0] if row else '')"`;
     const dbSiteInfoStr = (await execRemote(dbSiteInfoSql)).stdout.trim();
 
     if (guestSiteInfoRes.status === 200 && guestSiteInfoData.code === 0 && (guestSiteInfoData.data === dbSiteInfoStr || dbSiteInfoStr === '')) {
@@ -163,7 +163,7 @@ async function runStation18Test() {
 
     // Flow 7: Upstream Site Title & Policy Modification & Downstream Sync
     console.log('\n--- 7. Testing Site Info Title Modification & Sync ---');
-    const newSiteTitle = `HyperRelay S18 Portal ${timeSuffix}`;
+    const newSiteTitle = `happyrelay S18 Portal ${timeSuffix}`;
     const testSiteInfo = {
       title: newSiteTitle,
       description: 'S18 Comprehensive Audit Description',
@@ -305,7 +305,7 @@ async function runStation18Test() {
       await page.type('input[name="username"]', normalUsername);
       await page.type('input[name="password"]', testPassword);
       await page.click('button[type="submit"]');
-      await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+      await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
       await sleep(1000);
 
       // Go to Dashboard
@@ -351,7 +351,7 @@ async function runStation18Test() {
       await page.type('input[name="username"]', 'admin');
       await page.type('input[name="password"]', ADMIN_PASSWORD);
       await page.click('button[type="submit"]');
-      await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+      await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
       await sleep(1000);
 
       // Go to Dashboard
@@ -407,7 +407,7 @@ async function runStation18Test() {
     }
 
     if (normalUserId) {
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM users WHERE id=${normalUserId}'); c.commit(); print('Cleaned up user ${normalUserId}')"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('DELETE FROM users WHERE id=${normalUserId}'); c.commit(); print('Cleaned up user ${normalUserId}')"`);
     }
     console.log('Cleanup completed.');
   }

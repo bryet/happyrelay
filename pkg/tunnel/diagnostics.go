@@ -8,8 +8,8 @@ import (
 	"sort"
 	"sync/atomic"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/relay"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/relay"
 )
 
 var nextPoolID atomic.Uint64

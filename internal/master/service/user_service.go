@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/cache"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/cache"
 
 	"gorm.io/gorm"
 )

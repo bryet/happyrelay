@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRF03StagedUserUDPByteBudgetWiringAndIdentity(t *testing.T) {

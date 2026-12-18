@@ -1,20 +1,20 @@
-# HyperRelay
+# happyrelay
 
 本版本按 [去商业化计划](docs/COMMERCIAL_FEATURE_REMOVAL_PLAN.md) 改造为自托管转发与节点运维系统，执行及验收状态见 [报告](docs/COMMERCIAL_FEATURE_REMOVAL_REPORT.md)。旧库须先离线归档并迁移 UID ACL；生产清理和上线需另行批准。
 
-[![Release](https://img.shields.io/github/v/release/burce538/HyperRelay?style=flat-square)](https://github.com/burce538/HyperRelay/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
-[![Telegram Group](https://img.shields.io/badge/Telegram-%E4%BA%A4%E6%B5%81%E7%BE%A4-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/ourhyperrelay)
 
-**HyperRelay** 是一套完全自主可控的分布式网络流量转发与隧道调度系统，由 **纯 Go 控制面（Master）**、**高性能数据面（Node）** 以及 **React + TypeScript 控制台（Frontend）** 组成，内置去中心化运行能力、多节点链路调度、可靠原始流量计量、探针监控与运维工具。
+**happyrelay** 是一套完全自主可控的分布式网络流量转发与隧道调度系统，由 **纯 Go 控制面（Master）**、**高性能数据面（Node）** 以及 **React + TypeScript 控制台（Frontend）** 组成，内置去中心化运行能力、多节点链路调度、可靠原始流量计量、探针监控与运维工具。
+
+项目的 Go 模块、控制台名称、安装命令和新安装目录统一为 `happyrelay`；默认目录是 `/opt/happyrelay/master` 和 `/opt/happyrelay/node`。远端由维护者另行设置；在线安装/更新必须显式指定 `HAPPYRELAY_REPO=owner/repository`，也可通过 `--tarball` 安装本地发布包。仅支持 happyrelay 的配置、协议及文件名，详见 [更名说明](docs/PROJECT_RENAME.md)。
 
 ### 一键安装 / 原地升级（Linux `amd64` / `arm64`）
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh)
+HAPPYRELAY_REPO="owner/repository" bash install.sh
 ```
 
-> 安装完成后输入 **`hyperrelay`** 即可呼出交互式管理菜单（查看状态、启停、实时日志、重置密码、数据库备份、节点签名公钥、一键在线升级与卸载）。国内服务器可前置镜像代理：`GH_PROXY=https://gh-proxy.com bash <(curl -Ls ...)`。
+> 安装完成后输入 **`happyrelay`** 即可呼出交互式管理菜单（查看状态、启停、实时日志、重置密码、数据库备份、节点签名公钥、一键在线升级与卸载）。国内服务器可前置镜像代理：`GH_PROXY=https://gh-proxy.com bash <(curl -Ls ...)`。
 
 ---
 
@@ -111,7 +111,7 @@ flowchart LR
 
 ---
 
-运行目录统一见 [目录布局](docs/RUNTIME_PATH_LAYOUT.md)。主控使用 `/opt/hyperrelay/master`，节点使用 `/opt/hyperrelay/node`。
+运行目录统一见 [目录布局](docs/RUNTIME_PATH_LAYOUT.md)。主控使用 `/opt/happyrelay/master`，节点使用 `/opt/happyrelay/node`。
 
 ## 快速开始
 
@@ -131,32 +131,32 @@ flowchart LR
 
 ```bash
 # 交互式安装（内置 3 选 1 HTTPS 菜单：域名自动证书 / 公网 IP 正式证书或 IP 自签证书 / 仅 HTTP）
-bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh)
+HAPPYRELAY_REPO="owner/repository" bash install.sh
 
 # 非交互：绑定域名并通过 Caddy 自动申请/续签 HTTPS 证书
-bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh) \
+HAPPYRELAY_REPO="owner/repository" bash install.sh \
   --domain panel.example.com --port 18888 --yes
 
 # 非交互：申请公网 IP 正式 HTTPS 证书（Let's Encrypt shortlived，需 80 端口，每 12h 自动巡检续签；失败自动降级 IP 自签）
-bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh) \
+HAPPYRELAY_REPO="owner/repository" bash install.sh \
   --tls-mode ip-acme --port 18888 --yes
 
-# 非交互：生成带 IP SAN 的自签证书（无需 80 端口，节点安装传 --ca-cert /opt/hyperrelay/node/certs/master-ca.crt 自动导入信任根）
-bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh) \
+# 非交互：生成带 IP SAN 的自签证书（无需 80 端口，节点安装传 --ca-cert /opt/happyrelay/node/certs/master-ca.crt 自动导入信任根）
+HAPPYRELAY_REPO="owner/repository" bash install.sh \
   --tls-mode self-signed --port 18888 --yes
 ```
 
-常用管理命令（安装后自动注册 `/usr/local/bin/hyperrelay`）：
+常用管理命令（安装后自动注册 `/usr/local/bin/happyrelay`）：
 
 ```bash
-hyperrelay              # 打开交互式管理菜单
-hyperrelay status       # 查看服务状态、版本与 API 健康度
-hyperrelay cert         # HTTPS 证书管理菜单（查看到期时间 / 绑定域名 / 公网 IP 证书 / IP 自签 / 续签）
-hyperrelay update       # 从 GitHub Releases 一键在线平滑升级
-hyperrelay reset-pass   # 重置管理员密码（不传参数自动生成强随机密码）
-hyperrelay backup       # 在线 WAL 安全备份 SQLite 数据库
-hyperrelay pubkey       # 查看节点签名公钥 (/opt/hyperrelay/master/keys/release-signing.pub)
-hyperrelay log          # 查看主控实时日志
+happyrelay              # 打开交互式管理菜单
+happyrelay status       # 查看服务状态、版本与 API 健康度
+happyrelay cert         # HTTPS 证书管理菜单（查看到期时间 / 绑定域名 / 公网 IP 证书 / IP 自签 / 续签）
+happyrelay update       # 从 GitHub Releases 一键在线平滑升级
+happyrelay reset-pass   # 重置管理员密码（不传参数自动生成强随机密码）
+happyrelay backup       # 在线 WAL 安全备份 SQLite 数据库
+happyrelay pubkey       # 查看节点签名公钥 (/opt/happyrelay/master/keys/release-signing.pub)
+happyrelay log          # 查看主控实时日志
 ```
 
 > 转发节点（`node`）直接部署在目标宿主机上，通过「节点管理 → 部署」提供的脚本接入。
@@ -208,22 +208,22 @@ go build -o master ./cmd/master
 go build -o node ./cmd/node
 
 # 交叉编译 Linux amd64 生产二进制（无 CGO）
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o master_linux ./cmd/master
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o master_linux_amd64 ./cmd/master
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o node_linux_amd64 ./cmd/node
 ```
 
 ### 5. 初始化配置与管理员账号
 
 ```bash
-sudo install -d /opt/hyperrelay/master/{bin,config,data,public}
-sudo install -m 0600 config.example.yml /opt/hyperrelay/master/config/config.yml
+sudo install -d /opt/happyrelay/master/{bin,config,data,public}
+sudo install -m 0600 config.example.yml /opt/happyrelay/master/config/config.yml
 ```
 
 编辑 `config.yml`（关键配置项：`database-path`、`listen`、`html-path`、`trusted-proxies`、`tls-cert`、`tls-key`、`redis`）。首次运行前初始化数据库与管理员账号：
 
 ```bash
 # Linux / macOS
-MIGRATE=1 ADMIN=admin ADMIN_PASS='<强密码>' /opt/hyperrelay/master/bin/master -config /opt/hyperrelay/master/config/config.yml
+MIGRATE=1 ADMIN=admin ADMIN_PASS='<强密码>' /opt/happyrelay/master/bin/master -config /opt/happyrelay/master/config/config.yml
 
 # Windows PowerShell
 $env:MIGRATE="1"; $env:ADMIN="admin"; $env:ADMIN_PASS="<强密码>"
@@ -233,13 +233,13 @@ $env:MIGRATE="1"; $env:ADMIN="admin"; $env:ADMIN_PASS="<强密码>"
 如需重置已有管理员密码，可执行：
 
 ```bash
-/opt/hyperrelay/master/bin/master -config /opt/hyperrelay/master/config/config.yml -admin-pass '<新密码>'
+/opt/happyrelay/master/bin/master -config /opt/happyrelay/master/config/config.yml -admin-pass '<新密码>'
 ```
 
 ### 6. 启动 Master 服务
 
 ```bash
-/opt/hyperrelay/master/bin/master -config /opt/hyperrelay/master/config/config.yml
+/opt/happyrelay/master/bin/master -config /opt/happyrelay/master/config/config.yml
 ```
 
 默认服务入口（取决于 `config.yml` 中的 `listen`）：
@@ -267,8 +267,8 @@ $env:MIGRATE="1"; $env:ADMIN="admin"; $env:ADMIN_PASS="<强密码>"
 - `-allow-targets` / `-block-targets`：放行或禁止的私网/指定 CIDR 目标（支持 `CIDR` 或 `CIDR@port`）
 - `-trust-private-network`：显式允许受信任私网内的明文 HTTP / WS 控制与隧道连接
 - **远程维护（按需在节点 systemd 中开启）**：
-  - `HYPERRELAY_REMOTE_TERMINAL=1`：允许管理员从节点探针开启 Web 终端
-  - `HYPERRELAY_REMOTE_UPDATE=1` 与 `HYPERRELAY_RELEASE_PUBLIC_KEY=/opt/hyperrelay/master/keys/release-signing.pub`：允许管理员下发经过 RSA-4096 签名的节点在线升级任务
+  - `HAPPYRELAY_REMOTE_TERMINAL=1`：允许管理员从节点探针开启 Web 终端
+  - `HAPPYRELAY_REMOTE_UPDATE=1` 与 `HAPPYRELAY_RELEASE_PUBLIC_KEY=/opt/happyrelay/node/keys/release-signing.pub`：允许管理员下发经过 RSA-4096 签名的节点在线升级任务
 
 ---
 
@@ -317,8 +317,6 @@ bash frontend/tests/run-linux.sh
 
 ## 交流与反馈
 
-- **Telegram 交流群**：[https://t.me/ourhyperrelay](https://t.me/ourhyperrelay)
-- **问题反馈 / 功能建议**：[GitHub Issues](https://github.com/burce538/HyperRelay/issues)
 
 ---
 

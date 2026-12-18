@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
 )

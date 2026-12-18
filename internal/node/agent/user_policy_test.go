@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func policyFreePort(t *testing.T) int {

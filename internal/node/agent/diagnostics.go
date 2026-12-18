@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/tunnel"
 )
 
 type trafficObservations struct {

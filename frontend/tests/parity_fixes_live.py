@@ -17,7 +17,7 @@ def login(username, password):
 
 def visit(token, route, heading):
     c.driver.get(c.ROOT + '/console/')
-    c.driver.execute_script("sessionStorage.setItem('hyperrelay.console.session', arguments[0])", token)
+    c.driver.execute_script("sessionStorage.setItem('happyrelay.console.session', arguments[0])", token)
     c.driver.get(c.ROOT + '/console/#' + route)
     c.driver.refresh()
     c.text(heading, 'h1')

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 )
 
 func TestDiagnosticsUDPStagesAndRetirement(t *testing.T) {

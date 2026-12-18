@@ -4,7 +4,7 @@ package diagnostics
 
 import (
 	"github.com/quic-go/quic-go/nativebudget"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 	"os"
 	"runtime"
 	"sync"
@@ -16,7 +16,7 @@ import (
 
 var Enabled atomic.Bool
 
-func init() { Enabled.Store(os.Getenv("HYPERRELAY_DIAGNOSTICS") == "1") }
+func init() { Enabled.Store(os.Getenv("HAPPYRELAY_DIAGNOSTICS") == "1") }
 
 func Peak(dst *atomic.Int64, value int64) {
 	for old := dst.Load(); value > old; old = dst.Load() {

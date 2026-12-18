@@ -40,7 +40,7 @@ async function runStation15Test() {
   const authTestUser = testLoginRes.data;
 
   // Extract test UID and grant max_rules=10 and group_id=1
-  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
+  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
   const [testUid] = JSON.parse((await execRemote(testUserDbSql)).stdout.trim());
   await fetch(`${BASE_URL}/api/v1/admin/user/${testUid}`, {
     method: 'POST',
@@ -60,7 +60,7 @@ async function runStation15Test() {
       headers: { 'Authorization': authAdmin }
     });
     const listData = await listRes.json();
-    const dbCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups').fetchone()[0])"`;
+    const dbCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups').fetchone()[0])"`;
     const dbCount = parseInt((await execRemote(dbCountSql)).stdout.trim(), 10);
 
     if (listData.code === 0 && listData.count === dbCount && Array.isArray(listData.data)) {
@@ -448,7 +448,7 @@ async function runStation15Test() {
     // --- 9. Testing Traffic Clearing (reset_traffic) ---
     console.log('\n--- 9. Testing Traffic Clearing (reset_traffic) ---');
     // Inject non-zero traffic_used into DB
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('UPDATE device_groups SET traffic_used=987654321 WHERE id=${testInboundId}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('UPDATE device_groups SET traffic_used=987654321 WHERE id=${testInboundId}'); c.commit()"`);
 
     const resetTrafficRes = await (await fetch(`${BASE_URL}/api/v1/admin/devicegroup/reset_traffic`, {
       method: 'POST',
@@ -456,7 +456,7 @@ async function runStation15Test() {
       body: JSON.stringify({ ids: [testInboundId] })
     })).json();
 
-    const trafficAfterSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT traffic_used FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
+    const trafficAfterSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT traffic_used FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
     const trafficAfter = parseInt((await execRemote(trafficAfterSql)).stdout.trim(), 10);
 
     if (resetTrafficRes.code === 0 && trafficAfter === 0) {
@@ -537,7 +537,7 @@ async function runStation15Test() {
       body: JSON.stringify(reorderedIds)
     })).json();
 
-    const orderSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT show_order FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
+    const orderSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT show_order FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
     const testOrder = parseInt((await execRemote(orderSql)).stdout.trim(), 10);
 
     if (reorderRes.code === 0 && testOrder === 0) {
@@ -564,7 +564,7 @@ async function runStation15Test() {
       body: JSON.stringify({ ids: createdDeviceGroupIDs })
     })).json();
 
-    const checkSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups WHERE id IN (${createdDeviceGroupIDs.join(',')})').fetchone()[0])"`;
+    const checkSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups WHERE id IN (${createdDeviceGroupIDs.join(',')})').fetchone()[0])"`;
     const remainingCount = parseInt((await execRemote(checkSql)).stdout.trim(), 10);
 
     if (deleteDgsRes.code === 0 && remainingCount === 0) {
@@ -590,7 +590,7 @@ async function runStation15Test() {
     await page.type('input[name="username"]', 'admin');
     await page.type('input[name="password"]', ADMIN_PASSWORD);
     await page.click('button[type="submit"]');
-    await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+    await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
     await sleep(1000);
 
     // Navigate to /#/admin/device_group
@@ -624,17 +624,17 @@ async function runStation15Test() {
     if (createdDeviceGroupIDs.length > 0) {
       const idsStr = createdDeviceGroupIDs.join(',');
       console.log(`Cleaning up lingering test device groups: ${idsStr}...`);
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM device_groups WHERE id IN (${idsStr})'); c.execute('DELETE FROM device_group_folder_rels WHERE dg_id IN (${idsStr})'); c.commit()"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('DELETE FROM device_groups WHERE id IN (${idsStr})'); c.execute('DELETE FROM device_group_folder_rels WHERE dg_id IN (${idsStr})'); c.commit()"`);
     }
 
     // Cleanup lingering folder
     if (testFolderID) {
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM device_group_folders WHERE id=${testFolderID}'); c.execute('DELETE FROM device_group_folder_rels WHERE folder_id=${testFolderID}'); c.commit()"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('DELETE FROM device_group_folders WHERE id=${testFolderID}'); c.execute('DELETE FROM device_group_folder_rels WHERE folder_id=${testFolderID}'); c.commit()"`);
     }
 
     // Cleanup test user
     console.log(`Cleaning up test user #${testUid}...`);
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM forward_rules WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('DELETE FROM forward_rules WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
   }
 
   console.log('\n>>> STATION 15 ALL TESTS PASSED! <<<');

@@ -1,7 +1,7 @@
 package agent
 
 import (
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 	"io"
 	"net"
 	"strconv"

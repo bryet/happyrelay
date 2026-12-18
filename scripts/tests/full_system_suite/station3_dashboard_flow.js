@@ -92,7 +92,7 @@ async function runStation3Test() {
   await page.type('input[name="username"]', testUser);
   await page.type('input[name="password"]', '123456');
   await page.click('button[type="submit"]');
-  await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+  await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
   await sleep(1000);
 
   // Navigate to Dashboard (/#/)
@@ -114,7 +114,7 @@ async function runStation3Test() {
     body: JSON.stringify([userId])
   });
 
-  const baselineNotice = `## 🎉 HyperRelay 专线转发系统公告\n- 节点与网络状态正常，延迟低于 15ms\n- 全网双端隧道专线已投入运行\n- 欢迎使用！`;
+  const baselineNotice = `## 🎉 happyrelay 专线转发系统公告\n- 节点与网络状态正常，延迟低于 15ms\n- 全网双端隧道专线已投入运行\n- 欢迎使用！`;
   await fetch(`${BASE_URL}/api/v1/admin/kv/site_notice`, {
     method: 'PUT',
     headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },

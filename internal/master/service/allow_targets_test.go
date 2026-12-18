@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 func TestComputeDeviceGroupAllowTargets(t *testing.T) {

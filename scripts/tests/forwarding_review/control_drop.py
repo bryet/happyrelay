@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 action, mode = sys.argv[1:]
-task = os.environ.get("NYANPASS_REVIEW_TASK", "L07")
+task = os.environ.get("HAPPYRELAY_REVIEW_TASK", "L07")
 assert re.fullmatch(r"[A-Z][0-9]{2}", task)
 assert action in ("add", "remove", "check") and mode in ("inbound", "outbound", "both")
 for selected in (["inbound", "outbound", "both"] if action == "remove" and mode == "both" else [mode]):

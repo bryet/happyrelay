@@ -172,7 +172,7 @@ def dashboard_information():
                 assert ('授权到期' in detail.text) is (actor is None)
                 if actor is None:
                     original = ui.driver.current_window_handle
-                    link = detail.find_element(By.LINK_TEXT,'HyperRelay 文档')
+                    link = detail.find_element(By.LINK_TEXT,'happyrelay 文档')
                     expected = urlsplit(link.get_attribute('href'))
                     link.click()
                     ui.wait(lambda: len(ui.driver.window_handles) == 2)
@@ -183,7 +183,7 @@ def dashboard_information():
                         ui.driver.close()
                         ui.driver.switch_to.window(original)
                 else:
-                    assert not detail.find_elements(By.LINK_TEXT,'HyperRelay 文档')
+                    assert not detail.find_elements(By.LINK_TEXT,'happyrelay 文档')
             summary.click()
             assert detail.get_dom_attribute('open') is None
     return '管理员和普通用户分别展开、折叠站点与后端信息，管理员文档链接实际打开对应站点'
@@ -202,7 +202,7 @@ def site_route_gates():
         return bool(ui.elements(f'nav a[href="#{route}"]'))
 
     def guest(route):
-        ui.driver.execute_script("sessionStorage.removeItem('hyperrelay.console.session')")
+        ui.driver.execute_script("sessionStorage.removeItem('happyrelay.console.session')")
         ui.driver.get(ui.ROOT+'/console/#'+route)
         ui.driver.refresh()
 
@@ -509,11 +509,11 @@ def authentication():
     assert ui.driver.find_element(By.NAME,'password').get_attribute('type') == 'password'
     sign_in(owner['name'], 'invalid-' + password)
     ui.text('密码', '[role=alert]')
-    assert not ui.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+    assert not ui.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
     ui.navigate('/login')
     sign_in(owner['name'], password, enter=True)
     ui.text('概览', 'h1')
-    session = ui.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+    session = ui.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
     ui.reload_page('概览')
     assert live.data('/user/info', token=session)['id'] == owner['id']
     assert not ui.elements('nav a[href^="#/admin/"]')
@@ -524,7 +524,7 @@ def authentication():
     admin_write(f'/user/{owner["id"]}', 'POST', {'banned': True})
     sign_in(owner['name'], password)
     ui.wait(lambda: ui.elements('[role=alert]'))
-    assert not ui.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+    assert not ui.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
     admin_write(f'/user/{owner["id"]}', 'POST', {'banned': False})
     sign_in(owner['name'], password)
     ui.text('概览', 'h1')
@@ -1532,7 +1532,7 @@ def affiliate_cycle():
 
     def invited(suffix,code):
         username = live.prefix + '-' + suffix
-        ui.driver.execute_script("sessionStorage.removeItem('hyperrelay.console.session')")
+        ui.driver.execute_script("sessionStorage.removeItem('happyrelay.console.session')")
         ui.driver.get(ui.ROOT+'/console/#/register/'+code)
         ui.driver.refresh()
         ui.field('username',username,'.login-form')
@@ -1540,7 +1540,7 @@ def affiliate_cycle():
         ui.field('confirmation',ui.cfg['password'],'.login-form')
         ui.click('注册','.login-form')
         ui.text('概览','h1')
-        token = ui.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+        token = ui.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
         account = live.profile({'token':token})
         assert account['inviter'] == host['id']
         admin_write('/shop/order/accounting','POST',{'uid':account['id'],'amount':'180.00','message':username})
@@ -2594,7 +2594,7 @@ def registration_invite_modes():
     scope = '.register-card form'
 
     def form(suffix=''):
-        ui.driver.execute_script("sessionStorage.removeItem('hyperrelay.console.session')")
+        ui.driver.execute_script("sessionStorage.removeItem('happyrelay.console.session')")
         ui.driver.get(ui.ROOT + '/console/#/register' + suffix)
         ui.driver.refresh()
         ui.wait(lambda: ui.elements(scope))
@@ -2607,7 +2607,7 @@ def registration_invite_modes():
     def submit(expected_inviter, name):
         ui.click('注册', scope)
         ui.text('概览', 'h1')
-        session = ui.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+        session = ui.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
         account = live.profile({'token': session})
         assert account['username'] == name and (account['inviter'] or 0) == expected_inviter and account['group_id'] == 1
 
@@ -2664,7 +2664,7 @@ def registration_invite_modes():
 
 
 def dashboard_queue_details():
-    expected_disabled = os.environ.get('HYPERRELAY_QUEUE_DISABLED', '1') == '1'
+    expected_disabled = os.environ.get('HAPPYRELAY_QUEUE_DISABLED', '1') == '1'
     queue = live.data('/system/info/queue')
     assert queue['disabled'] is expected_disabled, queue
     live.visit(None, '/admin/main', '管理概览')
@@ -2718,7 +2718,7 @@ def site_settings_switches():
         return admin_ui.section('站点与注册')
 
     def guest(route):
-        ui.driver.execute_script("sessionStorage.removeItem('hyperrelay.console.session')")
+        ui.driver.execute_script("sessionStorage.removeItem('happyrelay.console.session')")
         ui.driver.get(ui.ROOT + '/console/#' + route)
         ui.driver.refresh()
 
@@ -2828,7 +2828,7 @@ def invite_policy_history_and_transfer():
 
         admin_write(site_path, 'PUT', {**site, 'allow_register': True, 'register_policy': 2, 'register_captcha_policy': 0})
         def register(url, name):
-            ui.driver.execute_script("sessionStorage.removeItem('hyperrelay.console.session')")
+            ui.driver.execute_script("sessionStorage.removeItem('happyrelay.console.session')")
             ui.driver.get(url)
             ui.driver.refresh()
             for key, value in {'username': name, 'password': ui.cfg['password'], 'confirmation': ui.cfg['password']}.items():
@@ -2839,7 +2839,7 @@ def invite_policy_history_and_transfer():
         ui.text('邀请码', '.register-card [role=alert]')
         register(link, name)
         ui.text('概览', 'h1')
-        session = ui.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+        session = ui.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
         assert live.profile({'token': session})['inviter'] == inviter['id']
 
         edit_inviter({'enable': False})

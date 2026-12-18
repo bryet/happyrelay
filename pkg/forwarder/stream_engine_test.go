@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 // This listener belongs to the caller, not to StreamEngine.

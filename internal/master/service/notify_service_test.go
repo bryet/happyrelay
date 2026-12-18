@@ -2,13 +2,13 @@ package service
 
 import (
 	"context"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"gorm.io/gorm"
 )

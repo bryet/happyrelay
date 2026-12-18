@@ -65,7 +65,7 @@ jobs:
         run: |
           mkdir -p dist/bin
           for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w -X hyperrelay/internal/master/service.BuildVersion=${REL_VERSION}" -o "dist/bin/master_linux_${arch}" ./cmd/master
+            CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w -X happyrelay/internal/master/service.BuildVersion=${REL_VERSION}" -o "dist/bin/master_linux_${arch}" ./cmd/master
             CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w" -o "dist/bin/node_linux_${arch}" ./cmd/node
             CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w" -o "dist/bin/maintenance_linux_${arch}" ./cmd/maintenance
           done
@@ -84,7 +84,7 @@ jobs:
             install -m 0755 "dist/bin/maintenance_linux_${arch}" "$stage/maintenance"
             printf '%s\n' "$REL_VERSION" > "$stage/VERSION"
             install -m 0755 scripts/release/offline.sh "$stage/offline.sh"
-            install -m 0755 scripts/release/hyperrelay.sh "$stage/hyperrelay.sh"
+            install -m 0755 scripts/release/happyrelay.sh "$stage/happyrelay.sh"
             install -m 0755 scripts/release/cert.sh "$stage/cert.sh"
             cp config.example.yml "$stage/config.example.yml"
 
@@ -100,16 +100,16 @@ jobs:
             # Include both amd64 & arm64 node binaries so any Master can deploy & OTA all nodes
             install -m 0755 dist/bin/node_linux_amd64 "$stage/public/download/node_linux_amd64"
             install -m 0755 dist/bin/node_linux_arm64 "$stage/public/download/node_linux_arm64"
-            chmod 0755 "$stage/public/download/hyperrelay-install.sh"
+            chmod 0755 "$stage/public/download/happyrelay-install.sh"
 
-            tar -C "$stage" -czf "dist/release/hyperrelay-linux-${arch}.tar.gz" .
+            tar -C "$stage" -czf "dist/release/happyrelay-linux-${arch}.tar.gz" .
           done
 
           # Also publish standalone node binaries for direct inspection/manual use
           cp dist/bin/node_linux_amd64 dist/release/node_linux_amd64
           cp dist/bin/node_linux_arm64 dist/release/node_linux_arm64
 
-          (cd dist/release && sha256sum hyperrelay-linux-amd64.tar.gz hyperrelay-linux-arm64.tar.gz node_linux_amd64 node_linux_arm64 > SHA256SUMS.txt)
+          (cd dist/release && sha256sum happyrelay-linux-amd64.tar.gz happyrelay-linux-arm64.tar.gz node_linux_amd64 node_linux_arm64 > SHA256SUMS.txt)
           cat dist/release/SHA256SUMS.txt
 
       - name: Publish GitHub Release
@@ -121,17 +121,16 @@ jobs:
             ### 一键安装 / 原地升级（Linux amd64 / arm64）
 
             ```bash
-            bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh)
+            HAPPYRELAY_REPO="${{ github.repository }}" bash <(curl -Ls https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh)
             ```
 
             ### 交流与文档
-            - Telegram 交流群：https://t.me/ourhyperrelay
-            - 项目主页与完整文档：https://github.com/burce538/HyperRelay
+            - 项目主页与完整文档：https://github.com/${{ github.repository }}
 
             > 所有发布包均附带 `SHA256SUMS.txt`，`install.sh` 会自动校验完整性，并在您的服务器上首次本地生成专属 RSA-4096 节点签名密钥。
           files: |
-            dist/release/hyperrelay-linux-amd64.tar.gz
-            dist/release/hyperrelay-linux-arm64.tar.gz
+            dist/release/happyrelay-linux-amd64.tar.gz
+            dist/release/happyrelay-linux-arm64.tar.gz
             dist/release/node_linux_amd64
             dist/release/node_linux_arm64
             dist/release/SHA256SUMS.txt

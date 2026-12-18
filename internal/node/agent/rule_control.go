@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
 )

@@ -1,17 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 
-ROOT_DIR="/opt/hyperrelay"
+
+ROOT_DIR="/opt/happyrelay"
 APP_DIR="${ROOT_DIR}/master"
 BIN_DIR="${APP_DIR}/bin"
 SERVICE_DIR="${APP_DIR}/systemd"
-SERVICE_NAME="hyperrelay-master"
+SERVICE_NAME="happyrelay-master"
 CONFIG_FILE="${APP_DIR}/config/config.yml"
 DB_FILE="${APP_DIR}/data/data.db"
 LOG_FILE="${APP_DIR}/logs/master.log"
 PUB_KEY="${APP_DIR}/keys/release-signing.pub"
 BACKUP_DIR="${APP_DIR}/backups"
-REPO="burce538/HyperRelay"
+REPO="${HAPPYRELAY_REPO:-}"
 INSTALL_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
 RED='\033[0;31m'
@@ -22,7 +23,7 @@ NC='\033[0m'
 
 require_root() {
     if [ "$(id -u)" != "0" ]; then
-        echo -e "${RED}错误: 请使用 root 权限运行 hyperrelay 命令（例如 sudo hyperrelay）。${NC}" >&2
+        echo -e "${RED}错误: 请使用 root 权限运行 happyrelay 命令（例如 sudo happyrelay）。${NC}" >&2
         exit 1
     fi
 }
@@ -46,12 +47,12 @@ cmd_status() {
     ver=$(get_version)
     listen=$(get_listen_addr)
     master_state=$(systemctl is-active "$SERVICE_NAME" 2>/dev/null || echo "inactive")
-    echo -e "${CYAN}=== HyperRelay 运行状态 ===${NC}"
+    echo -e "${CYAN}=== happyrelay 运行状态 ===${NC}"
     echo -e "  版本       : ${GREEN}${ver}${NC}"
     echo -e "  主控服务   : ${master_state}"
     echo -e "  监听地址   : ${listen:-unknown}"
-    if systemctl list-unit-files 2>/dev/null | grep -q '^hyperrelay-node\.service'; then
-        node_state=$(systemctl is-active hyperrelay-node 2>/dev/null || echo "inactive")
+    if systemctl list-unit-files 2>/dev/null | grep -q "^happyrelay-node\.service"; then
+        node_state=$(systemctl is-active "happyrelay-node" 2>/dev/null || echo "inactive")
         echo -e "  本机节点   : ${node_state}"
     fi
     if systemctl list-unit-files 2>/dev/null | grep -q '^caddy\.service'; then
@@ -98,7 +99,7 @@ PY
     fi
     chmod 0600 "$out"
     echo -e "${GREEN}数据库已安全备份至: ${out}${NC}"
-    local keep="${HYPERRELAY_BACKUP_KEEP:-}"
+    local keep="${HAPPYRELAY_BACKUP_KEEP:-}"
     if [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -ge 1 ]; then
         ls -1t "${BACKUP_DIR}"/data.db.* 2>/dev/null | tail -n +"$((keep + 1))" | xargs -r rm -f --
     fi
@@ -107,8 +108,8 @@ PY
 cmd_backup_cron() {
     require_root
     local sub="${1:-status}"
-    local timer="${SERVICE_DIR}/hyperrelay-backup.timer"
-    local unit="${SERVICE_DIR}/hyperrelay-backup.service"
+    local timer="${SERVICE_DIR}/happyrelay-backup.timer"
+    local unit="${SERVICE_DIR}/happyrelay-backup.service"
     case "$sub" in
         enable)
             local hour="${2:-3}" keep="${3:-7}"
@@ -117,15 +118,15 @@ cmd_backup_cron() {
             install -d -m 0755 "$SERVICE_DIR"
             cat > "$unit" <<EOF
 [Unit]
-Description=HyperRelay Master database backup
+Description=happyrelay Master database backup
 [Service]
 Type=oneshot
-Environment=HYPERRELAY_BACKUP_KEEP=${keep}
-ExecStart=${BIN_DIR}/hyperrelay backup
+Environment=HAPPYRELAY_BACKUP_KEEP=${keep}
+ExecStart=${BIN_DIR}/happyrelay backup
 EOF
             cat > "$timer" <<EOF
 [Unit]
-Description=Daily HyperRelay Master backup
+Description=Daily happyrelay Master backup
 [Timer]
 OnCalendar=*-*-* ${hour}:00:00
 Persistent=true
@@ -136,7 +137,7 @@ EOF
             echo "已启用每日备份: $timer"
             ;;
         disable)
-            systemctl disable --now hyperrelay-backup.timer 2>/dev/null || true
+            systemctl disable --now happyrelay-backup.timer 2>/dev/null || true
             rm -f "$unit" "$timer"
             systemctl daemon-reload
             ;;
@@ -163,6 +164,10 @@ cmd_reset_pass() {
 }
 
 cmd_update() {
+    if [[ -z "$REPO" ]]; then
+        echo '请先配置 HAPPYRELAY_REPO=owner/repository 后再执行在线更新。' >&2
+        return 1
+    fi
     require_root
     local ver="${1:-}"
     local proxy="${GH_PROXY:-}"
@@ -186,7 +191,7 @@ cmd_pubkey() {
     echo -e "${CYAN}=== 节点签名公钥 (${PUB_KEY}) ===${NC}"
     cat "$PUB_KEY"
     echo -e "${CYAN}---------------------------------${NC}"
-    echo "在需要接入的节点服务器上将该公钥保存至 /opt/hyperrelay/node/keys/release-signing.pub 即可。"
+    echo "在需要接入的节点服务器上将该公钥保存至 /opt/happyrelay/node/keys/release-signing.pub 即可。"
 }
 
 cmd_log() {
@@ -202,7 +207,7 @@ cmd_uninstall() {
     require_root
     local force="${1:-}"
     if [ "$force" != "--yes" ] && [ "$force" != "-y" ]; then
-        echo -e "${RED}警告: 即将卸载 HyperRelay 主控；节点目录保留！${NC}"
+        echo -e "${RED}警告: 即将卸载 happyrelay 主控；节点目录保留！${NC}"
         read -r -p "是否先备份数据库并确认卸载？输入 yes 继续: " confirm || true
         if [ "$confirm" != "yes" ]; then
             echo "已取消卸载。"
@@ -212,22 +217,22 @@ cmd_uninstall() {
     if [ -f "$DB_FILE" ]; then
         cmd_backup || true
     fi
-    systemctl stop hyperrelay-backup.timer hyperrelay-cert-renew.timer hyperrelay-caddy.service 2>/dev/null || true
+    systemctl stop happyrelay-backup.timer happyrelay-cert-renew.timer happyrelay-caddy.service 2>/dev/null || true
     systemctl stop "$SERVICE_NAME" 2>/dev/null || true
-    systemctl disable "$SERVICE_NAME" hyperrelay-backup.timer hyperrelay-cert-renew.timer hyperrelay-caddy.service 2>/dev/null || true
-    for unit in hyperrelay-backup.timer hyperrelay-backup.service hyperrelay-cert-renew.timer hyperrelay-cert-renew.service hyperrelay-caddy.service; do rm -f "/etc/systemd/system/$unit"; done
+    systemctl disable "$SERVICE_NAME" happyrelay-backup.timer happyrelay-cert-renew.timer happyrelay-caddy.service 2>/dev/null || true
+    for unit in happyrelay-backup.timer happyrelay-backup.service happyrelay-cert-renew.timer happyrelay-cert-renew.service happyrelay-caddy.service; do rm -f "/etc/systemd/system/$unit"; done
     rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
     systemctl daemon-reload
     rm -rf "$BIN_DIR" "${APP_DIR}/public" "${APP_DIR}/data" "${APP_DIR}/logs" "${APP_DIR}/config" "${APP_DIR}/certs" "$SERVICE_DIR"
-    rm -f /usr/local/bin/hyperrelay
-    echo -e "${GREEN}HyperRelay 主控已卸载完成。${NC}"
+    rm -f /usr/local/bin/happyrelay
+    echo -e "${GREEN}happyrelay 主控已卸载完成。${NC}"
     echo -e "${YELLOW}注: 备份与签名密钥已保留在 ${BACKUP_DIR} 和 ${APP_DIR}/keys（如需彻底清理请手动删除）。${NC}"
 }
 
 show_menu() {
     clear 2>/dev/null || true
     echo -e "${CYAN}================================================${NC}"
-    echo -e "${CYAN}        HyperRelay 主控管理菜单 ($(get_version))${NC}"
+    echo -e "${CYAN}        happyrelay 主控管理菜单 ($(get_version))${NC}"
     echo -e "${CYAN}================================================${NC}"
     echo -e "  ${GREEN}1.${NC} 查看运行状态 (status)"
     echo -e "  ${GREEN}2.${NC} 启动主控服务 (start)"
@@ -239,7 +244,7 @@ show_menu() {
     echo -e "  ${GREEN}8.${NC} 备份 SQLite 数据库 (backup)"
     echo -e "  ${GREEN}9.${NC} 查看节点签名公钥 (pubkey)"
     echo -e "  ${GREEN}10.${NC} HTTPS 证书管理 (cert: 域名/公网IP/自签/续签)"
-    echo -e "  ${RED}11.${NC} 卸载 HyperRelay 主控 (uninstall)"
+    echo -e "  ${RED}11.${NC} 卸载 happyrelay 主控 (uninstall)"
     echo -e "  ${YELLOW}0.${NC} 退出菜单"
     echo -e "${CYAN}================================================${NC}"
     read -r -p "请输入选项 [0-11]: " choice || exit 0
@@ -276,7 +281,7 @@ case "${1:-menu}" in
     uninstall) cmd_uninstall "${2:-}" ;;
     version|-v|--version) get_version ;;
     *)
-        echo "用法: hyperrelay [status|start|stop|restart|log|update|reset-pass|backup|backup-cron|pubkey|cert|uninstall|version]"
+        echo "用法: happyrelay [status|start|stop|restart|log|update|reset-pass|backup|backup-cron|pubkey|cert|uninstall|version]"
         exit 1
         ;;
 esac

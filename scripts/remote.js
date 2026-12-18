@@ -6,7 +6,7 @@ const SSH_CONFIG = {
   host: '192.168.0.194',
   port: 22,
   username: 'root',
-  password: (process.env.NYANPASS_MASTER_SSH_PASSWORD || "")
+  password: (process.env.HAPPYRELAY_MASTER_SSH_PASSWORD || "")
 };
 
 function execRemote(cmd) {
@@ -84,7 +84,7 @@ async function uploadDir(localDir, remoteDir) {
   conn.end();
 }
 
-function execHost(host, cmd, password = (process.env.NYANPASS_REVIEW_SSH_PASSWORD || "")) {
+function execHost(host, cmd, password = (process.env.HAPPYRELAY_REVIEW_SSH_PASSWORD || "")) {
   return new Promise((resolve, reject) => {
     const conn = new Client();
     conn.on('ready', () => {
@@ -104,13 +104,13 @@ function execHost(host, cmd, password = (process.env.NYANPASS_REVIEW_SSH_PASSWOR
       host,
       port: 22,
       username: 'root',
-      password: host === '192.168.0.194' ? (process.env.NYANPASS_MASTER_SSH_PASSWORD || password) : password,
+      password: host === '192.168.0.194' ? (process.env.HAPPYRELAY_MASTER_SSH_PASSWORD || password) : password,
       readyTimeout: 10000
     });
   });
 }
 
-function uploadFileToHost(host, localPath, remotePath, password = (process.env.NYANPASS_REVIEW_SSH_PASSWORD || "")) {
+function uploadFileToHost(host, localPath, remotePath, password = (process.env.HAPPYRELAY_REVIEW_SSH_PASSWORD || "")) {
   return new Promise((resolve, reject) => {
     const conn = new Client();
     conn.on('ready', () => {
@@ -129,7 +129,7 @@ function uploadFileToHost(host, localPath, remotePath, password = (process.env.N
       host,
       port: 22,
       username: 'root',
-      password: host === '192.168.0.194' ? (process.env.NYANPASS_MASTER_SSH_PASSWORD || password) : password,
+      password: host === '192.168.0.194' ? (process.env.HAPPYRELAY_MASTER_SSH_PASSWORD || password) : password,
       readyTimeout: 10000
     });
   });
@@ -138,7 +138,7 @@ function uploadFileToHost(host, localPath, remotePath, password = (process.env.N
 module.exports = { execRemote, uploadFile, uploadDir, execHost, uploadFileToHost };
 
 if (require.main === module) {
-  const cmd = process.argv.slice(2).join(' ') || 'systemctl is-active hyperrelay-master.service hyperrelay-node.service; ss -tulpn';
+  const cmd = process.argv.slice(2).join(' ') || 'systemctl is-active happyrelay-master.service happyrelay-node.service; ss -tulpn';
   execRemote(cmd).then(res => {
     console.log('Exit code:', res.code);
     if (res.stdout) console.log(res.stdout);

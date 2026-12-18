@@ -5,10 +5,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/meter"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/meter"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 
 	"github.com/sirupsen/logrus"
 )

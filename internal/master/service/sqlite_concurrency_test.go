@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 func TestSQLiteConcurrentTrafficReceiptsFlushAndAuthReads(t *testing.T) {

@@ -2,9 +2,9 @@ package agent
 
 import (
 	"errors"
+	"happyrelay/pkg/tunnel"
 	"net"
 	"net/url"
-	"hyperrelay/pkg/tunnel"
 )
 
 func validateControlTrust(raw string, trustPrivate bool) error {

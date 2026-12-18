@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"

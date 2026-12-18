@@ -2,8 +2,8 @@ package relay
 
 import (
 	"bytes"
+	"happyrelay/pkg/pool"
 	"net"
-	"hyperrelay/pkg/pool"
 	"testing"
 	"time"
 )

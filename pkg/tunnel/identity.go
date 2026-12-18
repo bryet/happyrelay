@@ -102,7 +102,7 @@ func (i *Identity) certificate() (tls.Certificate, error) {
 		}
 		template := x509.Certificate{
 			SerialNumber: serial,
-			Subject:      pkix.Name{CommonName: "hyperrelay-node"},
+			Subject:      pkix.Name{CommonName: "happyrelay-node"},
 			NotBefore:    time.Now().Add(-time.Minute),
 			NotAfter:     time.Now().Add(365 * 24 * time.Hour),
 			KeyUsage:     x509.KeyUsageDigitalSignature,

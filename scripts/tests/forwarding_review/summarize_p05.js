@@ -12,7 +12,7 @@ function main(){
  if(fs.statSync(path.join(dir,'P05-final-audit.json')).mtimeMs<fs.statSync(path.join(dir,'P05-core-cleanup.json')).mtimeMs)throw Error('Final audit predates cleanup');
  const manifest=JSON.parse(fs.readFileSync(path.join(raw.base,'manifest.json')));
  const release=read('P03-lowat-release-package');
- if(manifest.binaries.node_linux!==release.node_sha256||manifest.binaries.master_linux!==release.master_sha256)throw Error('Wrong release');
+ if(manifest.binaries.node_linux_amd64!==release.node_sha256||manifest.binaries.master_linux_amd64!==release.master_sha256)throw Error('Wrong release');
  const {result,derivation}=derivePhase(raw);
  if(result.summary.length!==24||derivation.rows.length!==120||result.summary.some(r=>r.repetitions!==5||r.all.length!==5))throw Error('Incomplete core matrix');
  const resources=derivation.rows.map(r=>summarizeRow(JSON.parse(fs.readFileSync(path.join(r.folder,'result.json')))));

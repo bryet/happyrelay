@@ -75,11 +75,11 @@ ready() {
 }
 
 for window in 32 8 16; do
-    ip netns exec "$right" env NYANPASS_QUIC_SEND_WINDOW_MIB="$window" NYANPASS_QUIC_STATS=1 \
+    ip netns exec "$right" env HAPPYRELAY_QUIC_SEND_WINDOW_MIB="$window" HAPPYRELAY_QUIC_STATS=1 \
         "$rust" egress 10.233.0.2:4433 127.0.0.1:5201 7 "$work/out.pk8" "$ingress_key" >"$work/egress" 2>"$work/egress.err" &
     egress_pid=$!
     ready "$work/egress" "$egress_pid"
-    ip netns exec "$left" env NYANPASS_QUIC_SEND_WINDOW_MIB="$window" NYANPASS_QUIC_STATS=1 \
+    ip netns exec "$left" env HAPPYRELAY_QUIC_SEND_WINDOW_MIB="$window" HAPPYRELAY_QUIC_STATS=1 \
         "$rust" ingress 127.0.0.1:5202 10.233.0.2:4433 127.0.0.1:5201 7 "$work/in.pk8" "$egress_key" >"$work/ingress" 2>"$work/ingress.err" &
     ingress_pid=$!
     ready "$work/ingress" "$ingress_pid"

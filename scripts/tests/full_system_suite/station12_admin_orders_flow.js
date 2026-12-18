@@ -40,7 +40,7 @@ async function runStation12Test() {
   const authTestUser = testLoginRes.data;
 
   // Get test user ID
-  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id, balance FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
+  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id, balance FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
   const [testUid, initialBal] = JSON.parse((await execRemote(testUserDbSql)).stdout.trim());
   console.log(`Setup Test User #${testUid} (${testUsername}), initial balance: ${initialBal}`);
 
@@ -48,7 +48,7 @@ async function runStation12Test() {
     // Two owners' orders seed filtering without changing the opening balance.
     await execRemote(`python3 -c "
 import sqlite3
-c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
+c = sqlite3.connect('/opt/happyrelay/master/data/data.db')
 c.executemany('INSERT INTO orders (uid, type, status, order_no, amount) VALUES (?, ?, ?, ?, ?)', [
   (${testUid}, 'OrderType_Accounting', 'OrderStatus_Finished', 'S12-filter-subject', '0.00'),
   (1, 'OrderType_Accounting', 'OrderStatus_Finished', 'S12-filter-other', '0.00')
@@ -61,7 +61,7 @@ c.commit()
       headers: { 'Authorization': authAdmin }
     })).json();
 
-    const dbOrderCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM orders').fetchone()[0])"`;
+    const dbOrderCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM orders').fetchone()[0])"`;
     const dbOrderCount = parseInt((await execRemote(dbOrderCountSql)).stdout.trim(), 10);
 
     if (listRes.code === 0 && Array.isArray(listRes.data) && listRes.count === dbOrderCount) {
@@ -97,7 +97,7 @@ c.commit()
       body: JSON.stringify({ uid: testUid, amount: creditAmount, message: creditMsg })
     })).json();
 
-    const userBalAfterCreditSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
+    const userBalAfterCreditSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
     const userBalAfterCredit = parseFloat((await execRemote(userBalAfterCreditSql)).stdout.trim());
 
     // Check user info via client API (downstream)
@@ -123,7 +123,7 @@ c.commit()
       body: JSON.stringify({ uid: testUid, amount: debitAmount, message: debitMsg })
     })).json();
 
-    const userBalAfterDebitSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
+    const userBalAfterDebitSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
     const userBalAfterDebit = parseFloat((await execRemote(userBalAfterDebitSql)).stdout.trim());
 
     if (debitRes.code === 0 && userBalAfterDebit === 30.00) {
@@ -142,7 +142,7 @@ c.commit()
       body: JSON.stringify({ uid: testUid, amount: excessiveDebit, message: 'Excessive debit attempt' })
     })).json();
 
-    const balAfterRejectSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
+    const balAfterRejectSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
     const balAfterReject = parseFloat((await execRemote(balAfterRejectSql)).stdout.trim());
 
     if (excessiveDebitRes.code === -1 && excessiveDebitRes.msg.includes('负') && balAfterReject === 30.00) {
@@ -159,7 +159,7 @@ c.commit()
     const depositOrderNo = `DEP_TEST_${nowTs}`;
     const insertDepositSql = `python3 -c "
 import sqlite3
-c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
+c = sqlite3.connect('/opt/happyrelay/master/data/data.db')
 cur = c.cursor()
 cur.execute('''
   INSERT INTO orders (type, uid, amount, message, status, order_no, open_time, paid_time, created_at, updated_at)
@@ -180,7 +180,7 @@ print(cur.lastrowid)
     // Verify order status and user balance in DB
     const verifyDepositSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
+c = sqlite3.connect('/opt/happyrelay/master/data/data.db')
 o_status, o_paid = c.execute('SELECT status, paid_time FROM orders WHERE id=${depositOrderId}').fetchone()
 u_bal = c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0]
 print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
@@ -201,7 +201,7 @@ print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
       headers: { 'Authorization': authAdmin }
     })).json();
 
-    const repeatBalSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
+    const repeatBalSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
     const repeatBal = parseFloat((await execRemote(repeatBalSql)).stdout.trim());
 
     if (repeatCallbackRes.code === 0 && repeatBal === 65.00) {
@@ -219,7 +219,7 @@ print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
       body: JSON.stringify([depositOrderId])
     })).json();
 
-    const checkSingleDeletedSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM orders WHERE id=${depositOrderId}').fetchone()[0])"`;
+    const checkSingleDeletedSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM orders WHERE id=${depositOrderId}').fetchone()[0])"`;
     const singleDeletedCount = parseInt((await execRemote(checkSingleDeletedSql)).stdout.trim(), 10);
 
     if (deleteSingleRes.code === 0 && singleDeletedCount === 0) {
@@ -232,7 +232,7 @@ print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
     // Flow 9: Batch Order Deletion
     console.log('\n--- 9. Testing Batch Order Deletion ---');
     // Get all orders associated with testUid (from accounting flows)
-    const getTestOrdersSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps([r[0] for r in c.execute('SELECT id FROM orders WHERE uid=${testUid}').fetchall()]))"`;
+    const getTestOrdersSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(json.dumps([r[0] for r in c.execute('SELECT id FROM orders WHERE uid=${testUid}').fetchall()]))"`;
     const testOrderIds = JSON.parse((await execRemote(getTestOrdersSql)).stdout.trim());
     console.log('Batch deleting test order IDs:', testOrderIds);
 
@@ -242,7 +242,7 @@ print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
       body: JSON.stringify(testOrderIds)
     })).json();
 
-    const checkBatchDeletedSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM orders WHERE uid=${testUid}').fetchone()[0])"`;
+    const checkBatchDeletedSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM orders WHERE uid=${testUid}').fetchone()[0])"`;
     const batchRemainingCount = parseInt((await execRemote(checkBatchDeletedSql)).stdout.trim(), 10);
 
     if (deleteBatchRes.code === 0 && batchRemainingCount === 0) {
@@ -297,7 +297,7 @@ print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
     await page.type('input[name="password"]', ADMIN_PASSWORD);
     await page.click('button[type="submit"]');
 
-    await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+    await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
     await sleep(1000);
 
     // Navigate to /#/admin/orders
@@ -314,7 +314,7 @@ print(json.dumps([o_status, o_paid > 0, float(u_bal)]))
   } finally {
     // Cleanup test user and any remaining orders
     console.log(`\nCleaning up test user #${testUid}...`);
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM orders WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('DELETE FROM orders WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
   }
 
   console.log('\n>>> STATION 12 ALL TESTS PASSED! <<<');

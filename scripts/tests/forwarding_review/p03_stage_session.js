@@ -7,7 +7,7 @@ function session(kind,write){
  let prepared=false,guard=false,installed=false;
  const restoreSource=`import fcntl,hashlib,json,os,pathlib,shutil,subprocess
 base=pathlib.Path('${build.remote}')
-backup=base/'node.before';dest=pathlib.Path('/opt/hyperrelay/node/bin/node')
+backup=base/'node.before';dest=pathlib.Path('/opt/happyrelay/node/bin/node')
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 with (base/'restore.lock').open('w') as lock:
  fcntl.flock(lock,fcntl.LOCK_EX)
@@ -26,14 +26,14 @@ with (base/'restore.lock').open('w') as lock:
 `;
  async function install(){
   for(const [file,sha]of Object.entries(build.source_hashes))assert.equal(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n')).digest('hex'),sha,'Overlay source changed: '+file);
-  await checked(hosts.ingress,'python3 -',`import hashlib,pathlib,subprocess,shutil\nb=pathlib.Path('${build.remote}');b.mkdir(mode=0o700,parents=True,exist_ok=True);assert not (b/'node.before').exists() and not (b/'events.ndjson').exists()\np=int(subprocess.check_output(['systemctl','show','nyanpass-node','-p','MainPID','--value'],text=True));assert p>1 and hashlib.sha256((pathlib.Path('/proc')/str(p)/'exe').read_bytes()).hexdigest()=='${release.node_sha256}'\nshutil.copyfile('/opt/hyperrelay/node/bin/node',b/'node.before');assert hashlib.sha256((b/'node.before').read_bytes()).hexdigest()=='${release.node_sha256}'\n`);prepared=true;
+  await checked(hosts.ingress,'python3 -',`import hashlib,pathlib,subprocess,shutil\nb=pathlib.Path('${build.remote}');b.mkdir(mode=0o700,parents=True,exist_ok=True);assert not (b/'node.before').exists() and not (b/'events.ndjson').exists()\np=int(subprocess.check_output(['systemctl','show','nyanpass-node','-p','MainPID','--value'],text=True));assert p>1 and hashlib.sha256((pathlib.Path('/proc')/str(p)/'exe').read_bytes()).hexdigest()=='${release.node_sha256}'\nshutil.copyfile('/opt/happyrelay/node/bin/node',b/'node.before');assert hashlib.sha256((b/'node.before').read_bytes()).hexdigest()=='${release.node_sha256}'\n`);prepared=true;
   await upload(hosts.ingress,build.binary,build.remote+'/node.trace');
   fs.writeFileSync(path.join(build.base,'restore.py'),restoreSource);await upload(hosts.ingress,path.join(build.base,'restore.py'),build.remote+'/restore.py');
  }
  async function activate(){
   await install();
   await checked(hosts.ingress,`systemd-run --quiet --collect --unit=${unit} --on-active=900s --timer-property=AccuracySec=100ms --property=RuntimeMaxSec=60 /usr/bin/python3 ${build.remote}/restore.py`);guard=true;
-  await checked(hosts.ingress,`systemctl stop nyanpass-node && install -m 755 ${build.remote}/node.trace /opt/hyperrelay/node/bin/node && systemctl start nyanpass-node`);installed=true;
+  await checked(hosts.ingress,`systemctl stop nyanpass-node && install -m 755 ${build.remote}/node.trace /opt/happyrelay/node/bin/node && systemctl start nyanpass-node`);installed=true;
   const r=await checked(hosts.ingress,'python3 -',`import pathlib,hashlib,json,subprocess\np=int(subprocess.check_output(['systemctl','show','nyanpass-node','-p','MainPID','--value'],text=True));h=hashlib.sha256((pathlib.Path('/proc')/str(p)/'exe').read_bytes()).hexdigest();assert h=='${build.sha256}';print(json.dumps({'pid':p,'sha256':h}))\n`);
   write('stage-build',{...build,guard:unit,source_rollback_sha256:release.node_sha256,...JSON.parse(r.stdout)});return JSON.parse(r.stdout);
  }

@@ -13,8 +13,8 @@ use std::{
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 const MAGIC: [u8; 3] = [0xee, 0x53, 2];
-const SERVER: &[u8] = b"hyperrelay-server-v2";
-const CLIENT: &[u8] = b"hyperrelay-client-v2";
+const SERVER: &[u8] = b"happyrelay-server-v2";
+const CLIENT: &[u8] = b"happyrelay-client-v2";
 
 #[derive(Clone, Copy)]
 pub struct Request {

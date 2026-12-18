@@ -5,7 +5,7 @@ const old=read('P03-tcp-trace-summary'),current=read('P03-tcp-trace-after-summar
 const audit=read('P03-tcp-trace-after-final-audit'),release=read('P03-window-release-package'),regression=read('P03-window-after-go-tests'),change=read('P03-window-change');
 assert(old.passed&&current.passed&&audit.passed&&current.base===audit.base&&regression.results.every(x=>x.code===0));
 assert.equal(audit.audit.original_rules,13);assert(audit.audit.actual_hashes.every(x=>x.sha256===(x.host==='192.168.0.194'?release.master_sha256:release.node_sha256)));
-assert.equal(release.package_embedded_node_sha256,release.node_sha256);assert.notEqual(change.before['release/bin/node_linux'],release.node_sha256);
+assert.equal(release.package_embedded_node_sha256,release.node_sha256);assert.notEqual(change.before['release/bin/node_linux_amd64'],release.node_sha256);
 for(const phase of ['trace','trace-after']){const cleanup=read('P03-tcp-'+phase+'-cleanup');assert(cleanup.cleaned&&cleanup.base===(phase==='trace'?old.base:current.base))}
 const payload=read('P03-after-payload'),half=read('P03-after-halfclose'),billing=read('P03-after-billing');
 assert(payload.code===0&&JSON.parse(payload.stdout).passed&&read('P03-after-payload-cleanup').cleaned);
@@ -46,7 +46,7 @@ for(const {a,b,o,r}of pairs)lines.push(`| ${a.profile==='delay'?'各方向40ms':
 lines.push('', '- 修改后入口为新进程，修改前已有历史负载；RSS下降不能当成内存优化收益。两个专用出口均为新启动的测试进程，本轮约29→33MiB；采样未越既有512MiB测试进程保护线。RSS不含全部内核socket内存，窗口变大允许更多字节在途，不声称零资源代价或长期无泄漏。',
  '- 前后本轮进程CPU与cgroup配对相符、低于整机忙时间；无故障吞吐增加时累计CPU也增加。只保留累计值，不据此承诺CPU余量。C历史CPU记账不一致仍未解释。',
  `- Node SHA256：${release.node_sha256}；离线包：${release.package_sha256}，包内Node哈希与运行文件一致。VM2→VM1及原VM3备用Node均更新；Master仍为${release.master_sha256}，未重复部署。`,
- '- 三机回滚点为/opt/hyperrelay/review-backups/P03/node；本机旧Node与旧离线包在release/bin/review/P03/before。正常回滚仅恢复Node/发布包，不回滚业务DB，也不撤回其他既有工作区改动。',
+ '- 三机回滚点为/opt/happyrelay/review-backups/P03/node；本机旧Node与旧离线包在release/bin/review/P03/before。正常回滚仅恢复Node/发布包，不回滚业务DB，也不撤回其他既有工作区改动。',
  '- 正式测试及正确性检查结束后再次审计原13规则、发布哈希、配置/计量收敛、五机NIC、路由/qdisc/过滤器；所有自有规则/身份/进程/timer/token已清理。',
  '', '## 证据与下一项','',
  `- 修改前批次：${old.base}；修改后批次：${current.base}。完整原始及失败均保留，不挑最好值。`,

@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/tunnel"
 )
 
 const weightedBackendCooldown = 5 * time.Second

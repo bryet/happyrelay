@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 // Persist each physical node instance's traffic producer stream independently

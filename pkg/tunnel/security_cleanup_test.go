@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 type slowSecurityClose struct {

@@ -1,4 +1,4 @@
-# HyperRelay 项目交接手册
+# happyrelay 项目交接手册
 
 > 2026-12-18：当前代码已按去商业化计划修改。当前入口、配置、迁移与验证以 [执行报告](COMMERCIAL_FEATURE_REMOVAL_REPORT.md) 和 [现行手册](manual/README.md) 为准。下述 2026-11-27 交接资料为历史版本，涉及已退役页面、商业接口或旧 Station 的内容不再用于初始化或验收当前版本。
 
@@ -17,7 +17,7 @@
 
 ## 2. 项目简介
 
-HyperRelay 是一套由 Master 控制面和 Node 数据面组成的流量中转系统。Master 提供 Web 控制台、REST API、用户与套餐管理、设备组和转发规则配置、订单与流量账本、节点探针及远程维护控制。Node 连接 Master，接收授权计划并实际监听和转发 TCP/UDP 流量。节点间通过配置的隧道承载复用业务流。
+happyrelay 是一套由 Master 控制面和 Node 数据面组成的流量中转系统。Master 提供 Web 控制台、REST API、用户与套餐管理、设备组和转发规则配置、订单与流量账本、节点探针及远程维护控制。Node 连接 Master，接收授权计划并实际监听和转发 TCP/UDP 流量。节点间通过配置的隧道承载复用业务流。
 
 系统包含 Go 后端、新版 React/TypeScript 控制台、旧版静态页面和探针页面、Linux 安装与发布脚本、自动化测试、协议实现及历史测试证据。系统尚未正式上线；本文档涉及的 `192.168.0.194` 和 VM1～VM4 均为测试环境。
 
@@ -140,7 +140,7 @@ Node 的可选参数和资源上限在 `cmd/node/main.go` 中。远程终端、N
 
 ### 数据库与备份
 
-- SQLite 模板路径为 `sqlite3://data.db`；本机原生部署示例使用 `/opt/hyperrelay/master/data/data.db`。
+- SQLite 模板路径为 `sqlite3://data.db`；本机原生部署示例使用 `/opt/happyrelay/master/data/data.db`。
 - 备份应与数据库类型和运行状态匹配。SQLite 优先使用 SQLite Online Backup API/`sqlite3 .backup`；如果只能复制文件，先停止写入服务并确认 WAL 检查点完成，再保留必要的数据库文件。不要只复制正在写入的 `.db` 而遗漏 WAL 状态。
 - 恢复前先复制现状，记录目标文件、服务和数据库完整性；恢复后运行 `PRAGMA quick_check`，再核对关键表和业务计数。
 - 清空/重置数据库只能对已确认的隔离测试库进行。共享测试面板 `192.168.0.194:18888` 的库承载测试数据，不可默认视为空库。
@@ -151,13 +151,13 @@ Node 的可选参数和资源上限在 `cmd/node/main.go` 中。远程终端、N
 
 ## 7. 原生部署与升级
 
-使用 `install.sh` 安装原生发布包，或在构建后将 Master、Node、maintenance、控制台与手册部署到已配置的安装目录。主控和节点分别由 `hyperrelay-master.service`、`hyperrelay-node.service` 管理。
+使用 `install.sh` 安装原生发布包，或在构建后将 Master、Node、maintenance、控制台与手册部署到已配置的安装目录。主控和节点分别由 `happyrelay-master.service`、`happyrelay-node.service` 管理。
 
 ```bash
-systemctl status hyperrelay-master hyperrelay-node
-systemctl restart hyperrelay-master
-systemctl restart hyperrelay-node
-journalctl -u hyperrelay-master -u hyperrelay-node -n 100 --no-pager
+systemctl status happyrelay-master happyrelay-node
+systemctl restart happyrelay-master
+systemctl restart happyrelay-node
+journalctl -u happyrelay-master -u happyrelay-node -n 100 --no-pager
 ```
 
 升级前记录源码基线和二进制 SHA-256，备份数据库、配置、密钥引用与当前发布文件。确认数据库迁移、节点协议和 journal 的兼容性。升级后检查 TLS、登录、页面资源、节点回连、配置回执与真实转发；恢复时使用匹配的数据库、配置和二进制。不要通过删除 journal 或生产数据完成升级。
@@ -192,8 +192,8 @@ bash frontend/tests/run-linux.sh
 
 # 有专项夹具时，按测试指南执行完整编排
 node scripts/tests/full_system_suite/run_all_stations.js --legacy \
-  --fixtures /opt/hyperrelay/test-fixtures.json \
-  --output /opt/hyperrelay/results/run-$(date +%Y%m%d-%H%M%S)
+  --fixtures /opt/happyrelay/test-fixtures.json \
+  --output /opt/happyrelay/results/run-$(date +%Y%m%d-%H%M%S)
 ```
 
 完整编排需要每次指定不存在的新输出目录和已标记隔离的测试夹具。失败、跳过、缺少证据或未完成项目都不能记为通过。真实 ePay 收单和真实 Telegram 外部投递沿用此前明确的第三方豁免；受控收银台、签名回调、受控 Bot、Master 写库及内部收件逻辑仍需依照对应手册验收。
@@ -273,4 +273,4 @@ node scripts/tests/full_system_suite/run_all_stations.js --legacy \
 
 ## 运行路径统一
 
-当前源码将主控和节点分别部署到 `/opt/hyperrelay/master` 与 `/opt/hyperrelay/node`，二进制位于各自的 `bin/`，配置位于 `config/`。详细目录及兼容迁移边界见 [RUNTIME_PATH_LAYOUT.md](RUNTIME_PATH_LAYOUT.md)。本次仅修改代码，早前本机部署记录为当时路径，不能作为已完成迁移的证据。
+当前源码将主控和节点分别部署到 `/opt/happyrelay/master` 与 `/opt/happyrelay/node`，二进制位于各自的 `bin/`，配置位于 `config/`。详细目录及兼容迁移边界见 [RUNTIME_PATH_LAYOUT.md](RUNTIME_PATH_LAYOUT.md)。本次仅修改代码，早前本机部署记录为当时路径，不能作为已完成迁移的证据。

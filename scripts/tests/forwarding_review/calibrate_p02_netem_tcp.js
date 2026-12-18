@@ -8,7 +8,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function main(){
  const source=JSON.parse(fs.readFileSync(path.join(root,'docs/benchmarks/2026-10-27/forwarding-review/P02-weak-matrix-results.json'))),clean=JSON.parse(fs.readFileSync(path.join(root,'docs/benchmarks/2026-10-27/forwarding-review/P02-weak-matrix-cleanup.json')));
  if(!source.passed||source.rows.length!==30||!clean.cleaned||clean.base!==source.base)throw Error('Tunnel matrix must be complete and clean before direct TCP control');
- const batch='weak-tcp-control-'+Date.now(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),base=path.join(root,'docs/benchmarks',date,'P02',batch),remote='/opt/hyperrelay/review-tests/P02/'+batch;
+ const batch='weak-tcp-control-'+Date.now(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),base=path.join(root,'docs/benchmarks',date,'P02',batch),remote='/opt/happyrelay/review-tests/P02/'+batch;
  fs.mkdirSync(base,{recursive:true});const write=(name,value)=>fs.writeFileSync(path.join(base,name+'.json'),JSON.stringify(value,null,2));
  const rows=[],guards=[],networkRoles=new Set(),units=new Map();let stop=false;
  process.on('SIGINT',()=>{stop=true});process.on('SIGTERM',()=>{stop=true});

@@ -21,7 +21,7 @@ const report=[
  '- quic-go v0.64.1 本地依赖增加 `SendDatagramContext` 与队列可取消入队，旧接口保留；成功入队的帧不撤回，取消只终止等待入队。取消等待者会转交通知，避免其他健康通道有空位却继续睡眠。','- 逻辑 UDP 通道关闭、动态写期限及出口回程生命周期接入取消；不关闭其他规则的共享物理连接，不新增发送后台协程、调试监听器或故障期 Stream 回退，不改变拥塞、GSO、MTU策略。','- 保留196份上游生产源/许可/模块文件及逐文件哈希，上游生产代码仅改 `connection.go` 和 `datagram_queue.go`；应用涉及 `pkg/tunnel/quic_datagram.go`、`pkg/tunnel/quic.go` 和 `go.mod`。','- 真实认证 QUIC、持续满队列条件下，旧版逻辑关闭和写期限反例失败；新版 Linux 106 项相关包检查、依赖队列20次检查、针对性重复回归及 Windows 相关完整包通过。另420个UDP内容、12项TCP半关闭、8项双向计费场景通过。无 race detector 结果。','- 早期认证/饱和前置条件失败、Windows通配地址测试夹具失败均保留；只有最终明确满队列前提下的旧版失败用作反例。','',
  '## 原环境发布与版本边界','',
  `M03 Node：\`${release.baseline_node_sha256}\`。L08 Node：\`${release.node_sha256}\`。Windows Node：\`${release.windows_node_sha256}\`。`,
- `按原打包流程构建并逐台发布VM2→VM1→原VM3备用Node，包内Node及实际运行哈希已核对；原Node备份为各机 \`/opt/hyperrelay/review-backups/L08-release/node\`，没有回滚业务数据库。正式故障批次Master为 \`${release.master_sha256}\`。`,
+ `按原打包流程构建并逐台发布VM2→VM1→原VM3备用Node，包内Node及实际运行哈希已核对；原Node备份为各机 \`/opt/happyrelay/review-backups/L08-release/node\`，没有回滚业务数据库。正式故障批次Master为 \`${release.master_sha256}\`。`,
  `2026-11-02继续工作时，原环境规则已由13条变为8条，Master已更新为 \`${current.actual_hashes.find(x=>x.host==='192.168.0.194').sha256}\`。未恢复已删除规则，未更换当前Master；本轮性能对照固定这个Master及现有规则快照，仅切换M03/L08 Node。当前三台Node均已恢复L08，现有8规则定义/暂停状态/配置前后一致。两个环境阶段分别记录，不能当成完全相同条件。`,'',
  '## 三轮组合故障验收（2026-10-30）','',
  `MTU1500，四协议同时128个UDP源（各10PPS、1200B）和16条TCP流（各64KiB/秒），1800秒连续发送另12秒收包宽限，三轮24事件通过。三次出口异常重启全部流新回复最慢为命令完成后 **${f(after)}秒**、故障请求起 **${f(request)}秒**，达到预先声明5秒/15秒门限；请求起时间包含8秒systemd自动重启。门限不是任意网络/负载下的SLA。`,

@@ -14,8 +14,8 @@ import (
 
 	"github.com/quic-go/quic-go"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/pool"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/pool"
 )
 
 var datagramReceiveBudget = pool.NewByteBudget(64 * 1024 * 1024)

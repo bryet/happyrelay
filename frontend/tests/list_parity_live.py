@@ -15,7 +15,7 @@ import client_live as c
 
 def visit(token, route, title):
     c.driver.get(c.ROOT + '/console/')
-    c.driver.execute_script("sessionStorage.setItem('hyperrelay.console.session', arguments[0])", token)
+    c.driver.execute_script("sessionStorage.setItem('happyrelay.console.session', arguments[0])", token)
     c.driver.get(c.ROOT + '/console/#' + route)
     c.driver.refresh()
     c.text(title, 'h1')
@@ -217,7 +217,7 @@ def dashboards_and_profile(buyer):
     visit(c.cfg['admin'], '/', '概览')
     c.driver.find_element(By.XPATH, "//summary[normalize-space()='后端信息']").click()
     c.text('授权到期', 'main')
-    c.text('HyperRelay 文档', 'main')
+    c.text('happyrelay 文档', 'main')
     visit(c.cfg['admin'], '/admin/main', '管理概览')
     c.click('刷新数据')
     for value in ('昨日充值', '¥27.58', '用户今日计费流量排行', '节点今日实测流量排行', '用户昨日计费流量排行', '节点昨日实测流量排行'):

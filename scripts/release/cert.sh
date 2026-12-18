@@ -1,14 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
-ROOT_DIR="/opt/hyperrelay"
+ROOT_DIR="/opt/happyrelay"
 APP_DIR="${ROOT_DIR}/master"
 BIN_DIR="${APP_DIR}/bin"
 SERVICE_DIR="${APP_DIR}/systemd"
-CADDY_SERVICE="hyperrelay-caddy"
+CADDY_SERVICE="happyrelay-caddy"
 CADDY_CONFIG="${APP_DIR}/config/Caddyfile"
 CONFIG_FILE="${APP_DIR}/config/config.yml"
-SERVICE_NAME="hyperrelay-master"
+SERVICE_NAME="happyrelay-master"
 TLS_DIR="${APP_DIR}/certs"
 TLS_CERT="${TLS_DIR}/tls.crt"
 TLS_KEY="${TLS_DIR}/tls.key"
@@ -18,16 +18,15 @@ ACME_HOME="${APP_DIR}/tools/acme"
 ACME_CONFIG_HOME="${APP_DIR}/keys/acme"
 ACME_CERT_HOME="${TLS_DIR}/acme"
 ACME_BIN="${ACME_HOME}/acme.sh"
-RENEW_TIMER="hyperrelay-cert-renew.timer"
-RENEW_SERVICE="hyperrelay-cert-renew.service"
-
+RENEW_TIMER="happyrelay-cert-renew.timer"
+RENEW_SERVICE="happyrelay-cert-renew.service"
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-log_info()  { echo -e "${CYAN}[HyperRelay Cert]${NC} $*"; }
+log_info()  { echo -e "${CYAN}[happyrelay Cert]${NC} $*"; }
 log_ok()    { echo -e "${GREEN}[OK]${NC} $*"; }
 log_warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
@@ -123,7 +122,7 @@ install_acme_timer() {
     install -d -m 0755 "$SERVICE_DIR"
     cat << EOF > "${SERVICE_DIR}/${RENEW_SERVICE}"
 [Unit]
-Description=HyperRelay ACME Certificate Renewal
+Description=happyrelay ACME Certificate Renewal
 After=network-online.target
 
 [Service]
@@ -133,7 +132,7 @@ EOF
 
     cat << EOF > "${SERVICE_DIR}/${RENEW_TIMER}"
 [Unit]
-Description=Run HyperRelay ACME Certificate Renewal every 12 hours
+Description=Run happyrelay ACME Certificate Renewal every 12 hours
 
 [Timer]
 OnBootSec=10min
@@ -216,7 +215,7 @@ cmd_status() {
         mode="direct-tls"
     fi
 
-    echo -e "${CYAN}=== HyperRelay TLS / 证书状态 ===${NC}"
+    echo -e "${CYAN}=== happyrelay TLS / 证书状态 ===${NC}"
     echo -e "  当前模式   : ${GREEN}${mode}${NC}$([ -n "$target" ] && echo " (${target})")"
     echo -e "  主控监听   : ${listen:-unknown}"
     case "$mode" in
@@ -271,7 +270,7 @@ install_caddy() {
     fi
     cat > "${SERVICE_DIR}/${CADDY_SERVICE}.service" <<EOF
 [Unit]
-Description=HyperRelay HTTPS reverse proxy
+Description=happyrelay HTTPS reverse proxy
 After=network-online.target
 Wants=network-online.target
 [Service]
@@ -363,7 +362,7 @@ cmd_ip_acme() {
         exit 1
     fi
     if is_private_ipv4 "$ip"; then
-        log_error "检测到内网 IP (${ip})，Let's Encrypt 仅支持公网 IP 证书；内网环境请改用: hyperrelay cert self-signed ${ip}"
+        log_error "检测到内网 IP (${ip})，Let's Encrypt 仅支持公网 IP 证书；内网环境请改用: happyrelay cert self-signed ${ip}"
         exit 1
     fi
 
@@ -391,7 +390,7 @@ cmd_ip_acme() {
             systemctl start "$CADDY_SERVICE" >/dev/null 2>&1 || true
         fi
         log_error "公网 IP 正式证书申请失败（常见原因：80 端口被防火墙拦截/占用，或当前 IP 非公网直达）。"
-        log_warn "如 80 端口不可用，可改用带 IP SAN 自签证书: hyperrelay cert self-signed ${ip}"
+        log_warn "如 80 端口不可用，可改用带 IP SAN 自签证书: happyrelay cert self-signed ${ip}"
         exit 1
     fi
 
@@ -445,8 +444,8 @@ x509_extensions = v3_ca
 prompt = no
 
 [dn]
-CN = HyperRelay Master (${ip})
-O = HyperRelay Self-Signed CA
+CN = happyrelay Master (${ip})
+O = happyrelay Self-Signed CA
 
 [v3_ca]
 basicConstraints = critical, CA:TRUE, pathlen:0
@@ -488,11 +487,11 @@ EOF
     print_cert_info "$TLS_CERT"
     echo ""
     echo -e "${YELLOW}>>> 节点接入自签主控说明（确保节点严格校验 TLS 且不跳过校验）：${NC}"
-    echo "  1. 将主控的两个只读公钥/证书文件复制到节点机器 /opt/hyperrelay/node/ 对应目录："
+    echo "  1. 将主控的两个只读公钥/证书文件复制到节点机器 /opt/happyrelay/node/ 对应目录："
     echo "     - ${APP_DIR}/keys/release-signing.pub  (节点签名公钥)"
     echo "     - ${MASTER_CA}          (主控自签根证书)"
-    echo "  2. 在节点机器执行一键安装命令时附加 --ca-cert /opt/hyperrelay/node/certs/master-ca.crt（首次拉脚本也加 --cacert）："
-    echo -e "     ${CYAN}bash <(curl --cacert /opt/hyperrelay/node/certs/master-ca.crt -fLSs 'https://${ip}:${port}/download/hyperrelay-install.sh') --ca-cert /opt/hyperrelay/node/certs/master-ca.crt -t <TOKEN> -u 'https://${ip}:${port}'${NC}"
+    echo "  2. 在节点机器执行一键安装命令时附加 --ca-cert /opt/happyrelay/node/certs/master-ca.crt（首次拉脚本也加 --cacert）："
+    echo -e "     ${CYAN}bash <(curl --cacert /opt/happyrelay/node/certs/master-ca.crt -fLSs 'https://${ip}:${port}/download/happyrelay-install.sh') --ca-cert /opt/happyrelay/node/certs/master-ca.crt -t <TOKEN> -u 'https://${ip}:${port}'${NC}"
 }
 
 cmd_renew() {
@@ -519,7 +518,7 @@ cmd_renew() {
             cmd_status
             ;;
         self-signed)
-            log_warn "当前为 10 年期自签证书；如需重新签发，请运行: hyperrelay cert self-signed"
+            log_warn "当前为 10 年期自签证书；如需重新签发，请运行: happyrelay cert self-signed"
             cmd_status
             ;;
         *)
@@ -546,7 +545,7 @@ cmd_http() {
 
 show_menu() {
     echo -e "${CYAN}================================================${NC}"
-    echo -e "${CYAN}         HyperRelay HTTPS / 证书管理菜单         ${NC}"
+    echo -e "${CYAN}         happyrelay HTTPS / 证书管理菜单         ${NC}"
     echo -e "${CYAN}================================================${NC}"
     echo -e "  ${GREEN}1.${NC} 查看当前证书状态与到期时间 (status)"
     echo -e "  ${GREEN}2.${NC} 绑定/切换域名 HTTPS（Caddy 自动申请与续签）"
@@ -592,7 +591,7 @@ case "${1:-menu}" in
     schedule) install_acme_timer ;;
     http) cmd_http "${2:-}" ;;
     *)
-        echo "用法: hyperrelay cert [status|domain <域名>|ip-acme [IP]|self-signed [IP]|renew|http]"
+        echo "用法: happyrelay cert [status|domain <域名>|ip-acme [IP]|self-signed [IP]|renew|http]"
         exit 1
         ;;
 esac

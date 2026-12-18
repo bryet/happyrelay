@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 )
 
 type offlinePolicy struct {

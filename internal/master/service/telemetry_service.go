@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/cache"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/cache"
 )
 
 var BuildVersion = "dev"
@@ -71,7 +71,7 @@ func (s *telemetryService) GetSystemInfo(ctx context.Context) map[string]interfa
 	return map[string]interface{}{
 		"version":          "20261022-open",
 		"release_version":  BuildVersion,
-		"name":             "HyperRelay",
+		"name":             "happyrelay",
 		"auth_required":    true,
 		"allow_register":   allowRegister,
 		"enable_functions": []string{"forward", "tunnel", "probe", "quic", "terminal", "redis"},

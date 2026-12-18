@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
 )
 
 func validDeviceConfig(raw string) bool {

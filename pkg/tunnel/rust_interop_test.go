@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func rustTestKey(t *testing.T, binary string) (string, string) {
@@ -65,9 +65,9 @@ func rustTestRole(t *testing.T, binary string, args ...string) string {
 }
 
 func TestRustQUICInterop(t *testing.T) {
-	binary := os.Getenv("NYANPASS_RUST_NODE")
+	binary := os.Getenv("HAPPYRELAY_RUST_NODE")
 	if binary == "" {
-		t.Fatal("set NYANPASS_RUST_NODE to the absolute path of the Rust binary")
+		t.Fatal("set HAPPYRELAY_RUST_NODE to the absolute path of the Rust binary")
 	}
 	for _, ingress := range []string{"go", "rust"} {
 		for _, egress := range []string{"go", "rust"} {

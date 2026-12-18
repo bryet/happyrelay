@@ -4,7 +4,7 @@ import threading
 
 lock = threading.Lock()
 def record(kind, peer):
-    with lock, open('/opt/hyperrelay/review-tests/S02/target-events.jsonl', 'a') as events:
+    with lock, open('/opt/happyrelay/review-tests/S02/target-events.jsonl', 'a') as events:
         events.write(json.dumps({'protocol': kind, 'peer': peer}) + '\n')
 
 class TCP(socketserver.BaseRequestHandler):

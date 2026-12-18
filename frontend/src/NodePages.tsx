@@ -34,7 +34,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/download/hyperrelay_config.json', { signal: controller.signal, cache: 'no-store', mode: 'same-origin' })
+    fetch('/download/happyrelay_config.json', { signal: controller.signal, cache: 'no-store', mode: 'same-origin' })
       .then(response => response.ok ? response.json() : null)
       .then(value => { if (!controller.signal.aborted) setDist(object(value)) })
       .catch(() => { /* The default installer remains available. */ })
@@ -47,12 +47,12 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     ...(allowTargets ? ['--allow-targets', shellArg(allowTargets)] : []),
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
-  const script = downloadURL(dist.clientScript) ?? new URL('/download/hyperrelay-install.sh', location.origin)
+  const script = downloadURL(dist.clientScript) ?? new URL('/download/happyrelay-install.sh', location.origin)
   const overseas = downloadURL(dist.clientScriptOverseas)
   const command = (url: URL) => {
     const protocol = url.protocol === 'https:' ? '=https' : '=http'
     const tls = url.protocol === 'https:' ? ' --tlsv1.2' : ''
-    return `(mkdir -p /opt/hyperrelay && installer=$(mktemp /opt/hyperrelay/.node-installer.XXXXXXXX) && trap 'rm -f "$installer"' EXIT && curl --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls} --fail --location --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$installer" && bash "$installer" ${args})`
+    return `(mkdir -p /opt/happyrelay && installer=$(mktemp /opt/happyrelay/.node-installer.XXXXXXXX) && trap 'rm -f "$installer"' EXIT && curl --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls} --fail --location --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$installer" && bash "$installer" ${args})`
   }
   const downloads = Object.entries(object(dist.offlinePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
@@ -75,7 +75,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
         {hasOfflineArchive && <>
           <p className="muted">将对应架构的离线包上传到节点并重命名为 offline.tar.gz，在同一目录执行安装命令。</p>
-          <CopyText label="离线安装命令" value={'(mkdir -p /opt/hyperrelay && work_dir=$(mktemp -d /opt/hyperrelay/.node-offline.XXXXXXXX) && trap \'rm -rf "$work_dir"\' EXIT && tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$work_dir" && bash "$work_dir/offline.sh" ' + args + ')'} multiline />
+          <CopyText label="离线安装命令" value={'(mkdir -p /opt/happyrelay && work_dir=$(mktemp -d /opt/happyrelay/.node-offline.XXXXXXXX) && trap \'rm -rf "$work_dir"\' EXIT && tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$work_dir" && bash "$work_dir/offline.sh" ' + args + ')'} multiline />
         </>}
       </>}
       <div><button className="button" type="button" aria-expanded={showConfig} onClick={() => setShowConfig(value => !value)}>
@@ -338,7 +338,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
       const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
       socket = new WebSocket(
         `${scheme}//${location.host}/api/v1/system/node/${pull ? 'status_ws_pull' : 'status_ws'}`,
-        ['hyperrelay-status', `session.${context.token}`],
+        ['happyrelay-status', `session.${context.token}`],
       )
       socket.onopen = () => {
         setStreaming(true)

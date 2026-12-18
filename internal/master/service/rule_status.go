@@ -1,8 +1,8 @@
 package service
 
 import (
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 	"time"
 )
 

@@ -180,7 +180,7 @@ async function runStation5Test() {
   await page.type('input[name="username"]', 'admin');
   await page.type('input[name="password"]', ADMIN_PASSWORD);
   await page.click('button[type="submit"]');
-  await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+  await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
   await sleep(1000);
 
   const dgClicked = await page.evaluate(() => {

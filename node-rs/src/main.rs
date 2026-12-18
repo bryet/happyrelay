@@ -49,7 +49,7 @@ async fn main() -> Result<()> {
             udp::observe();
             udp::ingress(bind.parse()?, remote.parse()?, route(target, scope, key, peer)?, mode == "auto").await?;
         }
-        _ => bail!("usage:\n  nyanpass-node-rs keygen NEW_KEY_FILE\n  nyanpass-node-rs ingress TCP_LISTEN QUIC_PEER TARGET_IP:PORT SCOPE KEY_FILE PEER_PUBLIC\n  nyanpass-node-rs egress[-udp] QUIC_LISTEN TARGET_IP:PORT SCOPE KEY_FILE PEER_PUBLIC\n  nyanpass-node-rs ingress-udp UDP_LISTEN QUIC_PEER TARGET_IP:PORT SCOPE KEY_FILE PEER_PUBLIC auto|stream"),
+        _ => bail!("usage:\n  happyrelay-node-rs keygen NEW_KEY_FILE\n  happyrelay-node-rs ingress TCP_LISTEN QUIC_PEER TARGET_IP:PORT SCOPE KEY_FILE PEER_PUBLIC\n  happyrelay-node-rs egress[-udp] QUIC_LISTEN TARGET_IP:PORT SCOPE KEY_FILE PEER_PUBLIC\n  happyrelay-node-rs ingress-udp UDP_LISTEN QUIC_PEER TARGET_IP:PORT SCOPE KEY_FILE PEER_PUBLIC auto|stream"),
     }
     Ok(())
 }

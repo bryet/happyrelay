@@ -31,7 +31,7 @@ function assessFixedRate(rows,targetMbps){
 }
 async function linuxTests(run,packages,filter,options={}){
  if(!/^[a-zA-Z0-9_.*|^$()+?-]+$/.test(filter))throw Error('Invalid fixed test filter');
- const remote='/opt/hyperrelay/review-tests/'+run.task+'/'+run.id,rows=[];
+ const remote='/opt/happyrelay/review-tests/'+run.task+'/'+run.id,rows=[];
  const mkdir=await exec(hosts.ingress,'mkdir -p '+remote);if(mkdir.code!==0)throw Error('Test directory setup failed');
  for(const pkg of packages){
   if(!/^\.\/[a-zA-Z0-9/_-]+$/.test(pkg)&&!['github.com/xtaci/smux','github.com/quic-go/quic-go'].includes(pkg))throw Error('Invalid package');

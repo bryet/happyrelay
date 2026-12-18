@@ -2,14 +2,14 @@ package service
 
 import (
 	"context"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 
 	"path/filepath"
 
 	"testing"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"

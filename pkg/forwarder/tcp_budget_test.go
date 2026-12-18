@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 func TestRF03TCPProcessBudgetSharedAcrossRulesAndRetirement(t *testing.T) {

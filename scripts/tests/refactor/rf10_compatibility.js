@@ -12,15 +12,15 @@ async function main(){
  assert(/^\/opt\/nyanpass\/review-tests\/RF08\/[0-9TZ-]+-[0-9a-f]{6}$/.test(masterRemote));
  for(const s of manifest.sources)assert.equal(sha(path.join(root,s.path)),s.sha256,'Frozen Go source changed');
  assert(tests.passed&&tests.linux_top_level_tests===324);
- const current=reference.node_sha256,previous=nodeRelease.before_node_sha256,previousFile=path.join(root,nodeRelease.rollback_local,'node_linux');
- assert.equal(sha(previousFile),previous);assert.equal(sha(path.join(root,'release/bin/node_linux')),current);
- assert.equal(sha(path.join(root,'release/bin/master_linux')),reference.master_sha256);
+ const current=reference.node_sha256,previous=nodeRelease.before_node_sha256,previousFile=path.join(root,nodeRelease.rollback_local,'node_linux_amd64');
+ assert.equal(sha(previousFile),previous);assert.equal(sha(path.join(root,'release/bin/node_linux_amd64')),current);
+ assert.equal(sha(path.join(root,'release/bin/master_linux_amd64')),reference.master_sha256);
  const run=createRun('RF10'),before=await snapshotLab(),network=await nic.capture(),guards=[],staged=[];
  const base=before.find(x=>x.role==='master').database;
  assert.equal(base.rules.length,8);assert.equal(base.review_users+base.review_rules+base.pending_inbox,0);
  for(const h of before){assert(!h.running_review_units.length&&!h.review_firewall_tables.length);if(h.role!=='client'){assert(h.active);assert.equal(h.sha256,h.role==='master'?reference.master_sha256:current)}}
- run.write('freeze',{reference_run:referenceRun,node_release:reference.node_release,master_release:priorMasterRun,tests_run:reference.tests_run,linux_top_level_tests:324,tests_reexecuted:false,sources:manifest.sources,artifacts:['release/bin/node_linux','release/bin/node.exe','release/bin/master_linux','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))})),versions:{node_current:current,node_previous:previous,master_current:reference.master_sha256,master_previous:masterRelease.before_master_sha256},hosts:before,network});
- const remote='/opt/hyperrelay/review-tests/RF10/'+run.id,backup='/opt/hyperrelay/review-backups/RF10/'+run.id;
+ run.write('freeze',{reference_run:referenceRun,node_release:reference.node_release,master_release:priorMasterRun,tests_run:reference.tests_run,linux_top_level_tests:324,tests_reexecuted:false,sources:manifest.sources,artifacts:['release/bin/node_linux_amd64','release/bin/node.exe','release/bin/master_linux_amd64','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))})),versions:{node_current:current,node_previous:previous,master_current:reference.master_sha256,master_previous:masterRelease.before_master_sha256},hosts:before,network});
+ const remote='/opt/happyrelay/review-tests/RF10/'+run.id,backup='/opt/happyrelay/review-backups/RF10/'+run.id;
  let token,accepted=false,masterSwitched=false;const touched=new Set();
  const checked=async(role,cmd,input)=>{const r=await exec(hosts[role],cmd,input);if(r.code!==0){const p=path.join(run.raw,'failure-'+role+'.json');fs.writeFileSync(p,JSON.stringify(r,null,2));run.write('remote-failure',{role,raw:run.relative(p),sha256:sha(p)});throw Error(role+' compatibility command failed')}return r};
  async function ready(){const end=Date.now()+75000;while(Date.now()<end){try{if(!token)token=await login();for(const id of [10,20,30]){const s=await request(token,'GET','/admin/devicegroup/'+id+'/rule_status');assert(!s.pending&&s.desired_version===s.applied_version&&s.plan_phase==='applied'&&s.diagnostics?.traffic.storage.admission_allowed)}return}catch(e){await delay(500)}}throw Error('Compatibility recovery timeout')}
@@ -33,7 +33,7 @@ async function main(){
  async function master(old){masterSwitched=true;await checked('master',`python3 ${masterRemote}/switch_master.py ${masterRemote}/master-config.json ${old?'restore':'candidate'}`);await ready();assert.equal((await snapshotLab()).find(h=>h.role==='master').sha256,old?masterRelease.before_master_sha256:reference.master_sha256)}
  try{
   await ready();
-  for(const [role,destination,service]of [['egress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['ingress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['target','/opt/hyperrelay/node/bin/node','nyanpass-backup']]){
+  for(const [role,destination,service]of [['egress','/opt/happyrelay/node/bin/node','nyanpass-node'],['ingress','/opt/happyrelay/node/bin/node','nyanpass-node'],['target','/opt/happyrelay/node/bin/node','nyanpass-backup']]){
    await checked(role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);
    await upload(hosts[role],previousFile,remote+'/node.next');await upload(hosts[role],path.join(__dirname,'switch_node.py'),remote+'/switch.py');
    const config={task:'RF10',role,destination,service,backup:backup+'/node',before_sha256:current,candidate_sha256:previous};

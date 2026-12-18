@@ -3,9 +3,9 @@ package tunnel
 import (
 	"context"
 	"errors"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 	"net"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
 	"sync"
 	"sync/atomic"
 )

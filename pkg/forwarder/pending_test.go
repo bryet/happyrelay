@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 func pendingEventually(t *testing.T, check func() bool) {

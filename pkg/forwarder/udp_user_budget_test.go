@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/pool"
+	"happyrelay/pkg/pool"
 )
 
 func userBudgetForwarder(t *testing.T, id uint, parent *RulePolicy, dial DialFunc) *UDPForwarder {

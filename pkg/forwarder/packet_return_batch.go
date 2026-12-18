@@ -2,9 +2,9 @@ package forwarder
 
 import (
 	"errors"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/relay"
 	"net"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/relay"
 )
 
 type packetBatchReturnPath interface {

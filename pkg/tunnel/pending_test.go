@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/resource"
 )
 
 func pendingBoundary(t *testing.T, ch <-chan struct{}) {

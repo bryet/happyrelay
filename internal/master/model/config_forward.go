@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/pkg/forwarder"
+	"happyrelay/pkg/forwarder"
 )
 
 // ForwardRuleConfig 转发规则标准化配置结构体

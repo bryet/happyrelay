@@ -1,6 +1,6 @@
 package protocol
 
-import "hyperrelay/pkg/diagnostics"
+import "happyrelay/pkg/diagnostics"
 
 type MsgType string
 

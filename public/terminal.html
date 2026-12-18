@@ -461,7 +461,7 @@
         const proto = window.location.protocol === "https:" ? "wss://" : "ws://";
         const wsurl = proto + window.location.host + "/api/v1/system/node/terminal_ws/" + sessionId;
         const consoleSession = new URLSearchParams(window.location.search).get("console") === "1";
-        const sessionToken = (consoleSession ? sessionStorage.getItem("hyperrelay.console.session")
+        const sessionToken = (consoleSession ? sessionStorage.getItem("happyrelay.console.session")
             : localStorage.getItem("Authorization") || localStorage.getItem("token") || "")
             ?.replace(/^Bearer\s+/i, "") || "";
 
@@ -510,7 +510,7 @@
             xtermTextarea.setAttribute("aria-label", "终端输入");
         }
 
-        const socket = new WebSocket(wsurl, ["hyperrelay-terminal", "session." + sessionToken]);
+        const socket = new WebSocket(wsurl, ["happyrelay-terminal", "session." + sessionToken]);
         socket.binaryType = "arraybuffer";
 
         socket.addEventListener("message", async (event) => {

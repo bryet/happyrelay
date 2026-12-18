@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/model"
 	"testing"
 )
 

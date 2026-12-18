@@ -242,14 +242,14 @@
         try {
             window.isAdmin = localStorage.getItem("isAdmin") == "true"
             window.isAdminReal = localStorage.getItem("isAdmin") == "true"
-            const hyperrelay_config = JSON.parse(localStorage.getItem("hyperrelay_config") || "{}") || {}
-            const hyperrelay_update = JSON.parse(localStorage.getItem("hyperrelay_update") || "{}") || {}
-            window.ncVersion = hyperrelay_update.ncVersion || ""
-            window.ncVersionMessage = hyperrelay_update.ncVersion || ""
-            if (hyperrelay_update.ncMessage != null) {
-                window.ncVersionMessage += hyperrelay_update.ncMessage
+            const happyrelay_config = JSON.parse(localStorage.getItem("happyrelay_config") || "{}") || {}
+            const happyrelay_update = JSON.parse(localStorage.getItem("happyrelay_update") || "{}") || {}
+            window.ncVersion = happyrelay_update.ncVersion || ""
+            window.ncVersionMessage = happyrelay_update.ncVersion || ""
+            if (happyrelay_update.ncMessage != null) {
+                window.ncVersionMessage += happyrelay_update.ncMessage
             }
-            window.clientScript = hyperrelay_config.clientScript || ""
+            window.clientScript = happyrelay_config.clientScript || ""
         } catch (e) {
             console.log("初始化", e)
         }
@@ -359,7 +359,7 @@
             const token = localStorage.getItem("Authorization");
             if (!token) return;
             const wsurl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/v1/system/node/status_ws";
-            const ws = new WebSocket(wsurl, ["hyperrelay-status", "session." + token]);
+            const ws = new WebSocket(wsurl, ["happyrelay-status", "session." + token]);
             ws.onopen = function (evt) {
                 canShowError = true;
                 mdui.snackbar({

@@ -2,14 +2,14 @@ package middleware
 
 import (
 	"encoding/json"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"

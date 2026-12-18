@@ -6,7 +6,7 @@ const https = require('node:https');
 const path = require('node:path');
 const { hosts, exec, upload } = require('../../scripts/tests/forwarding_review/infra');
 const tag = 'quic-stage3-' + crypto.randomBytes(4).toString('hex');
-const remote = '/opt/hyperrelay/' + tag;
+const remote = '/opt/happyrelay/' + tag;
 const build = 'release/bin/rust-node-poc';
 const output = path.join(build, tag);
 const { ingress, egress, client, target, master } = hosts;
@@ -123,7 +123,7 @@ async function launch(role, backend, outPort, targetPorts) {
   const flags = role === 'egress' ? ' -o -ws-port ' + outPort + ' -allow-targets ' +
     targetPorts.map(port => target + '/32@' + port).join(',') : '';
   const worker = backend === 'rust' ? ' -rust-quic-binary ' + remote + '/rust' : '';
-  await runUnit(role, role, '--setenv=HYPERRELAY_DIAGNOSTICS=1 --setenv=SSL_CERT_FILE=' +
+  await runUnit(role, role, '--setenv=HAPPYRELAY_DIAGNOSTICS=1 --setenv=SSL_CERT_FILE=' +
     remote + '/master.pem ' + remote + '/node -u https://' + master + ':18888 -t ' + token +
     ' -state-dir ' + remote + '/state -pool-size 4 -quic-udp-mode auto' + flags + worker);
 }
@@ -393,7 +393,7 @@ async function main() {
     }));
     await Promise.all(roles.map(async role => {
       await upload(hosts[role], path.join(build, 'node-master-stage3-linux'), remote + '/node');
-      await upload(hosts[role], path.join(build, 'nyanpass-node-rs-master-stage3-linux-amd64'), remote + '/rust');
+      await upload(hosts[role], path.join(build, 'happyrelay-node-rs-master-stage3-linux-amd64'), remote + '/rust');
       await ssh(role, 'cat > ' + remote + '/master.pem && chmod 700 ' + remote + '/node ' + remote + '/rust', ca);
     }));
     await ssh('target', 'cat > ' + remote + '/echo.py', echoServer);

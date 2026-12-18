@@ -1,18 +1,18 @@
 # Deployment Configuration and Upgrades
 
-The Master uses `/opt/hyperrelay/master`: configuration in `config/config.yml`, administrator credentials in `config/admin.env`, database in `data/data.db`, backups in `backups/` and keys in `keys/`. The Node independently uses `/opt/hyperrelay/node`, with settings, signing keys and journals in `config/`, `keys/` and `data/state/`.
+The Master uses `/opt/happyrelay/master`: configuration in `config/config.yml`, administrator credentials in `config/admin.env`, database in `data/data.db`, backups in `backups/` and keys in `keys/`. The Node independently uses `/opt/happyrelay/node`, with settings, signing keys and journals in `config/`, `keys/` and `data/state/`.
 
 `config.yml` is authoritative; restart after changes. The `operations` map accepts `site_info`, `site_notice`, `telegram-bot-config`, `device-offline-notify-config`, `auto_backup_config` and `metrics_config`. Public site metadata is restricted to necessary fields. Registration defaults to disabled. Styles are obsidian, infra, emerald and swiss.
 
 ```yaml
 operations:
   site_info:
-    title: HyperRelay
+    title: happyrelay
     allow_register: false
     allow_single_tunnel: true
     register_captcha_policy: 0
     ui_style: obsidian
-  site_notice: Welcome to HyperRelay
+  site_notice: Welcome to happyrelay
   telegram-bot-config:
     enable: false
   auto_backup_config:

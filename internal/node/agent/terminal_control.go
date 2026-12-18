@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/terminal"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/terminal"
 )
 
 type nodeTerminal struct {

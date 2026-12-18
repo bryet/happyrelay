@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/lifecycle"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/lifecycle"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"

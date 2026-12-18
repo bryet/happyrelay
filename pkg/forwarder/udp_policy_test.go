@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/pool"
+	"happyrelay/pkg/pool"
 )
 
 func udpEchoTarget(t *testing.T) *net.UDPConn {

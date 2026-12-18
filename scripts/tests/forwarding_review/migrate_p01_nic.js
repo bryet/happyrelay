@@ -23,7 +23,7 @@ async function main(){
   if(!vmx.startsWith(fs.realpathSync(vmRoot)+path.sep))throw Error('VM path outside original lab root');record.vmx=vmx;
   if(control(['checkToolsState',vmx])!=='running')throw Error('VMware Tools control unavailable');
   const backup=path.join(path.dirname(vmx),'review-backups','P01-vmxnet3-'+stamp);fs.mkdirSync(backup,{recursive:true});record.host_backup_dir=backup;fs.copyFileSync(vmx,path.join(backup,'before-shutdown.vmx'));
-  const guestBackup='/opt/hyperrelay/review-backups/P01-vmxnet3/'+stamp;record.guest_backup_dir=guestBackup;
+  const guestBackup='/opt/happyrelay/review-backups/P01-vmxnet3/'+stamp;record.guest_backup_dir=guestBackup;
   await checked(host,'python3 -',`import pathlib,json,os,hashlib\nb=pathlib.Path('${guestBackup}');b.mkdir(parents=True,exist_ok=False);os.chmod(b,0o700)\np=pathlib.Path('/etc/systemd/network/10-review-p01-labnic.link');old=p.read_text() if p.exists() else None\nif old is not None and not old.startswith('# nyanpass-review-P01-vmxnet3:'):raise RuntimeError('Unrelated link configuration')\nf=b/'network-before.json';f.write_text(json.dumps({'link_path':str(p),'link_content':old,'interfaces':pathlib.Path('/etc/network/interfaces').read_text()}));os.chmod(f,0o600)\np.parent.mkdir(parents=True,exist_ok=True);p.write_text('# nyanpass-review-P01-vmxnet3: preserve original lab name\\n[Match]\\nMACAddress=${before.mac}\\n\\n[Link]\\nNamePolicy=\\nName=ens32\\n');os.chmod(p,0o644)\n`);
   stage('backed-up-and-name-pinned',{vmx,backup});
   // Only shut down this MAC-identified original VM, through its existing Tools.

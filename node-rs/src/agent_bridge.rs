@@ -279,7 +279,7 @@ async fn handle(state: Arc<State>, mut socket: UnixStream) -> Result<()> {
             let endpoint = endpoint::ingress(bind.parse()?, decode_public(&peer)?)?;
             let conn = tokio::select! {
                 _ = socket.read_u8() => return Ok(()),
-                result = timeout(TIMEOUT, endpoint.connect(remote, "hyperrelay-node")?) => result??,
+                result = timeout(TIMEOUT, endpoint.connect(remote, "happyrelay-node")?) => result??,
             };
             let info = state.add(conn.clone(), endpoint.local_addr()?);
             if let Err(error) = reply(&mut socket, info).await {

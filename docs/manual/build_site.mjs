@@ -773,18 +773,18 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
   const ui = isEn
     ? {
         htmlLang: "en",
-        siteTitleSuffix: "HyperRelay Help Center",
+        siteTitleSuffix: "happyrelay Help Center",
         menuAria: "Toggle navigation",
         brandSub: "Online Documentation",
         searchTrigger: "Search features, fields, CLI flags or troubleshooting…",
         langSwitchLabel: "中文",
         langSwitchTitle: "切换到中文手册",
         themeTitle: "Toggle light/dark theme",
-        breadcrumbHome: "HyperRelay Docs",
+        breadcrumbHome: "happyrelay Docs",
         pagerAria: "Chapter navigation",
         pagerPrev: "← Previous",
         pagerNext: "Next →",
-        footerLeft: "HyperRelay Official User & Ops Documentation · Source-Verified",
+        footerLeft: "happyrelay Official User & Ops Documentation · Source-Verified",
         footerRight: "Press <kbd>Ctrl K</kbd> to search docs anytime",
         tocTitle: "On This Page",
         searchDialogAria: "Search documentation",
@@ -794,18 +794,18 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
       }
     : {
         htmlLang: "zh-CN",
-        siteTitleSuffix: "HyperRelay 帮助中心",
+        siteTitleSuffix: "happyrelay 帮助中心",
         menuAria: "展开导航",
         brandSub: "在线帮助文档",
         searchTrigger: "搜索功能、字段名、CLI 参数或排障关键词…",
         langSwitchLabel: "EN",
         langSwitchTitle: "Switch to English Manual",
         themeTitle: "切换深浅色主题",
-        breadcrumbHome: "HyperRelay 文档中心",
+        breadcrumbHome: "happyrelay 文档中心",
         pagerAria: "章节翻页",
         pagerPrev: "← 上一篇",
         pagerNext: "下一篇 →",
-        footerLeft: "HyperRelay 官方使用与运维文档 · 源码级核对版本",
+        footerLeft: "happyrelay 官方使用与运维文档 · 源码级核对版本",
         footerRight: "按 <kbd>Ctrl K</kbd> 随时检索全站内容",
         tocTitle: "本页目录",
         searchDialogAria: "全站搜索",
@@ -856,7 +856,7 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem("hyperrelay.manual.theme");
+        var saved = localStorage.getItem("happyrelay.manual.theme");
         if (saved === "light" || saved === "dark") {
           document.documentElement.setAttribute("data-theme", saved);
         }
@@ -872,7 +872,7 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
       <button type="button" class="menu-toggle" id="menuToggle" aria-label="${escapeHtml(ui.menuAria)}">☰</button>
       <a class="brand" href="${escapeHtml(homeHref)}">
         <span class="brand-logo" aria-hidden="true">⇄</span>
-        <span class="brand-name">HyperRelay</span>
+        <span class="brand-name">happyrelay</span>
         <span class="brand-sub">${escapeHtml(ui.brandSub)}</span>
       </a>
     </div>
@@ -1562,7 +1562,7 @@ const APP_JS = `(function () {
       var cur = root.getAttribute("data-theme") === "light" ? "light" : "dark";
       var next = cur === "light" ? "dark" : "light";
       root.setAttribute("data-theme", next);
-      try { localStorage.setItem("hyperrelay.manual.theme", next); } catch (e) {}
+      try { localStorage.setItem("happyrelay.manual.theme", next); } catch (e) {}
     });
   }
 
@@ -1648,7 +1648,7 @@ const APP_JS = `(function () {
         : '<div class="search-empty">输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。</div>';
       return;
     }
-    var data = window.__HYPERRELAY_SEARCH__ || [];
+    var data = window.__HAPPYRELAY_SEARCH__ || [];
     var ql = query.toLowerCase();
     var hits = [];
     for (var i = 0; i < data.length; i++) {
@@ -1776,7 +1776,7 @@ async function main() {
   fs.writeFileSync(path.join(ASSETS_DST, "app.js"), APP_JS, "utf8");
   fs.writeFileSync(
     path.join(ASSETS_DST, "search-data.js"),
-    `window.__HYPERRELAY_SEARCH__ = ${JSON.stringify(searchIndexZh)};\n`,
+    `window.__HAPPYRELAY_SEARCH__ = ${JSON.stringify(searchIndexZh)};\n`,
     "utf8"
   );
   fs.writeFileSync(
@@ -1786,7 +1786,7 @@ async function main() {
   );
   fs.writeFileSync(
     path.join(ASSETS_DST, "search-data-en.js"),
-    `window.__HYPERRELAY_SEARCH__ = ${JSON.stringify(searchIndexEn)};\n`,
+    `window.__HAPPYRELAY_SEARCH__ = ${JSON.stringify(searchIndexEn)};\n`,
     "utf8"
   );
   fs.writeFileSync(

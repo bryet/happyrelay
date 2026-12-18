@@ -5,8 +5,8 @@ import (
 	"net/netip"
 	"os"
 
-	"hyperrelay/pkg/apppath"
-	"hyperrelay/pkg/cache"
+	"happyrelay/pkg/apppath"
+	"happyrelay/pkg/cache"
 
 	"gopkg.in/yaml.v3"
 )

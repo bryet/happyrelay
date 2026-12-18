@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func migrationSeed(t *testing.T, dir string) trafficJournalState {
@@ -209,11 +209,11 @@ func TestRF07MigrationOwnerSidecarAndRecoveryChecksum(t *testing.T) {
 }
 
 func TestRF07PreviousJournalImplementationTakesOverPending(t *testing.T) {
-	legacy := os.Getenv("HYPERRELAY_RF07_LEGACY_READER")
+	legacy := os.Getenv("HAPPYRELAY_RF07_LEGACY_READER")
 	if legacy == "" {
 		t.Skip("requires exact previous-release Linux reader")
 	}
-	if !strings.HasPrefix(legacy, "/opt/hyperrelay/review-tests/RF07/") && !strings.HasPrefix(legacy, "/opt/nyanpass/review-tests/RF07/") {
+	if !strings.HasPrefix(legacy, "/opt/happyrelay/review-tests/RF07/") && !strings.HasPrefix(legacy, "/opt/nyanpass/review-tests/RF07/") {
 		t.Fatal("unowned legacy test binary")
 	}
 	root := t.TempDir()

@@ -7,10 +7,10 @@ import { ThemeButton, useSiteBackground, useSiteStyle, type UiStyle } from './th
 import { Register } from './UserPages'
 import { jsonObject, useResource, type Row } from './PageParts'
 
-const sessionKey = 'hyperrelay.console.session'
+const sessionKey = 'happyrelay.console.session'
 
 function Brand() {
-  return <span className="brand"><span className="brand-mark"><Waypoints size={22} /></span>HyperRelay</span>
+  return <span className="brand"><span className="brand-mark"><Waypoints size={22} /></span>happyrelay</span>
 }
 
 function AccountMenu({ user, path, leaving, onSignOut }: {
@@ -225,7 +225,7 @@ function Login({ message, onLogin, register, forgot, site, allowRegistration, si
         <section className="login-panel" aria-label={forgot ? t('通过 Telegram 找回密码') : !register ? t('登录控制台') : t('注册账号')}>
           {forgot ? <ForgotPassword /> : register ? <Register onLogin={onLogin} site={site} /> : <div className="login-card">
             <h2 id="login-title">{t('登录控制台')}</h2>
-            <p className="muted login-description">{t('使用现有 HyperRelay 账号登录。')}</p>
+            <p className="muted login-description">{t('使用现有 happyrelay 账号登录。')}</p>
             <form className="login-form" method="post" action="#/" autoComplete="on" onSubmit={submit}>
               {(error || message) && <p className="notice" role="alert">{error || message}</p>}
               <label className="field">{t('用户名')}
@@ -259,7 +259,7 @@ function Login({ message, onLogin, register, forgot, site, allowRegistration, si
 
 function AppShell() {
   const { locale, t } = useI18n()
-  const [token, setToken] = useState(() => window.sessionStorage.getItem(sessionKey) ?? '')
+  const [token, setToken] = useState(() => sessionStorage.getItem(sessionKey) ?? '')
   const [user, setUser] = useState<Account | null>(null)
   const [message, setMessage] = useState('')
   const [accountError, setAccountError] = useState('')
@@ -281,7 +281,7 @@ function AppShell() {
   }, [])
 
   const clearSession = useCallback((message = '') => {
-    window.sessionStorage.removeItem(sessionKey)
+    sessionStorage.removeItem(sessionKey)
     setToken('')
     setUser(null)
     setAccountError('')
@@ -364,7 +364,7 @@ function AppShell() {
   return (
     <div className={background.enabled ? 'workspace site-background' : 'workspace'} style={background.style}>
       <aside className="side multi-side">
-        <div className="side-top"><a href="#/" aria-label="HyperRelay 概览"><Brand /></a>
+        <div className="side-top"><a href="#/" aria-label="happyrelay 概览"><Brand /></a>
           <button className="icon-button mobile-menu" type="button" aria-label={t('打开导航')} aria-expanded={menuOpen} aria-controls="console-nav"
             onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button></div>
         <nav aria-label={t('控制台')} id="console-nav" className={menuOpen ? 'open' : ''}>

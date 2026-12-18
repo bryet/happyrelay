@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto');
 const {root,hosts,exec,upload,sha,createRun,linuxTests}=require('./support');
 async function nativeTests(run,filter,expectedSuccess){
- const binary=path.join(run.raw,'smux.test'),remote='/opt/hyperrelay/review-tests/RF05/'+run.id,unit='nyanpass-review-rf05-smux-'+crypto.randomBytes(5).toString('hex');
+ const binary=path.join(run.raw,'smux.test'),remote='/opt/happyrelay/review-tests/RF05/'+run.id,unit='nyanpass-review-rf05-smux-'+crypto.randomBytes(5).toString('hex');
  run.local('build-linux-smux','go',['test','-c','-o',binary,'github.com/xtaci/smux'],{env:{...process.env,GOOS:'linux',GOARCH:'amd64',CGO_ENABLED:'0'}});
  assert.equal((await exec(hosts.ingress,'mkdir -p '+remote)).code,0);await upload(hosts.ingress,binary,remote+'/smux.test');
  let result;try{result=await exec(hosts.ingress,`chmod +x ${remote}/smux.test && systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=120 ${remote}/smux.test -test.v -test.run '${filter}' -test.count=1 -test.timeout=100s`)}finally{await exec(hosts.ingress,'systemctl stop '+unit)}
@@ -35,7 +35,7 @@ async function main(){
  const tests=[];
  for(const pkg of ['./pkg/tunnel','./pkg/forwarder','./pkg/relay','./internal/node/agent'])tests.push(...await linuxTests(run,[pkg],pkg==='./internal/node/agent'?'^('+selected.join('|')+')$':'^Test'));
  run.write('linux-tests',{passed:true,rows:tests,native_smux:native,full_agent_package_passed:false,remaining_known_limitations:remaining});
- const remote='/opt/hyperrelay/review-tests/RF05/'+run.id,unit='nyanpass-review-rf05-eof-repeat-'+crypto.randomBytes(5).toString('hex');let repeat;
+ const remote='/opt/happyrelay/review-tests/RF05/'+run.id,unit='nyanpass-review-rf05-eof-repeat-'+crypto.randomBytes(5).toString('hex');let repeat;
  try{repeat=await exec(hosts.ingress,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=90 ${remote}/_pkg_tunnel.test -test.v -test.run '^(TestTunnelTCPResponseAfterEOF|TestRF05TLSCleanEOFCyclesKeepSharedPhysicalSession)$' -test.count=10 -test.timeout=80s`)}finally{await exec(hosts.ingress,'systemctl stop '+unit)}
  const raw=path.join(run.raw,'eof-repeat.json');fs.writeFileSync(raw,JSON.stringify(repeat,null,2)+'\n');const passed=(repeat.stdout.match(/^--- PASS:/gm)||[]).length;
  run.write('eof-repeat',{passed:repeat.code===0,code:repeat.code,top_level_tests_passed:passed,invocations_each:10,original_four_protocol_halfclose_cases:40,tls_cycles:1000,response_bytes_per_cycle:65536,healthy_sibling_and_same_physical_session_required:true,raw:run.relative(raw),raw_sha256:sha(raw)});assert.equal(repeat.code,0);assert.equal(passed,20);

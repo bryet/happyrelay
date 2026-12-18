@@ -18,11 +18,11 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/xtaci/smux"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
-	"hyperrelay/pkg/wsutil"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
+	"happyrelay/pkg/wsutil"
 )
 
 const (

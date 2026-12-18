@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/diagnostics"
 )
 
 var masterTrafficObservations struct {
@@ -58,7 +58,7 @@ func collectMasterTrafficDiagnostics(ctx context.Context, db *gorm.DB) *MasterTr
 	s := &MasterTrafficStats{ReceiveErrors: masterTrafficObservations.receiveErrors.Load(), AppliedBatches: masterTrafficObservations.appliedBatches.Load(), ApplyErrors: masterTrafficObservations.applyErrors.Load()}
 	s.DBDriver = db.Dialector.Name()
 	s.ReceiptSemantics = "durable_receive"
-	path, known := db.Get("hyperrelay:database-file")
+	path, known := db.Get("happyrelay:database-file")
 	s.LocalStorageKnown = known
 	if !known {
 		s.StorageAdmissionAllowed = true

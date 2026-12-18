@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRF08BlockedSamplerDoesNotAccumulateOrBlockReader(t *testing.T) {

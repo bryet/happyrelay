@@ -2,10 +2,10 @@ package tunnel
 
 import (
 	"encoding/binary"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
 	"io"
 	"net"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
 )
 
 // Submit complete frames already present in the original 66 KiB buffer.

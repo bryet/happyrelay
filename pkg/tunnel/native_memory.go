@@ -3,7 +3,7 @@ package tunnel
 import (
 	"context"
 	"github.com/quic-go/quic-go/nativebudget"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 )
 
 // Conservative per-QUIC-connection metadata admission reserve. This is NOT

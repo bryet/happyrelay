@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 	"strings"
 	"testing"
 	"time"

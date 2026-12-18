@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 	"testing"
 	"time"
 )

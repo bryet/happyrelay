@@ -2,14 +2,14 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Image, Moon, Sun } from 'lucide-react'
 import type { Row } from './PageParts'
 
-const themeKey = 'hyperrelay.console.theme'
+const themeKey = 'happyrelay.console.theme'
 const preference = window.matchMedia('(prefers-color-scheme: dark)')
 type Theme = 'light' | 'dark'
 export type UiStyle = 'obsidian' | 'infra' | 'emerald' | 'swiss'
 const validUiStyles = new Set<UiStyle>(['obsidian', 'infra', 'emerald', 'swiss'])
 
 function storedTheme(): Theme | null {
-  const theme = window.localStorage.getItem(themeKey)
+  const theme = localStorage.getItem(themeKey)
   return theme === 'light' || theme === 'dark' ? theme : null
 }
 
@@ -85,7 +85,7 @@ function backgroundImage(value: unknown) {
 }
 
 export function useSiteBackground(site: Row) {
-  const [chosen, setChosen] = useState(() => sessionStorage.getItem('hyperrelay.console.background'))
+  const [chosen, setChosen] = useState(() => sessionStorage.getItem('happyrelay.console.background'))
   const policy = site.theme_policy
   const desktop = backgroundImage(site.transparent_theme_bg_desktop)
   const mobile = backgroundImage(site.transparent_theme_bg_mobile)
@@ -101,7 +101,7 @@ export function useSiteBackground(site: Row) {
     style,
     control: configurable && (desktop || mobile) && <button className="icon-button" type="button" data-tooltip={label} aria-label={label} onClick={() => {
       const next = enabled ? 'classic' : 'transparent'
-      sessionStorage.setItem('hyperrelay.console.background', next)
+      sessionStorage.setItem('happyrelay.console.background', next)
       setChosen(next)
     }}><Image size={18} /></button>,
   }

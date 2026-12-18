@@ -40,7 +40,7 @@ static RAW_READS: AtomicU64 = AtomicU64::new(0);
 static RAW_PACKETS: AtomicU64 = AtomicU64::new(0);
 
 pub fn observe() {
-    if std::env::var("NYANPASS_UDP_STATS").as_deref() != Ok("1") {
+    if std::env::var("HAPPYRELAY_UDP_STATS").as_deref() != Ok("1") {
         return;
     }
     tokio::spawn(async {
@@ -77,7 +77,7 @@ impl Session {
     }
 
     pub async fn receive(&self) {
-        if std::env::var("NYANPASS_QUIC_STATS").as_deref() == Ok("1") {
+        if std::env::var("HAPPYRELAY_QUIC_STATS").as_deref() == Ok("1") {
             tokio::select! {
                 _ = self.receive_datagrams() => {},
                 _ = crate::endpoint::observe_connection(&self.conn) => {},

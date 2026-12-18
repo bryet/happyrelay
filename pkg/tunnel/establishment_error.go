@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 type EstablishmentStage string

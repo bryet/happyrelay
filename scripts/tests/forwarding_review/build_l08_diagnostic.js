@@ -4,9 +4,9 @@ const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'
 const common=path.join(root,'docs/benchmarks/2026-10-27/forwarding-review');
 const old=JSON.parse(fs.readFileSync(path.join(common,'M03-release-package.json')));
 const dir=path.join(root,'release/bin/review/L08/before-'+Date.now());fs.mkdirSync(dir,{recursive:true});
-const files=['pkg/tunnel/quic_datagram.go','pkg/tunnel/quic.go','internal/node/agent/port_manager.go','go.mod','go.sum','release/bin/node_linux','release/bin/node.exe','release/dist/deploy_pkg.tar.gz'];
+const files=['pkg/tunnel/quic_datagram.go','pkg/tunnel/quic.go','internal/node/agent/port_manager.go','go.mod','go.sum','release/bin/node_linux_amd64','release/bin/node.exe','release/dist/deploy_pkg.tar.gz'];
 const hashes={};for(const f of files){const dst=path.join(dir,f);fs.mkdirSync(path.dirname(dst),{recursive:true});fs.copyFileSync(path.join(root,f),dst);hashes[f]=sha(dst)}
-assert.equal(hashes['release/bin/node_linux'],old.node_sha256);
+assert.equal(hashes['release/bin/node_linux_amd64'],old.node_sha256);
 save('L08-before',{backup:dir,files_sha256:hashes,base_release:old});
 const env={...process.env,CGO_ENABLED:'0',GOOS:'linux',GOARCH:'amd64'};
 cp.execFileSync('go',['build','-ldflags','-s -w','-o',path.join(dir,'baseline-rebuilt'),'./cmd/node'],{cwd:root,env,stdio:'inherit'});
@@ -25,7 +25,7 @@ func l08TraceClose(id uint) func() {
   select { case <-done:return; case <-timer.C: }
   for {
    if l08ProfileCount.Add(1)>256 { return }
-   dir := "/opt/hyperrelay/review-tests/L08/profiles"
+   dir := "/opt/happyrelay/review-tests/L08/profiles"
    info,err:=os.Stat(dir)
    if err!=nil || !info.IsDir() || info.Mode().Perm()&0077!=0 {return}
    name:=filepath.Join(dir,fmt.Sprintf("pid-%d-rule-%d-%d.stack",os.Getpid(),id,time.Now().UnixNano()))

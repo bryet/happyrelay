@@ -11,7 +11,7 @@ import (
 	"net/url"
 	"time"
 
-	"hyperrelay/pkg/relay"
+	"happyrelay/pkg/relay"
 )
 
 type bufferedProxyConn struct {

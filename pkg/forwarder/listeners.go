@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
 // ListenerManager owns physical sockets. Leases are inert until the rule's

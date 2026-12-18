@@ -2,8 +2,8 @@ package service
 
 import (
 	"encoding/json"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 	"strings"
 	"testing"
 )

@@ -9,7 +9,7 @@ import (
 	"time"
 	"unsafe"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 func TestRF04ShardsSameSourceSinglePlaceholder(t *testing.T) {

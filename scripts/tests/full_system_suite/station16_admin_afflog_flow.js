@@ -124,7 +124,7 @@ async function runStation16Test() {
       headers: { 'Authorization': authAdmin }
     })).json();
 
-    const dbAffLogCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM affiliate_logs').fetchone()[0])"`;
+    const dbAffLogCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM affiliate_logs').fetchone()[0])"`;
     const dbAffLogCount = parseInt((await execRemote(dbAffLogCountSql)).stdout.trim(), 10);
 
     if (listRes.code === 0 && Array.isArray(listRes.data) && listRes.count === dbAffLogCount) {
@@ -164,7 +164,7 @@ async function runStation16Test() {
     const inviterAffBal1 = parseFloat(inviterInfo1.data.aff_balance);
 
     // Verify Affiliate Log in DB
-    const getAffLogSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); rows = c.execute('SELECT id, type, uid, amount, message, status FROM affiliate_logs WHERE uid=${inviterId} ORDER BY id DESC').fetchall(); print(json.dumps(rows))"`;
+    const getAffLogSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); rows = c.execute('SELECT id, type, uid, amount, message, status FROM affiliate_logs WHERE uid=${inviterId} ORDER BY id DESC').fetchall(); print(json.dumps(rows))"`;
     const affLogsAfterBuy1 = JSON.parse((await execRemote(getAffLogSql)).stdout.trim());
 
     if (buyRes1.code === 0 && inviterAffBal1 === 20.0 && affLogsAfterBuy1.length === 1) {
@@ -453,7 +453,7 @@ async function runStation16Test() {
       body: JSON.stringify([singleDeleteId])
     })).json();
 
-    const verifySingleSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM affiliate_logs WHERE id=${singleDeleteId}').fetchone()[0])"`;
+    const verifySingleSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM affiliate_logs WHERE id=${singleDeleteId}').fetchone()[0])"`;
     const singleRemaining = parseInt((await execRemote(verifySingleSql)).stdout.trim(), 10);
 
     if (singleDelRes.code === 0 && singleRemaining === 0) {
@@ -471,7 +471,7 @@ async function runStation16Test() {
       body: JSON.stringify(batchDeleteIds)
     })).json();
 
-    const verifyBatchSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM affiliate_logs WHERE id IN (${batchDeleteIds.join(',')})').fetchone()[0])"`;
+    const verifyBatchSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM affiliate_logs WHERE id IN (${batchDeleteIds.join(',')})').fetchone()[0])"`;
     const batchRemaining = parseInt((await execRemote(verifyBatchSql)).stdout.trim(), 10);
 
     if (batchDelRes.code === 0 && batchRemaining === 0) {
@@ -499,7 +499,7 @@ async function runStation16Test() {
       await page.type('input[name="username"]', 'admin');
       await page.type('input[name="password"]', ADMIN_PASSWORD);
       await page.click('button[type="submit"]');
-      await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+      await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
       await sleep(1000);
 
       await page.goto(`${BASE_URL}/console/#/admin/afflog`, { waitUntil: 'networkidle2' });
@@ -537,7 +537,7 @@ async function runStation16Test() {
     }
 
     // Delete generated test orders & test users from DB
-    const cleanupSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM orders WHERE uid IN (${inviterId}, ${inviteeId})'); c.execute('DELETE FROM affiliate_logs WHERE uid IN (${inviterId}, ${inviteeId})'); c.execute('DELETE FROM users WHERE id IN (${inviterId}, ${inviteeId})'); c.commit(); print('Cleaned up users ${inviterId}, ${inviteeId}')"`;
+    const cleanupSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('DELETE FROM orders WHERE uid IN (${inviterId}, ${inviteeId})'); c.execute('DELETE FROM affiliate_logs WHERE uid IN (${inviterId}, ${inviteeId})'); c.execute('DELETE FROM users WHERE id IN (${inviterId}, ${inviteeId})'); c.commit(); print('Cleaned up users ${inviterId}, ${inviteeId}')"`;
     await execRemote(cleanupSql);
     console.log('Cleanup completed.');
   }

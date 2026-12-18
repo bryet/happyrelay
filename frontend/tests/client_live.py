@@ -19,12 +19,12 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import Select, WebDriverWait
 from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
 
-ARTIFACTS = os.environ.get("HYPERRELAY_CLIENT_TEST_DIR", "/opt/hyperrelay/client-acceptance-20261125")
+ARTIFACTS = os.environ.get("HAPPYRELAY_CLIENT_TEST_DIR", "/opt/happyrelay/client-acceptance-20261125")
 with open(ARTIFACTS + "/config.json") as source:
     cfg = json.load(source)
 ROOT = cfg["root"]
 PREFIX = cfg["prefix"]
-SSL = ssl.create_default_context(cafile="/opt/hyperrelay/security-p0/tls.crt")
+SSL = ssl.create_default_context(cafile="/opt/happyrelay/security-p0/tls.crt")
 results = []
 driver = None
 token = ""
@@ -69,7 +69,7 @@ def check(condition, label):
 
 
 def save():
-    result_path = os.environ.get('HYPERRELAY_CLIENT_TEST_RESULT', ARTIFACTS + '/results.json')
+    result_path = os.environ.get('HAPPYRELAY_CLIENT_TEST_RESULT', ARTIFACTS + '/results.json')
     with open(result_path, "w") as output:
         json.dump(results, output, ensure_ascii=False, indent=2)
 
@@ -184,7 +184,7 @@ def registration():
     field("password", "wrong-credentials", ".login-form")
     click("登录", ".login-form")
     text("密码", '[role="alert"]')
-    check(not driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')"), "错误登录未创建浏览器会话")
+    check(not driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')"), "错误登录未创建浏览器会话")
     navigate("/register")
     field("username", PREFIX, ".login-form")
     field("password", cfg["password"], ".login-form")
@@ -195,7 +195,7 @@ def registration():
     field("confirmation", cfg["password"], ".login-form")
     click("注册", ".login-form")
     text("概览", "h1")
-    token = driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+    token = driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
     account = api("/user/info")["data"]
     uid = account["id"]
     cfg["uid"] = uid
@@ -377,7 +377,7 @@ def order_details_and_payment():
     if not same_tab:
         wait(lambda: len(driver.window_handles) == 2)
         driver.switch_to.window(next(w for w in driver.window_handles if w != window))
-    text("HyperRelay checkout fixture", "body")
+    text("happyrelay checkout fixture", "body")
     if not same_tab:
         driver.close()
         driver.switch_to.window(window)
@@ -780,8 +780,8 @@ def devices():
     confirm()
     current = next(g for g in api("/user/devicegroup")["data"] if g["id"] == group["id"])
     check(current["token"] != group["token"], "令牌重置持久化")
-    env = dict(os.environ, SSL_CERT_FILE="/opt/hyperrelay/security-p0/tls.crt", HYPERRELAY_ALLOW_TARGETS="192.168.0.107/32")
-    binary = cfg.get('node_path', '/opt/hyperrelay/reinit-20261111-d2c79c42/node')
+    env = dict(os.environ, SSL_CERT_FILE="/opt/happyrelay/security-p0/tls.crt", HAPPYRELAY_ALLOW_TARGETS="192.168.0.107/32")
+    binary = cfg.get('node_path', '/opt/happyrelay/reinit-20261111-d2c79c42/node')
     with open(ARTIFACTS + "/probe-node.log", "w") as node_log:
         node = subprocess.Popen(
             [binary, "-u", ROOT, "-t", current["token"], "-o", "-ws-port", "28991",
@@ -850,7 +850,7 @@ def invitation():
     navigate("/afflog", "邀请返佣")
     link = driver.find_element(By.CSS_SELECTOR, "input[readonly]").get_attribute("value")
     check(cfg["invite"] in link and "/console/#/register/" in link, "邀请链接包含更新后的邀请码")
-    driver.execute_script("sessionStorage.removeItem('hyperrelay.console.session')")
+    driver.execute_script("sessionStorage.removeItem('happyrelay.console.session')")
     driver.get(link)
     driver.refresh()
     field("username", PREFIX + "-invited", ".login-form")
@@ -859,13 +859,13 @@ def invitation():
     check(driver.find_element(By.NAME, "invite_code").get_attribute("value") == cfg["invite"], "邀请注册预填")
     click("注册", ".login-form")
     text("概览", "h1")
-    invite_token = driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+    invite_token = driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
     invited = api("/user/info", auth=invite_token)["data"]
     check(invited["inviter"] == uid, "邀请注册上下游用户归属")
     cfg["invited_uid"] = invited["id"]
     admin("/shop/order/accounting", "POST", {"uid": invited["id"], "amount": "5.00", "message": PREFIX})
     api("/user/shop/purchase", "POST", {"plan_id": cfg["plan"]}, invite_token)
-    driver.execute_script("sessionStorage.setItem('hyperrelay.console.session',arguments[0])", token)
+    driver.execute_script("sessionStorage.setItem('happyrelay.console.session',arguments[0])", token)
     navigate("/afflog", "邀请返佣")
     driver.refresh()
     text("邀请返佣", "h1")
@@ -943,7 +943,7 @@ def main():
             token = login["data"]
             uid = api("/user/info")["data"]["id"]
             driver.get(ROOT + "/console/")
-            driver.execute_script("sessionStorage.setItem('hyperrelay.console.session',arguments[0])", token)
+            driver.execute_script("sessionStorage.setItem('happyrelay.console.session',arguments[0])", token)
             driver.refresh()
             text("概览", "h1")
             phases = [phases[int(i)] for i in selected]

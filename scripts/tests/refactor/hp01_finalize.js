@@ -13,7 +13,7 @@ async function main(){
  assert(tests.passed&&tests.linux_top_level_tests===count&&tests.tests_reused===0);
  for(const s of manifest.sources)assert.equal(sha(path.join(root,s.path)),s.sha256,s.path);
  assert.deepEqual(versions.sources,manifest.sources);assert.equal(versions.node_sha256,release.node_sha256);assert.equal(quality.node_sha256,release.node_sha256);
- for(const [p,value]of [['release/bin/node_linux',versions.node_sha256],['release/bin/node.exe',versions.windows_node_sha256],['release/dist/deploy_pkg.tar.gz',versions.package_sha256]])assert.equal(sha(path.join(root,p)),value);
+ for(const [p,value]of [['release/bin/node_linux_amd64',versions.node_sha256],['release/bin/node.exe',versions.windows_node_sha256],['release/dist/deploy_pkg.tar.gz',versions.package_sha256]])assert.equal(sha(path.join(root,p)),value);
  for(const a of baseline.artifacts.filter(a=>a.path.includes('master')))assert.equal(sha(path.join(root,a.path)),a.sha256);
  assert(versions.embedded_node_matches);
  for(const name of ['guard-audit','active-admission-limits','runtime-audit'])assert(read(releaseRun+'/'+name+'.json').passed);

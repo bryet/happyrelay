@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 // Peer keys are internal admission identities, never diagnostics/log labels.

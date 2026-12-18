@@ -18,11 +18,11 @@ import (
 	"strings"
 	"testing"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func TestVerifyRelease_RSAAndECDSA(t *testing.T) {
-	payload := []byte("hyperrelay-node-binary-payload")
+	payload := []byte("happyrelay-node-binary-payload")
 	sum := sha256.Sum256(payload)
 
 	// 1. RSA PKIX

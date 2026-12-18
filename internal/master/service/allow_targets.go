@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/forwarder"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/forwarder"
 )
 
 type allowTargetGroupMeta struct {

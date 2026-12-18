@@ -3,7 +3,7 @@ package agent
 import (
 	"context"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 const ruleApplyWorkers = 8

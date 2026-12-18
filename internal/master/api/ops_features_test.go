@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/router"
-	"hyperrelay/internal/master/service"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/router"
+	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -302,12 +302,12 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 		t.Fatalf("expected 401 with wrong token, got %d", wBad.Code)
 	}
 	wBearer := doJSONReq(t, eng, http.MethodGet, "/metrics", tok, nil)
-	if wBearer.Code != http.StatusOK || !strings.Contains(wBearer.Body.String(), "hyperrelay_users_total 2") ||
-		!strings.Contains(wBearer.Body.String(), "hyperrelay_build_info{") {
+	if wBearer.Code != http.StatusOK || !strings.Contains(wBearer.Body.String(), "happyrelay_users_total 2") ||
+		!strings.Contains(wBearer.Body.String(), "happyrelay_build_info{") {
 		t.Fatalf("unexpected metrics response: %d %s", wBearer.Code, wBearer.Body.String())
 	}
 	wQuery := doJSONReq(t, eng, http.MethodGet, "/metrics?token="+tok, "", nil)
-	if wQuery.Code != http.StatusOK || !strings.Contains(wQuery.Body.String(), "hyperrelay_nodes_online ") {
+	if wQuery.Code != http.StatusOK || !strings.Contains(wQuery.Body.String(), "happyrelay_nodes_online ") {
 		t.Fatalf("unexpected query-token metrics response: %d %s", wQuery.Code, wQuery.Body.String())
 	}
 
@@ -322,7 +322,7 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 
 	// Seed 2 older auto backup files + run 2 new ones -> only 2 auto files should survive
 	_ = os.MkdirAll(backupDir, 0o700)
-	for i, name := range []string{"hyperrelay-auto-20260101-010101.db", "hyperrelay-auto-20260102-010101.db"} {
+	for i, name := range []string{"happyrelay-auto-20260101-010101.db", "happyrelay-auto-20260102-010101.db"} {
 		p := filepath.Join(backupDir, name)
 		_ = os.WriteFile(p, []byte("old"), 0o600)
 		ts := time.Now().Add(-time.Duration(48-i*10) * time.Hour)
@@ -337,7 +337,7 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 	}
 	autoCount := 0
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "hyperrelay-auto-") {
+		if strings.HasPrefix(e.Name(), "happyrelay-auto-") {
 			autoCount++
 		}
 	}
@@ -347,11 +347,11 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 
 	// Trigger manual backup via API + list backups
 	wNow := doJSONReq(t, eng, http.MethodPost, "/api/v1/admin/backup/now", adminTok, nil)
-	if !strings.Contains(wNow.Body.String(), `"code":0`) || !strings.Contains(wNow.Body.String(), "hyperrelay-manual-") {
+	if !strings.Contains(wNow.Body.String(), `"code":0`) || !strings.Contains(wNow.Body.String(), "happyrelay-manual-") {
 		t.Fatalf("manual backup API failed: %s", wNow.Body.String())
 	}
 	wList := doJSONReq(t, eng, http.MethodGet, "/api/v1/admin/backup/list", adminTok, nil)
-	if !strings.Contains(wList.Body.String(), "hyperrelay-manual-") {
+	if !strings.Contains(wList.Body.String(), "happyrelay-manual-") {
 		t.Fatalf("backup list missing manual backup: %s", wList.Body.String())
 	}
 }

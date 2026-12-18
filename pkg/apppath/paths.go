@@ -7,7 +7,7 @@ import (
 	"runtime"
 )
 
-const Root = "/opt/hyperrelay"
+const Root = "/opt/happyrelay"
 
 // RootDirectory keeps Windows binaries usable with the same directory layout.
 func RootDirectory() string {
@@ -16,7 +16,7 @@ func RootDirectory() string {
 		if len(drive) != 2 || drive[1] != ':' || !((drive[0] >= 'A' && drive[0] <= 'Z') || (drive[0] >= 'a' && drive[0] <= 'z')) {
 			drive = "C:"
 		}
-		return filepath.Join(drive+string(filepath.Separator), "opt", "hyperrelay")
+		return filepath.Join(drive+string(filepath.Separator), "opt", "happyrelay")
 	}
 	return Root
 }

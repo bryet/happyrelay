@@ -2,8 +2,8 @@ package service
 
 import (
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 	"path/filepath"
 	"testing"
 	"time"

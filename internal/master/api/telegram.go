@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/service"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -58,7 +58,7 @@ func HandleUserTelegramBind(c *gin.Context) {
 // HandleTelegramWebhook Telegram Bot 消息推送与绑定回调 (Station 9)
 func HandleTelegramWebhook(c *gin.Context) {
 	if c.Request.Method == http.MethodGet {
-		c.JSON(http.StatusOK, gin.H{"ok": true, "msg": "HyperRelay Telegram Webhook active"})
+		c.JSON(http.StatusOK, gin.H{"ok": true, "msg": "happyrelay Telegram Webhook active"})
 		return
 	}
 	secret, err := service.DefaultNotifyService.GetTelegramWebhookSecret(c.Request.Context())

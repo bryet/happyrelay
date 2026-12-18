@@ -1,4 +1,4 @@
-module hyperrelay
+module happyrelay
 
 go 1.26.11
 

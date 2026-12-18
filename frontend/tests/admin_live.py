@@ -41,7 +41,7 @@ def user(path, method='GET', values=None, success=True):
 
 
 def move_session(value, route, heading):
-    c.driver.execute_script("sessionStorage.setItem('hyperrelay.console.session',arguments[0])", value)
+    c.driver.execute_script("sessionStorage.setItem('happyrelay.console.session',arguments[0])", value)
     c.driver.get(c.ROOT + '/console/#' + route)
     c.driver.refresh()
     text(heading, 'h1')
@@ -577,9 +577,9 @@ def push_settings():
         return any(item['id']==device_id and item['online'] for item in api('/system/node/status',auth=test_admin)['data'])
     def start_node():
         with open(c.ARTIFACTS+'/admin-probe.log','w') as output:
-            return subprocess.Popen(['/opt/hyperrelay/reinit-20261111-d2c79c42/node','-u',c.ROOT,'-t',device['token'],
+            return subprocess.Popen(['/opt/happyrelay/reinit-20261111-d2c79c42/node','-u',c.ROOT,'-t',device['token'],
                                      '-state-dir',c.ARTIFACTS+'/admin-test-node-'+str(device_id)],stdout=output,stderr=output,
-                                    env=dict(os.environ,SSL_CERT_FILE='/opt/hyperrelay/security-p0/tls.crt'))
+                                    env=dict(os.environ,SSL_CERT_FILE='/opt/happyrelay/security-p0/tls.crt'))
     node=None
     try:
         config_form('Telegram Bot',{'enable':True,'token':cfg['bot_token'],'webhook_secret':cfg['bot_secret'],
@@ -723,11 +723,11 @@ def node_probe_controls():
     title=prefix+'-probe-kick'
     device=admin('/devicegroup','PUT',{'name':title,'type':'DeviceGroupType_OutboundBySite'})['data']
     node_id=device['id']
-    node_binary = cfg.get('node_path', '/opt/hyperrelay/reinit-20261111-d2c79c42/node')
+    node_binary = cfg.get('node_path', '/opt/happyrelay/reinit-20261111-d2c79c42/node')
     with open(c.ARTIFACTS+'/node-controls.log','w') as output:
         process=subprocess.Popen([node_binary,'-u',c.ROOT,'-t',device['token'],
                                   '-state-dir',c.ARTIFACTS+'/node-controls-'+str(node_id)],stdout=output,stderr=output,
-                                  env=dict(os.environ,SSL_CERT_FILE='/opt/hyperrelay/security-p0/tls.crt'))
+                                  env=dict(os.environ,SSL_CERT_FILE='/opt/happyrelay/security-p0/tls.crt'))
     def status():
         return next((item for item in api('/system/node/status')['data'] if item['id']==node_id),{})
     try:
@@ -774,7 +774,7 @@ def main():
         field('password',cfg['admin_password'],'.login-form')
         click('登录','.login-form')
         text('概览','h1')
-        cfg['admin']=c.driver.execute_script("return sessionStorage.getItem('hyperrelay.console.session')")
+        cfg['admin']=c.driver.execute_script("return sessionStorage.getItem('happyrelay.console.session')")
         c.token=cfg['admin']
         if value:=named('/usergroup',prefix+'-group-edited'): group_id=value['id']
         if value:=named('/shop/plan',prefix+'-admin-plan'): plan_id=value['id']

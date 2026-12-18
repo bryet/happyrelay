@@ -2,9 +2,9 @@ package forwarder
 
 import (
 	"context"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
 	"net"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
 	"testing"
 	"time"
 )

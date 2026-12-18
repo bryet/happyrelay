@@ -13,7 +13,7 @@ async function main() {
  const pilot = JSON.parse(fs.readFileSync(path.join(root, 'docs/benchmarks/2026-10-27/forwarding-review/P02-mtu-pilot-results.json')));
  assert(pilot.passed&&pilot.smallEcho?.passed&&pilot.smallEcho.packet_info_observations?.length===4&&pilot.selector.includes('PROBE'));
  const stamp = Date.now(), date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
- const base = path.join(root, 'docs/benchmarks', date, 'P02', 'mtu-' + stamp), remote = '/opt/hyperrelay/review-tests/P02/mtu-' + stamp;
+ const base = path.join(root, 'docs/benchmarks', date, 'P02', 'mtu-' + stamp), remote = '/opt/happyrelay/review-tests/P02/mtu-' + stamp;
  fs.mkdirSync(base, { recursive: true });
  const write = (n, v) => fs.writeFileSync(path.join(base, n + '.json'), JSON.stringify(v, null, 2));
  let token, group, user, nodeUnit, lastBoot, cancelled = false;

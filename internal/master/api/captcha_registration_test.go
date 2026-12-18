@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/service"
-	"hyperrelay/pkg/cache"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/service"
+	"happyrelay/pkg/cache"
 
 	"github.com/gin-gonic/gin"
 	"github.com/wenlng/go-captcha/captcha"
@@ -106,7 +106,7 @@ func TestCaptchaCheckAndBasicRegistration(t *testing.T) {
 	if post("/register", account) == 0 {
 		t.Fatal("used verification registered another account")
 	}
-	if assets, runner := os.Getenv("HYPERRELAY_CAPTCHA_TEST_ASSETS"), os.Getenv("HYPERRELAY_CAPTCHA_TEST_PY"); assets != "" && runner != "" {
+	if assets, runner := os.Getenv("HAPPYRELAY_CAPTCHA_TEST_ASSETS"), os.Getenv("HAPPYRELAY_CAPTCHA_TEST_PY"); assets != "" && runner != "" {
 		verifyCaptchaInBrowser(t, seed, assets, runner, inviter)
 	}
 }

@@ -3,7 +3,7 @@ package service
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 	"slices"
 )
 

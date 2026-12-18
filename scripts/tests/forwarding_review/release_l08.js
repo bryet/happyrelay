@@ -6,7 +6,7 @@ async function main(){
  assert(read('L08-capture-validation').passed&&read('L08-capture-validation').business_checks_passed);
  assert(read('L08-perf-before-results').passed&&read('L08-perf-before-cleanup').cleaned);
  assert(read('L08-final-go-tests').results.every(x=>x.code===0)&&read('L08-windows-tests').code===0&&read('L08-quic-context-linux-tests').code===0);
- assert.equal(sha(path.join(root,'release/bin/node_linux')),old.node_sha256);
+ assert.equal(sha(path.join(root,'release/bin/node_linux_amd64')),old.node_sha256);
  const pre=await audit('L08');save('L08-release-preflight',pre);
  // The application changes are confined to cancellation; control/rule code is unchanged.
  assert.equal(sha(path.join(root,'internal/node/agent/port_manager.go')),before.files_sha256['internal/node/agent/port_manager.go']);
@@ -14,11 +14,11 @@ async function main(){
 
 	const temporaryPackage=path.resolve(root,'release/dist/tmp_pkg');assert(temporaryPackage.startsWith(path.resolve(root,'release/dist')+path.sep));if(fs.existsSync(temporaryPackage))assert.equal(fs.realpathSync(temporaryPackage),temporaryPackage,'Package workspace redirected');
  cp.execFileSync(process.execPath,['release/scripts/package_offline.js'],{cwd:root,stdio:'inherit'});
- const node=sha(path.join(root,'release/bin/node_linux'));
+ const node=sha(path.join(root,'release/bin/node_linux_amd64'));
  const embedded=cp.execFileSync('tar',['-xOf','release/dist/deploy_pkg.tar.gz','./rel_nodeclient'],{cwd:root,maxBuffer:67108864});assert.equal(crypto.createHash('sha256').update(embedded).digest('hex'),node);
- const meta={task:'L08',node_sha256:node,master_sha256:sha(path.join(root,'release/bin/master_linux')),baseline_node_sha256:old.node_sha256,windows_node_sha256:sha(path.join(root,'release/bin/node.exe')),package_sha256:sha(path.join(root,'release/dist/deploy_pkg.tar.gz')),package_embedded_node_sha256:node,build_checks_passed:true,verification_complete:false,built_at:new Date().toISOString()};
+ const meta={task:'L08',node_sha256:node,master_sha256:sha(path.join(root,'release/bin/master_linux_amd64')),baseline_node_sha256:old.node_sha256,windows_node_sha256:sha(path.join(root,'release/bin/node.exe')),package_sha256:sha(path.join(root,'release/dist/deploy_pkg.tar.gz')),package_embedded_node_sha256:node,build_checks_passed:true,verification_complete:false,built_at:new Date().toISOString()};
  assert.equal(meta.master_sha256,old.master_sha256);save('L08-release-package',meta);
- const installed=[{host:hosts.egress,service:'nyanpass-node',destination:'/opt/hyperrelay/node/bin/node'},{host:hosts.ingress,service:'nyanpass-node',destination:'/opt/hyperrelay/node/bin/node'},{host:hosts.target,service:'nyanpass-backup',destination:'/opt/hyperrelay/node/bin/node'}].map(x=>({...x,backup:'/opt/hyperrelay/review-backups/L08-release'}));
+ const installed=[{host:hosts.egress,service:'nyanpass-node',destination:'/opt/happyrelay/node/bin/node'},{host:hosts.ingress,service:'nyanpass-node',destination:'/opt/happyrelay/node/bin/node'},{host:hosts.target,service:'nyanpass-backup',destination:'/opt/happyrelay/node/bin/node'}].map(x=>({...x,backup:'/opt/happyrelay/review-backups/L08-release'}));
  for(const x of installed){await deploy.checked(x.host,`mkdir -p ${x.backup} && if [ ! -f ${x.backup}/node ]; then cp ${x.destination} ${x.backup}/node; fi`);assert.equal((await deploy.checked(x.host,'sha256sum '+x.backup+'/node')).stdout.split(/\s+/)[0],old.node_sha256)}
  save('L08-rollback-ownership',{installed,baseline_node_sha256:old.node_sha256});
  try{await deploy.nodes('L08','release');await deploy.backupNode('L08','release');save('L08-release-runtime-audit',await audit('L08'))}

@@ -7,19 +7,17 @@ const rootDir = path.resolve(__dirname, '..', '..');
 const binDir = path.join(rootDir, 'release', 'bin');
 const distDir = path.join(rootDir, 'release', 'dist');
 const downloadDir = path.join(rootDir, 'public', 'download');
-const signingKey = process.env.HYPERRELAY_RELEASE_SIGNING_KEY;
+const signingKey = process.env.HAPPYRELAY_RELEASE_SIGNING_KEY;
 const web = process.argv.includes('--web');
 const binaries = new Map();
 
 if (!signingKey || !fs.existsSync(signingKey)) {
-  console.error('[Error] Set HYPERRELAY_RELEASE_SIGNING_KEY to the private signing key file.');
+  console.error('[Error] Set HAPPYRELAY_RELEASE_SIGNING_KEY to the private signing key file.');
   process.exit(1);
 }
 for (const arch of ['amd64', 'arm64']) {
   const preferred = path.join(binDir, 'node_linux_' + arch);
-  const legacy = path.join(binDir, 'node_linux');
   if (fs.existsSync(preferred)) binaries.set(arch, preferred);
-  else if (arch === 'amd64' && fs.existsSync(legacy)) binaries.set(arch, legacy);
 }
 if (!binaries.has('amd64') || (web && !binaries.has('arm64'))) {
   console.error('[Error] Build the Linux node binaries with build_node.js before packaging.');
@@ -29,7 +27,7 @@ if (!binaries.has('amd64') || (web && !binaries.has('arm64'))) {
 fs.mkdirSync(distDir, { recursive: true });
 if (web) fs.mkdirSync(downloadDir, { recursive: true });
 const tmpDir = fs.mkdtempSync(path.join(distDir, 'offline-'));
-const members = ['offline.sh', 'hyperrelay-install.sh', 'release-signing.pub', 'rel_nodeclient', 'rel_nodeclient.sig'];
+const members = ['offline.sh', 'happyrelay-install.sh', 'release-signing.pub', 'node', 'node.sig'];
 
 function publish(source, destination) {
   const temporary = destination + '.new';
@@ -45,25 +43,24 @@ function archive(destination) {
 try {
   // Online and offline deployment share the exact same installer implementation.
   fs.copyFileSync(path.join(rootDir, 'scripts', 'release', 'offline.sh'), path.join(tmpDir, 'offline.sh'));
-  fs.copyFileSync(path.join(downloadDir, 'hyperrelay-install.sh'), path.join(tmpDir, 'hyperrelay-install.sh'));
+  fs.copyFileSync(path.join(downloadDir, 'happyrelay-install.sh'), path.join(tmpDir, 'happyrelay-install.sh'));
   fs.chmodSync(path.join(tmpDir, 'offline.sh'), 0o755);
-  fs.chmodSync(path.join(tmpDir, 'hyperrelay-install.sh'), 0o755);
+  fs.chmodSync(path.join(tmpDir, 'happyrelay-install.sh'), 0o755);
   const publicKey = path.join(tmpDir, 'release-signing.pub');
   execFileSync('openssl', ['pkey', '-in', signingKey, '-pubout', '-out', publicKey]);
   const keyDigest = createHash('sha256').update(fs.readFileSync(publicKey)).digest('hex');
 
   for (const [arch, binary] of binaries) {
-    const stagedNode = path.join(tmpDir, 'rel_nodeclient');
+    const stagedNode = path.join(tmpDir, 'node');
     const signature = stagedNode + '.sig';
     fs.copyFileSync(binary, stagedNode);
     execFileSync('openssl', ['dgst', '-sha256', '-sign', signingKey, '-out', signature, stagedNode]);
     execFileSync('openssl', ['dgst', '-sha256', '-verify', publicKey, '-signature', signature, stagedNode]);
-    archive(path.join(distDir, 'hyperrelay-offline-linux-' + arch + '.tar.gz'));
-    if (arch === 'amd64') archive(path.join(distDir, 'deploy_pkg.tar.gz'));
+    archive(path.join(distDir, 'happyrelay-offline-linux-' + arch + '.tar.gz'));
     if (web) {
       publish(stagedNode, path.join(downloadDir, 'node_linux_' + arch));
       publish(signature, path.join(downloadDir, 'node_linux_' + arch + '.sig'));
-      archive(path.join(downloadDir, 'hyperrelay-offline-linux-' + arch + '.tar.gz'));
+      archive(path.join(downloadDir, 'happyrelay-offline-linux-' + arch + '.tar.gz'));
     }
   }
   if (web) {

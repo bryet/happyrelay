@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 )
 
 func planTestNodes() map[string]routeNode {

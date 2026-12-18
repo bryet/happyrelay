@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
 
 	"gorm.io/gorm"
 )
@@ -87,7 +87,7 @@ func VerifyTOTP(secret, code string, now time.Time) bool {
 // BuildOTPAuthURI 生成标准 otpauth:// URI 供验证器 App 导入或生成二维码
 func BuildOTPAuthURI(issuer, account, secret string) string {
 	if strings.TrimSpace(issuer) == "" {
-		issuer = "HyperRelay"
+		issuer = "happyrelay"
 	}
 	label := url.PathEscape(issuer) + ":" + url.PathEscape(account)
 	q := url.Values{}
@@ -178,7 +178,7 @@ func SetupTOTP(ctx context.Context, uid uint) (map[string]interface{}, error) {
 		Update("totp_secret", secret).Error; err != nil {
 		return nil, err
 	}
-	issuer := "HyperRelay"
+	issuer := "happyrelay"
 	if site, err := DefaultConfigService.GetSiteInfo(ctx); err == nil && strings.TrimSpace(site.Title) != "" {
 		issuer = strings.TrimSpace(site.Title)
 	}
@@ -304,7 +304,7 @@ func RequestTelegramPasswordReset(ctx context.Context, username string) error {
 	}
 	tgResetMu.Unlock()
 
-	siteTitle := "HyperRelay"
+	siteTitle := "happyrelay"
 	if site, err := DefaultConfigService.GetSiteInfo(ctx); err == nil && strings.TrimSpace(site.Title) != "" {
 		siteTitle = strings.TrimSpace(site.Title)
 	}

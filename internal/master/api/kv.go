@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"hyperrelay/internal/master/service"
+	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
 )

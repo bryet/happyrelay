@@ -1,8 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
-REPO="burce538/HyperRelay"
-ROOT_DIR="/opt/hyperrelay"
+
+REPO="${HAPPYRELAY_REPO:-}"
+ROOT_DIR="/opt/happyrelay"
 APP_DIR="${ROOT_DIR}/master"
 BIN_DIR="${APP_DIR}/bin"
 CONFIG_DIR="${APP_DIR}/config"
@@ -10,16 +11,15 @@ SERVICE_DIR="${APP_DIR}/systemd"
 SECRETS_DIR="${APP_DIR}/keys"
 BACKUP_DIR="${APP_DIR}/backups"
 PUB_DIR="${APP_DIR}/keys"
-SERVICE_NAME="hyperrelay-master"
-
-VERSION="${HYPERRELAY_VERSION:-}"
-PORT="${HYPERRELAY_PORT:-}"
-DOMAIN="${HYPERRELAY_DOMAIN:-}"
-TLS_MODE="${HYPERRELAY_TLS_MODE:-}"
-TLS_IP="${HYPERRELAY_TLS_IP:-}"
-ADMIN_USER="${HYPERRELAY_ADMIN:-admin}"
-ADMIN_PASS="${HYPERRELAY_ADMIN_PASS:-}"
-LOCAL_TARBALL="${HYPERRELAY_TARBALL:-}"
+SERVICE_NAME="happyrelay-master"
+VERSION="${HAPPYRELAY_VERSION:-}"
+PORT="${HAPPYRELAY_PORT:-}"
+DOMAIN="${HAPPYRELAY_DOMAIN:-}"
+TLS_MODE="${HAPPYRELAY_TLS_MODE:-}"
+TLS_IP="${HAPPYRELAY_TLS_IP:-}"
+ADMIN_USER="${HAPPYRELAY_ADMIN:-admin}"
+ADMIN_PASS="${HAPPYRELAY_ADMIN_PASS:-}"
+LOCAL_TARBALL="${HAPPYRELAY_TARBALL:-}"
 GH_PROXY="${GH_PROXY:-}"
 NON_INTERACTIVE=0
 WORK_DIR=""
@@ -30,17 +30,17 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-log_info()  { echo -e "${CYAN}[HyperRelay]${NC} $*"; }
+log_info()  { echo -e "${CYAN}[happyrelay]${NC} $*"; }
 log_ok()    { echo -e "${GREEN}[OK]${NC} $*"; }
 log_warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 
 usage() {
     cat << 'EOF'
-HyperRelay Master 一键安装 / 升级脚本
+happyrelay Master 一键安装 / 升级脚本
 
 用法:
-  bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh) [选项]
+  bash install.sh [选项]
 
 选项:
   --version <tag>       指定安装版本（如 v1.0.0，默认拉取 GitHub 最新 Release）
@@ -185,55 +185,9 @@ detect_public_ip() {
     echo "$ip"
 }
 
-migrate_flat_master_layout() {
-    if [ ! -f "$ROOT_DIR/master" ]; then return 0; fi
-    if ! command -v python3 >/dev/null; then
-        log_error "旧目录迁移需要 python3，以一致性备份保留数据库和配置。"
-        exit 1
-    fi
-    local legacy="$ROOT_DIR/.legacy-master-$(date +%Y%m%d-%H%M%S)"
-    install -d -m 0700 "$legacy"
-    systemctl stop hyperrelay-cert-renew.timer hyperrelay-cert-renew.service 2>/dev/null || true
-    systemctl stop "$SERVICE_NAME"
-    mv "$ROOT_DIR/master" "$legacy/master"
-    install -d -m 0755 "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_DIR" "${APP_DIR}/logs" "${APP_DIR}/data" "${APP_DIR}/public" "${APP_DIR}/certs"
-    install -d -m 0700 "$SECRETS_DIR" "$BACKUP_DIR"
-    python3 - "$ROOT_DIR" "$APP_DIR" <<'PYCODE'
-from pathlib import Path
-import shutil,sqlite3,sys
-root,master=map(Path,sys.argv[1:])
-source=root/'data/data.db'
-if source.exists():
-    old=sqlite3.connect(source);new=sqlite3.connect(master/'data/data.db');old.backup(new);new.close();old.close()
-for directory in ['public']:
-    if (root/directory).exists():shutil.copytree(root/directory,master/directory,dirs_exist_ok=True)
-for directory in [root/'data/backups',Path('/root/hyperrelay-backups')]:
-    if directory.exists():shutil.copytree(directory,master/'backups',dirs_exist_ok=True)
-for directory in [root/'data/secrets',Path('/root/hyperrelay-secrets')]:
-    if directory.exists():shutil.copytree(directory,master/'keys',dirs_exist_ok=True)
-old_etc=Path('/etc/hyperrelay')
-for name in ['tls.crt','tls.key','master-ca.crt']:
-    if (old_etc/name).exists():shutil.copy2(old_etc/name,master/'certs'/name)
-for directory,target in [(root/'acme',master/'tools/acme'),(Path('/etc/hyperrelay/acme'),master/'keys/acme'),(Path('/etc/hyperrelay/acme/certs'),master/'certs/acme')]:
-    if directory.exists():shutil.copytree(directory,target,dirs_exist_ok=True)
-for name in ['admin.env']:
-    if (old_etc/name).exists():shutil.copy2(old_etc/name,master/'config'/name)
-if (old_etc/'release-signing.pub').exists():shutil.copy2(old_etc/'release-signing.pub',master/'keys/release-signing.pub')
-config=root/'config.yml'
-if config.exists():
-    text=config.read_text()
-    for before,after in [(str(root/'data/backups'),str(master/'backups')),(str(root/'data/data.db'),str(master/'data/data.db')),(str(root/'public'),str(master/'public')),(str(old_etc/'tls.crt'),str(master/'certs/tls.crt')),(str(old_etc/'tls.key'),str(master/'certs/tls.key'))]:text=text.replace(before,after)
-    (master/'config/config.yml').write_text(text);(master/'config/config.yml').chmod(0o600)
-for file in [item for folder in [master/'keys/acme',master/'certs/acme'] if folder.exists() for item in folder.rglob('*.conf')]:
-    text=file.read_text();text=text.replace('/etc/hyperrelay/tls.crt',str(master/'certs/tls.crt')).replace('/etc/hyperrelay/tls.key',str(master/'certs/tls.key'));file.write_text(text)
-PYCODE
-    # Until a later explicit cleanup, the legacy data remain available for recovery.
-    log_ok "旧主控目录已迁移至 ${APP_DIR}，原数据保留用于恢复。"
-}
-
 main() {
     echo -e "${CYAN}================================================${NC}"
-    echo -e "${CYAN}     HyperRelay Master 一键安装 / 升级脚本      ${NC}"
+    echo -e "${CYAN}     happyrelay Master 一键安装 / 升级脚本      ${NC}"
     echo -e "${CYAN}================================================${NC}"
 
     ensure_deps
@@ -242,7 +196,7 @@ main() {
 
     if [ -f "${APP_DIR}/data/data.db" ] || [ -f "${ROOT_DIR}/data/data.db" ]; then
         is_upgrade=1
-        log_info "检测到已安装的 HyperRelay 实例，将执行安全原地升级（保留数据库、配置与节点签名私钥）。"
+        log_info "检测到已安装的 happyrelay 实例，将执行安全原地升级（保留数据库、配置与节点签名私钥）。"
     fi
 
     # Interactive prompts only on fresh install when running in a TTY
@@ -324,11 +278,15 @@ main() {
         tarball_path="$LOCAL_TARBALL"
         log_info "使用本地发布包: ${tarball_path}"
     else
+        if [ -z "$REPO" ]; then
+            log_error "请先配置 HAPPYRELAY_REPO=owner/repository，或使用 --tarball 安装本地发布包。"
+            exit 1
+        fi
         VERSION=$(resolve_latest_version)
-        local asset="hyperrelay-linux-${arch}.tar.gz"
+        local asset="happyrelay-linux-${arch}.tar.gz"
         local base_dl="https://github.com/${REPO}/releases/download/${VERSION}"
         tarball_path="${WORK_DIR}/${asset}"
-        log_info "正在下载 HyperRelay ${VERSION} (${asset})..."
+        log_info "正在下载 happyrelay ${VERSION} (${asset})..."
         curl -fL --progress-bar --retry 3 "$(proxy_url "${base_dl}/${asset}")" -o "$tarball_path"
         curl -fsSL --retry 3 "$(proxy_url "${base_dl}/SHA256SUMS.txt")" -o "${WORK_DIR}/SHA256SUMS.txt"
         log_info "正在校验 SHA-256 完整性..."
@@ -351,7 +309,6 @@ main() {
         exit 1
     fi
 
-    migrate_flat_master_layout
     if [ "$is_upgrade" = "1" ]; then
         backup_db
     fi
@@ -386,13 +343,12 @@ main() {
             rm -rf "${APP_DIR}/public/${dir}.old"
         fi
     done
-    for f in hyperrelay-install.sh nyanpass-install.sh hyperrelay_config.json hyperrelay_update.json nyanpass_config.json nyanpass_update.json; do
+    for f in happyrelay-install.sh happyrelay_config.json happyrelay_update.json; do
         if [ -f "${stage}/public/download/${f}" ]; then
             install -m 0644 "${stage}/public/download/${f}" "${APP_DIR}/public/download/${f}"
         fi
     done
-    chmod 0755 "${APP_DIR}/public/download/hyperrelay-install.sh" 2>/dev/null || true
-    chmod 0755 "${APP_DIR}/public/download/nyanpass-install.sh" 2>/dev/null || true
+    chmod 0755 "${APP_DIR}/public/download/happyrelay-install.sh" 2>/dev/null || true
 
     for narch in amd64 arm64; do
         if [ -f "${stage}/public/download/node_linux_${narch}" ]; then
@@ -419,7 +375,7 @@ main() {
     local pkg_tmp="${WORK_DIR}/offline_pkg"
     mkdir -p "$pkg_tmp"
     install -m 0755 "${stage}/offline.sh" "${pkg_tmp}/offline.sh"
-    install -m 0755 "${APP_DIR}/public/download/hyperrelay-install.sh" "${pkg_tmp}/hyperrelay-install.sh"
+    install -m 0755 "${APP_DIR}/public/download/happyrelay-install.sh" "${pkg_tmp}/happyrelay-install.sh"
     install -m 0644 "$pub_file" "${pkg_tmp}/release-signing.pub"
     for narch in amd64 arm64; do
         local bin="${APP_DIR}/public/download/node_linux_${narch}"
@@ -428,18 +384,19 @@ main() {
             openssl dgst -sha256 -sign "$key_file" -out "${sig}.new" "$bin"
             openssl dgst -sha256 -verify "$pub_file" -signature "${sig}.new" "$bin" >/dev/null
             mv -f "${sig}.new" "$sig"
-            cp "$bin" "${pkg_tmp}/rel_nodeclient"
-            cp "$sig" "${pkg_tmp}/rel_nodeclient.sig"
-            tar -C "$pkg_tmp" -czf "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz.new" offline.sh hyperrelay-install.sh release-signing.pub rel_nodeclient rel_nodeclient.sig
-            mv -f "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz.new" "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz"
+            cp "$bin" "${pkg_tmp}/node"
+            cp "$sig" "${pkg_tmp}/node.sig"
+            tar -C "$pkg_tmp" -czf "${APP_DIR}/public/download/happyrelay-offline-linux-${narch}.tar.gz.new" offline.sh happyrelay-install.sh release-signing.pub node node.sig
+            mv -f "${APP_DIR}/public/download/happyrelay-offline-linux-${narch}.tar.gz.new" "${APP_DIR}/public/download/happyrelay-offline-linux-${narch}.tar.gz"
         fi
     done
     log_ok "amd64 / arm64 节点程序签名与离线包构建完成。"
 
     # 4. Store the CLI with the Master; the system PATH entry is only a link
-    if [ -f "${stage}/hyperrelay.sh" ]; then
-        install -m 0755 "${stage}/hyperrelay.sh" "${BIN_DIR}/hyperrelay"
-        ln -sfn "${BIN_DIR}/hyperrelay" /usr/local/bin/hyperrelay
+    local cli_source="${stage}/happyrelay.sh"
+    if [ -f "$cli_source" ]; then
+        install -m 0755 "$cli_source" "${BIN_DIR}/happyrelay"
+        ln -sfn "${BIN_DIR}/happyrelay" /usr/local/bin/happyrelay
     fi
     if [ -f "${stage}/cert.sh" ]; then
         install -m 0755 "${stage}/cert.sh" "${BIN_DIR}/cert.sh"
@@ -485,7 +442,7 @@ EOF
     # 6. Write / update systemd unit and restart service
     cat << EOF > "${SERVICE_DIR}/${SERVICE_NAME}.service"
 [Unit]
-Description=HyperRelay Master Panel
+Description=happyrelay Master Panel
 After=network.target
 StartLimitIntervalSec=0
 
@@ -567,7 +524,7 @@ EOF
     echo ""
     echo -e "${GREEN}============================================================${NC}"
     if [ "$is_upgrade" = "1" ]; then
-        echo -e "${GREEN}  HyperRelay 主控已平滑升级完成！ (${installed_ver})${NC}"
+        echo -e "${GREEN}  happyrelay 主控已平滑升级完成！ (${installed_ver})${NC}"
         echo -e "  已有数据库、配置与节点签名私钥均已完整保留。"
     else
         local access_url show_ip
@@ -583,21 +540,21 @@ EOF
                 access_url="http://${show_ip}:${active_port}/console/"
                 ;;
         esac
-        echo -e "${GREEN}  HyperRelay 主控安装成功！ (${installed_ver})${NC}"
+        echo -e "${GREEN}  happyrelay 主控安装成功！ (${installed_ver})${NC}"
         echo -e "  控制台地址  : ${CYAN}${access_url}${NC}"
         echo -e "  在线手册    : ${CYAN}${access_url%/console/}/docs/${NC}"
         echo -e "  HTTPS 模式  : ${effective_tls}"
         echo -e "  管理员账号  : ${YELLOW}${ADMIN_USER}${NC}"
         echo -e "  管理员密码  : ${YELLOW}${ADMIN_PASS}${NC}$([ "$generated_pass" = "1" ] && echo " (自动生成，请妥善保存)")"
         if [ "$effective_tls" = "http" ]; then
-            echo -e "  ${YELLOW}提示: 当前为纯 HTTP，接入节点若未前置 HTTPS 反代需加 --trust-private-network；随时可运行 hyperrelay cert 启用 HTTPS。${NC}"
+            echo -e "  ${YELLOW}提示: 当前为纯 HTTP，接入节点若未前置 HTTPS 反代需加 --trust-private-network；随时可运行 happyrelay cert 启用 HTTPS。${NC}"
         elif [ "$effective_tls" = "self-signed" ]; then
-            echo -e "  ${YELLOW}提示: 自签根证书位于 ${APP_DIR}/certs/master-ca.crt，节点安装请附带 --ca-cert /opt/hyperrelay/node/certs/master-ca.crt。${NC}"
+            echo -e "  ${YELLOW}提示: 自签根证书位于 ${APP_DIR}/certs/master-ca.crt，节点安装请附带 --ca-cert /opt/happyrelay/node/certs/master-ca.crt。${NC}"
         fi
     fi
     echo -e "  节点签名公钥: ${PUB_DIR}/release-signing.pub"
-    echo -e "  证书管理命令: ${CYAN}hyperrelay cert${NC}（切换域名/IP证书/自签/续签/查看到期时间）"
-    echo -e "  快捷管理菜单: 输入 ${CYAN}hyperrelay${NC} 即可管理启停、日志、改密、备份与升级"
+    echo -e "  证书管理命令: ${CYAN}happyrelay cert${NC}（切换域名/IP证书/自签/续签/查看到期时间）"
+    echo -e "  快捷管理菜单: 输入 ${CYAN}happyrelay${NC} 即可管理启停、日志、改密、备份与升级"
     echo -e "${GREEN}============================================================${NC}"
 }
 

@@ -3,8 +3,8 @@ package forwarder
 import (
 	"fmt"
 	"github.com/sirupsen/logrus"
+	"happyrelay/pkg/resource"
 	"net"
-	"hyperrelay/pkg/resource"
 	"sync"
 )
 

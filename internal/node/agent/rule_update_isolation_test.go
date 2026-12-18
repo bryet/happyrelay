@@ -3,7 +3,7 @@ package agent
 import (
 	"testing"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRF02ExistingRuleUpdateBypassesSlowPeer(t *testing.T) {

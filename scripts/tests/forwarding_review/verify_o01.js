@@ -47,9 +47,9 @@ async function main() {
       if (!denied) throw Error('Diagnostics exposed to ' + actor);
       checks.push({ name: actor + '_denied', passed: true });
     }
-    await checked(hosts.target, 'mkdir -p /opt/hyperrelay/review-tests/O01');
+    await checked(hosts.target, 'mkdir -p /opt/happyrelay/review-tests/O01');
     for (const [file, unit] of [['billing_fixture.py', 'targets'], ['tcp_eof_server.py', 'eof']]) {
-      const remote = '/opt/hyperrelay/review-tests/O01/' + file;
+      const remote = '/opt/happyrelay/review-tests/O01/' + file;
       await upload(hosts.target, path.join(__dirname, file), remote);
       await checked(hosts.target, `systemd-run --quiet --collect --unit=nyanpass-review-o01-${unit} --property=RuntimeMaxSec=240 /usr/bin/python3 ${remote}`);
     }

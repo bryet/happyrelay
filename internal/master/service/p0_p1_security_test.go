@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 
 	"math"
 	"strings"
@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"

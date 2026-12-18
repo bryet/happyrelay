@@ -3,7 +3,7 @@ package tunnel
 import (
 	"encoding/json"
 	"fmt"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 	"strings"
 	"sync"
 	"time"

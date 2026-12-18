@@ -312,7 +312,7 @@ async function runStation10Test() {
 
   // 10. Test Feature: Clean Unused Rules (delete_unused_rules)
   console.log('\n--- 9. Testing Clean Unused Rules (delete_unused_rules) ---');
-  const orphanSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('''INSERT INTO forward_rules (id, uid, name, device_group_in, device_group_out, listen_port, config, status, paused) VALUES (88888, 999999, 'Orphaned Test Rule', 1, 1, 19999, '{}', 'normal', 0)'''); c.commit()"`;
+  const orphanSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); c.execute('''INSERT INTO forward_rules (id, uid, name, device_group_in, device_group_out, listen_port, config, status, paused) VALUES (88888, 999999, 'Orphaned Test Rule', 1, 1, 19999, '{}', 'normal', 0)'''); c.commit()"`;
   await execRemote(orphanSql);
 
   const previewOrphanedRules = await (await fetch(`${BASE_URL}/api/v1/admin/user/delete_unused_rules`, {
@@ -324,7 +324,7 @@ async function runStation10Test() {
     headers: { 'Authorization': authAdmin }
   });
 
-  const checkRuleSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM forward_rules WHERE id=88888').fetchone()[0])"`;
+  const checkRuleSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM forward_rules WHERE id=88888').fetchone()[0])"`;
   const ruleInDbAfter = (await execRemote(checkRuleSql)).stdout.trim();
 
   if (previewOrphanedRules.data?.some(r => r.id === 88888) && ruleInDbAfter === '0') {
@@ -351,9 +351,9 @@ async function runStation10Test() {
   })).json();
 
   // Check DB for Admin 1, user and forward_rules
-  const dbCheckAdmin = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM users WHERE id=1').fetchone()[0])"`)).stdout.trim();
-  const dbCheckUser = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM users WHERE id=${targetUserId}').fetchone()[0])"`)).stdout.trim();
-  const dbCheckRules = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM forward_rules WHERE uid=${targetUserId}').fetchone()[0])"`)).stdout.trim();
+  const dbCheckAdmin = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM users WHERE id=1').fetchone()[0])"`)).stdout.trim();
+  const dbCheckUser = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM users WHERE id=${targetUserId}').fetchone()[0])"`)).stdout.trim();
+  const dbCheckRules = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM forward_rules WHERE uid=${targetUserId}').fetchone()[0])"`)).stdout.trim();
 
   if (dbCheckAdmin === '1' && deleteUserRes.code === 0 && dbCheckUser === '0' && dbCheckRules === '0') {
     record('Cascade User Deletion', 'DELETE /api/v1/admin/user', 'DB users, forward_rules, ports reclamation', 'PASS', `Protected Admin ID 1 (intact in DB); Deleted User #${targetUserId} and purged all associated rules from DB`);
@@ -377,7 +377,7 @@ async function runStation10Test() {
   await page.type('input[name="username"]', 'admin');
   await page.type('input[name="password"]', ADMIN_PASSWORD);
   await page.click('button[type="submit"]');
-  await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+  await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
   await sleep(1000);
 
   // Navigate to users

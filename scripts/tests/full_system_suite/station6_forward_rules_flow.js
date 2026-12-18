@@ -109,7 +109,7 @@ async function runStation6Test() {
     body: JSON.stringify({ paused: true })
   });
   const pauseData = await pauseRes.json();
-  const dbCheckPause = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT paused FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
+  const dbCheckPause = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(conn.execute('SELECT paused FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
   if (pauseData.code === 0 && dbCheckPause.stdout.includes('1')) {
     record('Rule Pause', 'User Pause Toggle', 'DB forward_rules.paused & Agent State', 'PASS', 'Rule paused status propagated to DB');
   } else {
@@ -124,7 +124,7 @@ async function runStation6Test() {
     body: JSON.stringify({ paused: false })
   });
   const resumeData = await resumeRes.json();
-  const dbCheckResume = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT paused FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
+  const dbCheckResume = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(conn.execute('SELECT paused FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
   if (resumeData.code === 0 && dbCheckResume.stdout.includes('0')) {
     record('Rule Resume', 'User Resume Toggle', 'DB forward_rules.paused & Agent State', 'PASS', 'Rule resumed status propagated to DB');
   } else {
@@ -143,7 +143,7 @@ async function runStation6Test() {
     })
   });
   const updateData = await updateRes.json();
-  const dbCheckConfig = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT config FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
+  const dbCheckConfig = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(conn.execute('SELECT config FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
   if (updateData.code === 0 && dbCheckConfig.stdout.includes('2.2.2.2') && dbCheckConfig.stdout.includes('8443')) {
     record('Rule Config Update', 'Rule Edit Form', 'DB forward_rules.config & Node Sync', 'PASS', 'Updated target host to 2.2.2.2:8443 in DB config');
   } else {
@@ -159,7 +159,7 @@ async function runStation6Test() {
     body: JSON.stringify({ ids: [rule1.id] })
   });
   const deleteData = await deleteRes.json();
-  const dbCheckDeleted = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT id FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
+  const dbCheckDeleted = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(conn.execute('SELECT id FROM forward_rules WHERE id=${rule1.id}').fetchone())"`);
   if (deleteData.code === 0 && (!dbCheckDeleted.stdout || dbCheckDeleted.stdout.includes('None'))) {
     record('Rule Deletion', 'Rule Delete Button', 'DB forward_rules deletion & Port Reclamation', 'PASS', `Deleted rule #${rule1.id}, reclaimed listen port ${rule1.listen_port}`);
   } else {
@@ -180,7 +180,7 @@ async function runStation6Test() {
   await page.type('input[name="username"]', testUser);
   await page.type('input[name="password"]', '123456');
   await page.click('button[type="submit"]');
-  await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+  await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
   await sleep(1000);
 
   const forwardClicked = await page.evaluate(() => {

@@ -1,8 +1,8 @@
-# HyperRelay 使用手册
+# happyrelay 使用手册
 
-HyperRelay 是自托管的转发、隧道和节点运维系统。
+happyrelay 是自托管的转发、隧道和节点运维系统。
 
-运行文件统一位于 `/opt/hyperrelay`，主控与节点分别使用 `master/` 和 `node/` 子目录。
+运行文件统一位于 `/opt/happyrelay`，主控与节点分别使用 `master/` 和 `node/` 子目录。
 
 - [账号、概览与个人资料](user/01-account-and-overview.md)
 - [转发规则](user/02-forward-rules.md)

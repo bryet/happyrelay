@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
 	"io"
 	"net"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
 	"testing"
 )
 

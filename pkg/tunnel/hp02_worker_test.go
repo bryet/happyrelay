@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
 type hp02PacketPin struct {

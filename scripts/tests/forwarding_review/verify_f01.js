@@ -25,7 +25,7 @@ async function main(){
     if(created.length)await ready(before+1);
   }
   async function probe(mode,config={},host=hosts.client){
-    const result=await exec(host,'python3 /opt/hyperrelay/review-tests/policy_client.py',JSON.stringify({mode,tcp_port:19181,udp_port:19182,...config}));
+    const result=await exec(host,'python3 /opt/happyrelay/review-tests/policy_client.py',JSON.stringify({mode,tcp_port:19181,udp_port:19182,...config}));
     save('F01-'+mode+'-'+results.length,result);
     const report=JSON.parse(result.stdout);results.push(report);console.log(JSON.stringify(report));
     if(result.code!==0)throw new Error(mode+' policy check failed');
@@ -37,10 +37,10 @@ async function main(){
     save('F01-test-user',{uid:user.id});
     await configure({connection_limit:2,ip_limit:1,speed_limit:0});
     for(const [file,unit] of [['tcp_echo_server.py','tcp-echo'],['udp_echo.py','udp']]){
-      await upload(hosts.target,path.join(__dirname,file),'/opt/hyperrelay/review-tests/'+file);
-      await checked(hosts.target,`systemd-run --quiet --collect --unit=nyanpass-review-${unit} --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/hyperrelay/review-tests/${file}`);
+      await upload(hosts.target,path.join(__dirname,file),'/opt/happyrelay/review-tests/'+file);
+      await checked(hosts.target,`systemd-run --quiet --collect --unit=nyanpass-review-${unit} --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/happyrelay/review-tests/${file}`);
     }
-    for(const host of [hosts.client,hosts.target])await upload(host,path.join(__dirname,'policy_client.py'),'/opt/hyperrelay/review-tests/policy_client.py');
+    for(const host of [hosts.client,hosts.target])await upload(host,path.join(__dirname,'policy_client.py'),'/opt/happyrelay/review-tests/policy_client.py');
     for(const item of [{port:19181,kind:'tcp',target:53533,protocol:'tls_simple'},{port:19182,kind:'udp',target:53531,protocol:'quic'},{port:19183,kind:'udp',target:53531,protocol:'http'}]){
       const rule=await call('POST','/admin/user/'+user.id+'/forward',{name:'review_F01_'+item.kind+'_'+item.port,device_group_in:10,device_group_out:20,listen_port:item.port,target_host:hosts.target,target_port:item.target,protocol:item.kind,tunnel_type:item.protocol});
       created.push(rule);

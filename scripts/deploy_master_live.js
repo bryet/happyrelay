@@ -5,8 +5,8 @@ const { execFileSync } = require('child_process');
 const { execRemote, uploadFile } = require('./remote.js');
 
 const root = path.resolve(__dirname, '..');
-const app = '/opt/hyperrelay/master';
-const service = 'hyperrelay-master.service';
+const app = '/opt/happyrelay/master';
+const service = 'happyrelay-master.service';
 const q = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
 async function checked(command) {
@@ -21,7 +21,7 @@ async function deploy() {
   const arch = { x86_64: 'amd64', aarch64: 'arm64', arm64: 'arm64' }[platform];
   if (!arch) throw new Error('Unsupported Linux architecture: ' + platform);
   const preferred = path.join(root, 'release/bin/master_linux_' + arch);
-  const binary = process.env.HYPERRELAY_MASTER_BINARY || (fs.existsSync(preferred) ? preferred : path.join(root, 'release/bin/master_linux'));
+  const binary = process.env.HAPPYRELAY_MASTER_BINARY || (fs.existsSync(preferred) ? preferred : path.join(root, 'release/bin/master_linux_amd64'));
   if (!fs.existsSync(binary)) throw new Error('Build the native Master binary first.');
   const consoleDir = path.join(root, 'frontend/dist');
   if (!fs.existsSync(path.join(consoleDir, 'index.html'))) throw new Error('Build the console frontend first.');
@@ -31,7 +31,7 @@ async function deploy() {
   const image = fs.readFileSync(binary);
   if (image.length < 20 || image.subarray(0,4).toString('hex') !== '7f454c46' || image.readUInt16LE(18) !== (arch === 'amd64' ? 62 : 183)) throw new Error('Master binary architecture mismatch.');
   const digest = crypto.createHash('sha256').update(image).digest('hex');
-  const temporaryRoot = process.env.HYPERRELAY_DEPLOY_STAGING || '/opt/hyperrelay/master/tmp';
+  const temporaryRoot = process.env.HAPPYRELAY_DEPLOY_STAGING || '/opt/happyrelay/master/tmp';
   fs.mkdirSync(temporaryRoot, {recursive:true});
   const local = fs.mkdtempSync(path.join(temporaryRoot, 'deploy-'));
   try {
@@ -67,7 +67,7 @@ async function deploy() {
       'cp -a ' + remote + '/public/download/. ' + app + '/public/download/',
       'package=$(mktemp -d ' + app + '/.node-package.XXXXXXXX)',
       'cp ' + remote + '/offline.sh "$package/offline.sh"',
-      'cp ' + app + '/public/download/hyperrelay-install.sh "$package/hyperrelay-install.sh"',
+      'cp ' + app + '/public/download/happyrelay-install.sh "$package/happyrelay-install.sh"',
       'if [ -f ' + app + '/public/download/release-signing.pub ]; then',
       'cp ' + app + '/public/download/release-signing.pub "$package/release-signing.pub"',
       'for arch in amd64 arm64; do',
@@ -75,14 +75,14 @@ async function deploy() {
       'if [ -f "$binary" ] && [ -f "$binary.sig" ]; then',
       'openssl dgst -sha256 -verify "$package/release-signing.pub" -signature "$binary.sig" "$binary" >/dev/null',
       'cp "$binary" "$package/rel_nodeclient"; cp "$binary.sig" "$package/rel_nodeclient.sig"',
-      'tar -czf ' + app + '/public/download/hyperrelay-offline-linux-$arch.tar.gz.new -C "$package" offline.sh hyperrelay-install.sh release-signing.pub rel_nodeclient rel_nodeclient.sig',
-      'mv ' + app + '/public/download/hyperrelay-offline-linux-$arch.tar.gz.new ' + app + '/public/download/hyperrelay-offline-linux-$arch.tar.gz',
+      'tar -czf ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz.new -C "$package" offline.sh happyrelay-install.sh release-signing.pub rel_nodeclient rel_nodeclient.sig',
+      'mv ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz.new ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz',
       'fi; done; fi',
       'rm -rf "$package"',
       'systemctl start ' + service,
       'python3 - <<\'PY\'',
       'import json,pathlib,ssl,time,urllib.request',
-      'lines=pathlib.Path("/opt/hyperrelay/master/config/config.yml").read_text().splitlines()',
+      'lines=pathlib.Path("/opt/happyrelay/master/config/config.yml").read_text().splitlines()',
       'settings=dict(line.split(":",1) for line in lines if line.startswith(("listen:","tls-cert:")))',
       'port=settings["listen"].strip().strip("\\\"\\\'").rsplit(":",1)[-1]',
       'scheme="https" if settings.get("tls-cert","").strip().strip("\\\"\\\'") else "http"',

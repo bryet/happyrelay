@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 // Local fake Master exercises the real receive loop, not a queue-only model.

@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/pkg/protocol"
 
 	"github.com/sirupsen/logrus"
 )

@@ -10,18 +10,18 @@ async function main(){
  const referenceRun=read('docs/refactor/HP06/latest.json').run,reference=read(referenceRun+'/summary.json'),release=read(referenceRun+'/release.json');
  assert(reference.passed&&reference.substep==='UB06');
  const rf00=read(read('docs/refactor/RF00/latest.json').run+'/baseline.json');
- const binary='release/bin/refactor/RF01/2026-11-02T03-20-05-514Z-f7c689/before/node_linux';
- assert.equal(sha(path.join(root,binary)),rf00.artifacts.node_linux);
+ const binary='release/bin/refactor/RF01/2026-11-02T03-20-05-514Z-f7c689/before/node_linux_amd64';
+ assert.equal(sha(path.join(root,binary)),rf00.artifacts.node_linux_amd64);
  const run=createRun('HP06'),before=await snapshotLab(),network=await nic.capture();
- const base=before.find(x=>x.role==='master').database,current=reference.node_sha256,old=rf00.artifacts.node_linux;
- const artifacts=['release/bin/node_linux','release/bin/node.exe','release/bin/master_linux','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))}));
+ const base=before.find(x=>x.role==='master').database,current=reference.node_sha256,old=rf00.artifacts.node_linux_amd64;
+ const artifacts=['release/bin/node_linux_amd64','release/bin/node.exe','release/bin/master_linux_amd64','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))}));
  for(const s of release.sources)assert.equal(sha(path.join(root,s.path)),s.sha256);
  assert.equal(base.rules.length,8);assert.equal(base.review_users+base.review_rules+base.pending_inbox,0);
  for(const h of before){assert(!h.running_review_units.length&&!h.review_firewall_tables.length);if(h.role!=='client')assert(h.active&&h.sha256===(h.role==='master'?release.master_sha256:current))}
  const build=run.local('old-build-information','go',['version','-m',path.join(root,binary)]).split(/\r?\n/).filter(l=>/go1\.|GOARCH|GOOS|vcs.revision|vcs.modified/.test(l));
  run.write('manifest',{purpose:'user-authorized-pre-refactor-once',pool_size:poolSize,reference_release:referenceRun,current_sha256:current,node_sha256:old,rf00_checkpoint:rf00.checkpoint_commit,binary,build_information:build,master_fixed_sha256:release.master_sha256,artifacts,sources:release.sources,original:before,network,repeat_current_performance:false,restore_current_after_test:true,restore_database_or_journal:false,windows_network_tests:false});
  run.write('legacy-version',{purpose:'user-authorized-pre-refactor-once',reference_release:referenceRun,node_sha256:old,current_sha256:current,binary,rf00_checkpoint:rf00.checkpoint_commit,master_fixed_sha256:release.master_sha256});
- const remote='/opt/hyperrelay/review-tests/HP06/'+run.id,backup='/opt/hyperrelay/review-backups/HP06/'+run.id;
+ const remote='/opt/happyrelay/review-tests/HP06/'+run.id,backup='/opt/happyrelay/review-backups/HP06/'+run.id;
  const stages=[],guards=[],touched=new Set();let token,measured=false,restored=false,performanceRun;
  const checked=async(role,cmd,input)=>{const r=await exec(hosts[role],cmd,input);if(r.code!==0){fs.writeFileSync(path.join(run.raw,'failure-'+role+'.json'),JSON.stringify(r,null,2));throw Error(role+' pre-refactor command failed')};return r};
  const probe=fs.readFileSync(path.join(__dirname,'rf07_ledger_probe.py'),'utf8');
@@ -33,7 +33,7 @@ async function main(){
  function ownership(){run.write('ownership',{stages,guards,touched:[...touched],performance_run:performanceRun})}
  try{
   token=await login();await ready();
-  for(const [role,destination,service]of [['egress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['ingress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['target','/opt/hyperrelay/node/bin/node','nyanpass-backup']]){
+  for(const [role,destination,service]of [['egress','/opt/happyrelay/node/bin/node','nyanpass-node'],['ingress','/opt/happyrelay/node/bin/node','nyanpass-node'],['target','/opt/happyrelay/node/bin/node','nyanpass-backup']]){
    // Only report a boolean; never print argv, environment, or credentials.
    const compat=await checked(role,'python3 - '+service,`import json,pathlib,subprocess,sys\npid=subprocess.check_output(['systemctl','show',sys.argv[1],'-p','MainPID','--value'],text=True).strip()\nargs=(pathlib.Path('/proc')/pid/'cmdline').read_bytes().split(b'\\0')[1:]\nallowed={'t','u','ws-port','tunnel-type','o','version','state-dir','trust-private-network','pool-size','quic-udp-mode','no-prewarm'}\nunknown=[v for v in args if v.startswith(b'-') and v.decode().split('=')[0].lstrip('-') not in allowed]\nassert not unknown\nprint(json.dumps({'legacy_cli_compatible':True}))\n`);assert(JSON.parse(compat.stdout).legacy_cli_compatible);
    await checked(role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);

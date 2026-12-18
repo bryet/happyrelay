@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRF02LaterBatchUpdatesIndependentExistingRule(t *testing.T) {

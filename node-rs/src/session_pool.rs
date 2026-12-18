@@ -123,7 +123,7 @@ async fn maintain_slot(
 }
 
 async fn dial(endpoint: &Endpoint, remote: SocketAddr) -> Result<Connection> {
-    Ok(timeout(ESTABLISH, endpoint.connect(remote, "hyperrelay-node")?).await??)
+    Ok(timeout(ESTABLISH, endpoint.connect(remote, "happyrelay-node")?).await??)
 }
 
 #[cfg(test)]

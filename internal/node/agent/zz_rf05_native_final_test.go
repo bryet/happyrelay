@@ -1,8 +1,8 @@
 package agent
 
 import (
-	"hyperrelay/pkg/resource"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/resource"
+	"happyrelay/pkg/tunnel"
 	"testing"
 	"time"
 )

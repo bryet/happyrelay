@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 func TestTelegramPersonalNotificationsAreScoped(t *testing.T) {

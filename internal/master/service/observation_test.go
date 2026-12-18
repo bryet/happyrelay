@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/storage"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/storage"
 	"testing"
 	"time"
 )
@@ -52,7 +52,7 @@ func TestRF08MasterCachedReadsDoNotWaitForDatabase(t *testing.T) {
 
 func TestRF08MasterObservationNeverProbesBillingStorage(t *testing.T) {
 	db := trafficTestDB(t)
-	db.Statement.Settings.Store("hyperrelay:database-file", "/controlled/unused-db")
+	db.Statement.Settings.Store("happyrelay:database-file", "/controlled/unused-db")
 	probe := masterSpaceProbe
 	calls := 0
 	masterSpaceProbe = func(string) (storage.Space, error) {

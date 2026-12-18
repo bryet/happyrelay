@@ -1,6 +1,6 @@
 # 节点部署与维护
 
-节点程序位于 `/opt/hyperrelay/node/bin/node`，环境配置位于 `/opt/hyperrelay/node/config/node.env`；签名公钥、证书和日志分别位于节点的 `keys/`、`certs/`、`logs/`，与主控目录分开。
+节点程序位于 `/opt/happyrelay/node/bin/node`，环境配置位于 `/opt/happyrelay/node/config/node.env`；签名公钥、证书和日志分别位于节点的 `keys/`、`certs/`、`logs/`，与主控目录分开。
 
 从节点管理复制部署命令，确认 Master 地址、令牌、端口和协议。在线命令先下载脚本，下载成功后才执行；安装程序校验节点签名和 Linux amd64/arm64 架构。
 
@@ -8,7 +8,7 @@
 
 在线和离线包使用同一套安装程序。离线包已包含节点二进制及签名；首次安装的公钥仍由脚本自动从 HTTPS 主控取得，无需手动准备。已有可信公钥或显式公钥 SHA-256 的场景也可使用本地文件。不要将配置密钥与令牌公开。
 
-节点令牌和连接参数保存在 `/opt/hyperrelay/node/config/node.env`，权限为 `0600`；systemd 服务引用该文件。升级保留 journal 目录、环境中的技术资源策略及原服务设置，安装失败时恢复原二进制和配置。
+节点令牌和连接参数保存在 `/opt/happyrelay/node/config/node.env`，权限为 `0600`；systemd 服务引用该文件。升级保留 journal 目录、环境中的技术资源策略及原服务设置，安装失败时恢复原二进制和配置。
 
 `--state-dir` 可指定持久目录。变更已有 journal 目录前，先停服并用 `node traffic-migrate` 显式迁移。默认 `--mode preserve` 保留宿主机网络策略；仅在明确需要时选择 `--mode 1`（Cubic）或 `--mode 2`（BBR）。
 

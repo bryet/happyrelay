@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Node Deployment and Operations - HyperRelay Help Center</title>
+  <title>Node Deployment and Operations - happyrelay Help Center</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231677ff'/%3E%3Cstop offset='100%25' stop-color='%230965dc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cg transform='translate(4,4)' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='4.5' r='2.5'/%3E%3Cpath d='m10.2 6.3-3.9 3.9'/%3E%3Ccircle cx='4.5' cy='12' r='2.5'/%3E%3Cpath d='M7 12h10'/%3E%3Ccircle cx='19.5' cy='12' r='2.5'/%3E%3Cpath d='m13.8 17.7 3.9-3.9'/%3E%3Ccircle cx='12' cy='19.5' r='2.5'/%3E%3C/g%3E%3C/svg%3E" />
   <link rel="icon" sizes="any" href="/favicon.ico" />
   <link rel="stylesheet" href="../../assets/style.css" />
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem("hyperrelay.manual.theme");
+        var saved = localStorage.getItem("happyrelay.manual.theme");
         if (saved === "light" || saved === "dark") {
           document.documentElement.setAttribute("data-theme", saved);
         }
@@ -24,7 +24,7 @@
       <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
       <a class="brand" href="../index.html">
         <span class="brand-logo" aria-hidden="true">⇄</span>
-        <span class="brand-name">HyperRelay</span>
+        <span class="brand-name">happyrelay</span>
         <span class="brand-sub">Online Documentation</span>
       </a>
     </div>
@@ -53,7 +53,7 @@
 
     <main class="main">
       <div class="breadcrumbs">
-        <a href="../index.html">HyperRelay Docs</a>
+        <a href="../index.html">happyrelay Docs</a>
         <span>/</span>
         <span>User Guide</span>
         <span>/</span>
@@ -61,11 +61,11 @@
       </div>
       <article class="doc-article">
         <h1 id="node-deployment-and-operations">Node Deployment and Operations<a class="anchor-link" href="#node-deployment-and-operations" aria-label="Section link">#</a></h1>
-<p>The Node binary is <code>/opt/hyperrelay/node/bin/node</code>, with environment settings in <code>/opt/hyperrelay/node/config/node.env</code>. Its signing key, certificates and logs live under the Node's own <code>keys/</code>, <code>certs/</code> and <code>logs/</code>, separate from the Master.</p>
+<p>The Node binary is <code>/opt/happyrelay/node/bin/node</code>, with environment settings in <code>/opt/happyrelay/node/config/node.env</code>. Its signing key, certificates and logs live under the Node's own <code>keys/</code>, <code>certs/</code> and <code>logs/</code>, separate from the Master.</p>
 <p>Copy deployment instructions from Node Management and verify Master address, token, ports and protocol. Online commands execute the installer only after a successful download. The installer verifies the Node signature and Linux amd64/arm64 architecture.</p>
 <p>On first installation, the script automatically downloads the signing public key and matching node signature from the trusted HTTPS Master and verifies them before installation. No manual key or signature download is needed. Existing nodes retain their trusted local key; key changes are not silently accepted. HTTP is limited to explicitly authorized private networks with previously trusted nodes.</p>
 <p>Online and offline packages use the same installer. Offline packages already contain the binary and signature; the first-install public key is automatically obtained from the HTTPS Master. Existing trusted keys or explicitly pinned public-key SHA-256 values can also use local files. Keep credentials private.</p>
-<p>The token and connection settings are stored in <code>/opt/hyperrelay/node/config/node.env</code> with mode <code>0600</code>, referenced by systemd. Upgrades preserve the journal directory, technical resource settings in the environment and existing service settings. Failed installations restore the prior binary and configuration.</p>
+<p>The token and connection settings are stored in <code>/opt/happyrelay/node/config/node.env</code> with mode <code>0600</code>, referenced by systemd. Upgrades preserve the journal directory, technical resource settings in the environment and existing service settings. Failed installations restore the prior binary and configuration.</p>
 <p>Use <code>--state-dir</code> for an explicit persistent directory. Stop services and perform an explicit <code>node traffic-migrate</code> before changing an existing journal directory. The default <code>--mode preserve</code> retains host network policy; select <code>--mode 1</code> (Cubic) or <code>--mode 2</code> (BBR) only when desired.</p>
 <p>Inspect heartbeat, hardware metrics, plan receipts and actual traffic. Multiple instances, fallback egress and mTLS remain supported. Offline nodes lose short security leases. Token resets require re-enrollment.</p>
 <p>Use probes for weights, disconnection, signed updates and controlled terminals. Nodes must explicitly permit terminals. Audit logs are linked from device management; backup APIs and <code>/metrics</code> retain authentication.</p>
@@ -76,7 +76,7 @@
     <a class="pager-card pager-next" href="04-deployment-config.html"><span class="pager-dir">Next →</span><strong>Deployment Configuration and Upgrades</strong><small>User Guide</small></a>
   </nav>
       <footer class="doc-footer">
-        <span>HyperRelay Official User &amp; Ops Documentation · Source-Verified</span>
+        <span>happyrelay Official User &amp; Ops Documentation · Source-Verified</span>
         <span>Press <kbd>Ctrl K</kbd> to search docs anytime</span>
       </footer>
     </main>

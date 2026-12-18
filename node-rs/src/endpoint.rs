@@ -15,7 +15,7 @@ use rustls::{
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use x509_parser::{oid_registry::OID_SIG_ED25519, prelude::*};
 
-const ALPN: &[u8] = b"hyperrelay-quic";
+const ALPN: &[u8] = b"happyrelay-quic";
 const UDP_BUFFER_BYTES: usize = 7 * 1024 * 1024;
 
 fn bind_udp(bind: SocketAddr, server: Option<ServerConfig>) -> Result<Endpoint> {
@@ -89,7 +89,7 @@ impl ServerCertVerifier for PinnedPeer {
 }
 
 fn transport() -> Result<Arc<quinn::TransportConfig>> {
-    let send_window_mib: u64 = match std::env::var("NYANPASS_QUIC_SEND_WINDOW_MIB") {
+    let send_window_mib: u64 = match std::env::var("HAPPYRELAY_QUIC_SEND_WINDOW_MIB") {
         Ok(value) => value.parse().context("invalid QUIC send window")?,
         Err(std::env::VarError::NotPresent) => 32,
         Err(error) => return Err(error.into()),
@@ -119,7 +119,7 @@ fn transport() -> Result<Arc<quinn::TransportConfig>> {
 pub fn egress(bind: SocketAddr, identity: &Identity) -> Result<Endpoint> {
     let key = rcgen::KeyPair::try_from(identity.der.as_slice())?;
     let now = OffsetDateTime::now_utc();
-    let mut params = rcgen::CertificateParams::new(vec!["hyperrelay-node".to_owned()])?;
+    let mut params = rcgen::CertificateParams::new(vec!["happyrelay-node".to_owned()])?;
     params.not_before = now - CertDuration::minutes(1);
     params.not_after = now + CertDuration::days(365);
     let cert = params.self_signed(&key)?;
@@ -183,7 +183,7 @@ mod tests {
         params.not_before = OffsetDateTime::from_unix_timestamp(1000).unwrap();
         params.not_after = OffsetDateTime::from_unix_timestamp(2000).unwrap();
         let cert = params.self_signed(&key).unwrap();
-        let name = ServerName::try_from("hyperrelay-node").unwrap();
+        let name = ServerName::try_from("happyrelay-node").unwrap();
         let check = |pin: &PinnedPeer, der: &CertificateDer<'_>, timestamp| {
             let now = UnixTime::since_unix_epoch(Duration::from_secs(timestamp));
             pin.verify_server_cert(der, &[], &name, &[], now).is_ok()

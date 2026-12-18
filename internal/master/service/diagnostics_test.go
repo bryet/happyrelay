@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 	"testing"
 	"time"
 )

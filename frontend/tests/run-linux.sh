@@ -8,7 +8,7 @@ if [[ $(uname -s) != Linux ]]; then
   exit 1
 fi
 
-sandbox=$(mktemp -d "${TMPDIR:-/tmp}/hyperrelay-console-test.XXXXXX")
+sandbox=$(mktemp -d "${TMPDIR:-/tmp}/happyrelay-console-test.XXXXXX")
 pid=''
 cleanup() {
   if [[ -n $pid ]]; then
@@ -34,7 +34,7 @@ fi
 mkdir -p "$sandbox/public/console"
 cp -a "$assets/." "$sandbox/public/console/"
 mkdir -p "$sandbox/public/download"
-cp public/download/hyperrelay_config.json "$sandbox/public/download/"
+cp public/download/happyrelay_config.json "$sandbox/public/download/"
 
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 export CONSOLE_TEST_ADMIN=console-admin

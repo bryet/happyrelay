@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/quic-go/quic-go"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 )
 
 var quicCounters struct {

@@ -15,9 +15,9 @@ async function main(){
   for(const [i,kind]of ['tcp','udp'].entries()){
    const r=await call('POST','/admin/user/'+user.id+'/forward',{name:'review_P01_options_'+kind,device_group_in:10,device_group_out:20,listen_port:19181+i,target_host:hosts.target,target_port:kind==='tcp'?53533:53531,protocol:kind,tunnel_type:'quic'});rules.push({id:r.id,kind});
   }
-  await checked(hosts.target,'mkdir -p /opt/hyperrelay/review-tests/P01');
-  await upload(hosts.target,path.join(__dirname,'billing_fixture.py'),'/opt/hyperrelay/review-tests/P01/billing_fixture.py');
-  await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-p01-options-target --property=RuntimeMaxSec=240 /usr/bin/python3 /opt/hyperrelay/review-tests/P01/billing_fixture.py');
+  await checked(hosts.target,'mkdir -p /opt/happyrelay/review-tests/P01');
+  await upload(hosts.target,path.join(__dirname,'billing_fixture.py'),'/opt/happyrelay/review-tests/P01/billing_fixture.py');
+  await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-p01-options-target --property=RuntimeMaxSec=240 /usr/bin/python3 /opt/happyrelay/review-tests/P01/billing_fixture.py');
   for(const options of [{size:1,mode:'auto',prewarm:true},{size:2,mode:'auto',prewarm:true},{size:8,mode:'auto',prewarm:true},{size:4,mode:'stream',prewarm:true},{size:4,mode:'auto',prewarm:false}]){
    await settleTraffic(rules.map(r=>r.id));touched=true;await configure(options.size,options.mode,options.prewarm);
    const before=await until(async()=>{

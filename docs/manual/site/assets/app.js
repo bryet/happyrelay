@@ -7,7 +7,7 @@
       var cur = root.getAttribute("data-theme") === "light" ? "light" : "dark";
       var next = cur === "light" ? "dark" : "light";
       root.setAttribute("data-theme", next);
-      try { localStorage.setItem("hyperrelay.manual.theme", next); } catch (e) {}
+      try { localStorage.setItem("happyrelay.manual.theme", next); } catch (e) {}
     });
   }
 
@@ -93,7 +93,7 @@
         : '<div class="search-empty">输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。</div>';
       return;
     }
-    var data = window.__HYPERRELAY_SEARCH__ || [];
+    var data = window.__HAPPYRELAY_SEARCH__ || [];
     var ql = query.toLowerCase();
     var hits = [];
     for (var i = 0; i < data.length; i++) {

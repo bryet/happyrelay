@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
 )
 
 type rulePlan struct {

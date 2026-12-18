@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/limiter"
+	"happyrelay/pkg/limiter"
 )
 
 func TestRateLimitedCloseCancelsTokenWait(t *testing.T) {

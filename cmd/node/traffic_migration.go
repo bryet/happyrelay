@@ -3,8 +3,8 @@ package main
 import (
 	"encoding/json"
 	"flag"
+	"happyrelay/internal/node/agent"
 	"io"
-	"hyperrelay/internal/node/agent"
 )
 
 func runTrafficMigration(args []string, out io.Writer) error {

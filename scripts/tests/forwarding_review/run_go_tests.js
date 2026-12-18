@@ -10,7 +10,7 @@ async function run(task, packages, filter = '.', phase = 'after', count = 1) {
   const dir = path.join(root, 'release/bin/review', task);
   fs.mkdirSync(dir, { recursive: true });
   const results = [];
-  const remote = '/opt/hyperrelay/review-tests/' + task;
+  const remote = '/opt/happyrelay/review-tests/' + task;
   await checked(hosts.ingress, 'mkdir -p ' + remote);
   for (const pkg of packages) {
     if (!/^\.\/[a-zA-Z0-9/_-]+$/.test(pkg) && pkg !== 'github.com/xtaci/smux') throw new Error('Invalid Go package');

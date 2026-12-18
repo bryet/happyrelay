@@ -6,8 +6,8 @@ import (
 	"net"
 	"sync/atomic"
 
-	"hyperrelay/pkg/limiter"
-	"hyperrelay/pkg/relay"
+	"happyrelay/pkg/limiter"
+	"happyrelay/pkg/relay"
 )
 
 // CountingConn 实时统计读写字节数的网络连接包装器

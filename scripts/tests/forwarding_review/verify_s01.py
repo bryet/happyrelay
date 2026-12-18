@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 BASE = "http://127.0.0.1:18888/api/v1"
-DB = "/opt/hyperrelay/master/data/data.db"
+DB = "/opt/happyrelay/master/data/data.db"
 
 
 def request(method, route, token=None, body=None):

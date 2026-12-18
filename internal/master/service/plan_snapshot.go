@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 // Compilation guards count paused configuration too. These are compile-time

@@ -9,13 +9,13 @@ import (
 	"os"
 	"time"
 
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/router"
-	"hyperrelay/internal/master/service"
-	"hyperrelay/pkg/apppath"
-	"hyperrelay/pkg/cache"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/router"
+	"happyrelay/internal/master/service"
+	"happyrelay/pkg/apppath"
+	"happyrelay/pkg/cache"
+	"happyrelay/pkg/diagnostics"
 
 	"github.com/sirupsen/logrus"
 )
@@ -77,7 +77,7 @@ func main() {
 	service.GlobalTrafficAggregator.Start()
 	defer service.GlobalTrafficAggregator.Stop()
 
-	logrus.Infof("HyperRelay 主控面板启动成功，监听地址: %s", cfg.Listen)
+	logrus.Infof("happyrelay 主控面板启动成功，监听地址: %s", cfg.Listen)
 	server := &http.Server{
 		Addr: cfg.Listen, Handler: engine,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second,

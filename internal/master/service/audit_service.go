@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 type AuditLogQuery struct {

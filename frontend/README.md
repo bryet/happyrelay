@@ -1,4 +1,4 @@
-# HyperRelay Console
+# happyrelay Console
 
 自托管网络转发、隧道与节点运维系统。保留身份鉴权、2FA、多用户所有权隔离、节点控制、可靠原始流量计量、备份、审计与监控。
 

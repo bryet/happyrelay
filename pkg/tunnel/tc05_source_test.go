@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/xtaci/smux"
-	"hyperrelay/pkg/relay"
+	"happyrelay/pkg/relay"
 )
 
 type tc05Sink struct {

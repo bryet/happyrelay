@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRF02OutboundCleanupDoesNotBlockControlAndBoundsReplacement(t *testing.T) {

@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/daeuniverse/outbound/netproxy"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
 func TestHP02ProviderWorkerRetainsBlockedIOAndRejectsNewWork(t *testing.T) {

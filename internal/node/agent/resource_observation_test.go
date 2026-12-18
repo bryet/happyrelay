@@ -2,8 +2,8 @@ package agent
 
 import (
 	"context"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 	"runtime"
 	"testing"
 	"time"

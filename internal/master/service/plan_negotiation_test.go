@@ -2,7 +2,7 @@ package service
 
 import (
 	"encoding/json"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 	"strings"
 	"testing"
 )

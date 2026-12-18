@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
 )
 
 // Test real forwarding, not just registry visibility: a fully constructed

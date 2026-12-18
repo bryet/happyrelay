@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 type budgetIOConn struct {

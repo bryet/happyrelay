@@ -54,7 +54,7 @@ func InitDB(dsn string, debug bool) (*gorm.DB, error) {
 		file := strings.TrimPrefix(strings.TrimPrefix(dsn, "sqlite3://"), "sqlite://")
 		if file != ":memory:" && !strings.HasPrefix(file, "file:") {
 			if abs, e := filepath.Abs(file); e == nil {
-				db.Statement.Settings.Store("hyperrelay:database-file", abs)
+				db.Statement.Settings.Store("happyrelay:database-file", abs)
 			}
 		}
 	}

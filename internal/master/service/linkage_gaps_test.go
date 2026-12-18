@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/tunnel"
 )
 
 func TestLinkage_BatchCreateExceedsMaxRules(t *testing.T) {

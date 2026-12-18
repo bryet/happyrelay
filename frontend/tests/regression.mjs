@@ -23,7 +23,7 @@ const browser=await puppeteer.launch({executablePath:process.env.CONSOLE_TEST_CH
 try {
  for(const token of [admin.data,ordinary.data]) for(const width of [1440,390]) for(const locale of ['zh-CN','en-US']) {
   const page=await browser.newPage();await page.setViewport({width,height:960})
-  await page.goto(base+'/console/');await page.evaluate((t,l)=>{sessionStorage.setItem('hyperrelay.console.session',t);localStorage.setItem('hyperrelay.console.locale',l)},token,locale);await page.reload()
+  await page.goto(base+'/console/');await page.evaluate((t,l)=>{sessionStorage.setItem('happyrelay.console.session',t);localStorage.setItem('happyrelay.console.locale',l)},token,locale);await page.reload()
   await page.waitForSelector('.workspace')
   const nav=await page.$$eval('.nav-item',items=>items.map(i=>i.getAttribute('href')))
   for(const route of scope.retired_routes) assert.ok(!nav.includes('#'+route),route)

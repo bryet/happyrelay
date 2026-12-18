@@ -1,8 +1,8 @@
-# HyperRelay User Guide
+# happyrelay User Guide
 
-HyperRelay is a self-hosted forwarding, tunnel and node operations system.
+happyrelay is a self-hosted forwarding, tunnel and node operations system.
 
-Runtime files are stored under `/opt/hyperrelay`, with separate `master/` and `node/` directories.
+Runtime files are stored under `/opt/happyrelay`, with separate `master/` and `node/` directories.
 
 - [Account, overview and profile](user/01-account-and-overview.md)
 - [Forward rules](user/02-forward-rules.md)

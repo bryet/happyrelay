@@ -4,7 +4,7 @@ import { translateZhToEn } from './i18n_en'
 
 export type Locale = 'zh-CN' | 'en-US'
 
-const localeKey = 'hyperrelay.console.locale'
+const localeKey = 'happyrelay.console.locale'
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'NOSCRIPT', 'SVG'])
 const TRANSLATED_ATTRS = ['placeholder', 'aria-label', 'data-tooltip', 'title'] as const
 
@@ -126,7 +126,7 @@ const I18nContext = createContext<I18nContextValue>({
 
 function readInitialLocale(): Locale {
   try {
-    const saved = window.localStorage.getItem(localeKey)
+    const saved = localStorage.getItem(localeKey)
     if (saved === 'en-US' || saved === 'zh-CN') return saved
   } catch { /* ignore storage restrictions */ }
   return 'zh-CN'

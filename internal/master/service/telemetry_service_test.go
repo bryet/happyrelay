@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 
 	"path/filepath"
 	"testing"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -43,7 +43,7 @@ func TestTelemetryService_LookingGlassAndSystemInfo(t *testing.T) {
 
 	// 4. 系统信息
 	info := svc.GetSystemInfo(ctx)
-	if info["version"] != "20261022-open" || info["name"] != "HyperRelay" {
+	if info["version"] != "20261022-open" || info["name"] != "happyrelay" {
 		t.Fatalf("unexpected system info: %+v", info)
 	}
 }

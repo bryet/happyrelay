@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 // Read at most limit+1 before any JSON binding or handler-side mutation. This

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 )
 
 func TestProbeAddressNormalizesFamiliesAndScopes(t *testing.T) {

@@ -8,19 +8,19 @@ async function main() {
   let identity, rule;
   try {
     identity = { token: await login() };
-    await checked(hosts.target, 'mkdir -p /opt/hyperrelay/review-tests');
-    await upload(hosts.target, path.join(__dirname, 'tcp_echo_server.py'), '/opt/hyperrelay/review-tests/tcp_echo_server.py');
-    await checked(hosts.target, 'systemd-run --quiet --collect --unit=nyanpass-review-tcp-echo --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/hyperrelay/review-tests/tcp_echo_server.py');
+    await checked(hosts.target, 'mkdir -p /opt/happyrelay/review-tests');
+    await upload(hosts.target, path.join(__dirname, 'tcp_echo_server.py'), '/opt/happyrelay/review-tests/tcp_echo_server.py');
+    await checked(hosts.target, 'systemd-run --quiet --collect --unit=nyanpass-review-tcp-echo --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/happyrelay/review-tests/tcp_echo_server.py');
     await checked(hosts.ingress, `systemd-run --quiet --collect --unit=nyanpass-review-port-occupy --property=RuntimeMaxSec=180 /usr/bin/python3 -c "import socket,time;s=socket.socket();s.bind(('0.0.0.0',19182));s.listen();time.sleep(180)"`);
-    await upload(hosts.client, path.join(__dirname, 'rule_lifecycle_client.py'), '/opt/hyperrelay/review-tests/rule_lifecycle_client.py');
-    const initial = await exec(hosts.client, 'python3 /opt/hyperrelay/review-tests/rule_lifecycle_client.py', JSON.stringify({ phase: 'initial', token: identity.token }));
+    await upload(hosts.client, path.join(__dirname, 'rule_lifecycle_client.py'), '/opt/happyrelay/review-tests/rule_lifecycle_client.py');
+    const initial = await exec(hosts.client, 'python3 /opt/happyrelay/review-tests/rule_lifecycle_client.py', JSON.stringify({ phase: 'initial', token: identity.token }));
     save('L05-lifecycle-initial', initial);
     const result = JSON.parse(initial.stdout);
     rule = result.rule_id;
     console.log(JSON.stringify(result));
     if (initial.code !== 0) throw new Error('Initial lifecycle verification failed');
     await checked(hosts.ingress, 'systemctl stop nyanpass-review-port-occupy');
-    const retry = await exec(hosts.client, 'python3 /opt/hyperrelay/review-tests/rule_lifecycle_client.py', JSON.stringify({ phase: 'retry', token: identity.token, rule_id: rule }));
+    const retry = await exec(hosts.client, 'python3 /opt/happyrelay/review-tests/rule_lifecycle_client.py', JSON.stringify({ phase: 'retry', token: identity.token, rule_id: rule }));
     save('L05-lifecycle-retry', retry);
     console.log(retry.stdout);
     if (retry.code !== 0) throw new Error('Retry lifecycle verification failed');

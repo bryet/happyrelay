@@ -1,7 +1,7 @@
 """Owned, narrowly matched temporary filters and version restoration."""
 import hashlib,json,os,pathlib,re,shutil,subprocess,sys
 p=pathlib.Path(sys.argv[1]).resolve();action=sys.argv[2]
-assert p.parent.parent==pathlib.Path('/opt/hyperrelay/review-tests/L08') and p.parent.name.startswith('combo-') and p.stat().st_mode&0o077==0
+assert p.parent.parent==pathlib.Path('/opt/happyrelay/review-tests/L08') and p.parent.name.startswith('combo-') and p.stat().st_mode&0o077==0
 c=json.loads(p.read_text());owner='nyanpass-review-L08-'+p.parent.name
 assert c['role'] in ('ingress','egress')
 run=lambda a,**k:subprocess.run(a,capture_output=True,text=True,**k)
@@ -28,7 +28,7 @@ def add(kind,dry=False):
 def swap(version):
  assert version in ('current','previous','baseline')
  dest=pathlib.Path(c['destination']);source=p.parent/('node-'+version);wanted=c[version+'_sha256']
- assert str(dest)==('/opt/hyperrelay/node/bin/node' if c['role']=='ingress' else str(p.parent/'node-active'))
+ assert str(dest)==('/opt/happyrelay/node/bin/node' if c['role']=='ingress' else str(p.parent/'node-active'))
  assert hashlib.sha256(source.read_bytes()).hexdigest()==wanted
  if dest.exists():assert hashlib.sha256(dest.read_bytes()).hexdigest() in (c['current_sha256'],c['previous_sha256'],c['baseline_sha256']),'Unexpected binary; refuse overwrite'
  temporary=dest.with_name(dest.name+'.p07-new');shutil.copyfile(source,temporary);temporary.chmod(0o755);os.replace(temporary,dest)

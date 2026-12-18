@@ -14,9 +14,9 @@ async function request(token, method, route, body) {
 }
 async function login() {
   const doc = fs.readFileSync(path.join(root, 'docs/TEST_ENVIRONMENT_INFRASTRUCTURE.md'), 'utf8');
-  const username = process.env.NYANPASS_REVIEW_ADMIN_USERNAME || doc.match(/超级管理员用户名：`([^`]+)`/)[1];
-  const password = process.env.NYANPASS_REVIEW_ADMIN_PASSWORD || doc.match(/超级管理员密码：`([^`]+)`/)[1];
-  if (password.startsWith('<')) throw new Error('Set NYANPASS_REVIEW_ADMIN_PASSWORD for the test environment');
+  const username = process.env.HAPPYRELAY_REVIEW_ADMIN_USERNAME || doc.match(/超级管理员用户名：`([^`]+)`/)[1];
+  const password = process.env.HAPPYRELAY_REVIEW_ADMIN_PASSWORD || doc.match(/超级管理员密码：`([^`]+)`/)[1];
+  if (password.startsWith('<')) throw new Error('Set HAPPYRELAY_REVIEW_ADMIN_PASSWORD for the test environment');
   return request('', 'POST', '/auth/login', { username, password });
 }
 module.exports = { request, login };

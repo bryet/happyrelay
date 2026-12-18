@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 )
 
 func setDeploymentConfig(ctx context.Context, key string, data []byte) error {

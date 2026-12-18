@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"gorm.io/gorm"
 )

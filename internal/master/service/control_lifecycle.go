@@ -1,7 +1,7 @@
 package service
 
 import (
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 	"net/netip"
 	"time"
 

@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"syscall"
 
-	"hyperrelay/internal/node/agent"
-	"hyperrelay/pkg/apppath"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/resource"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/internal/node/agent"
+	"happyrelay/pkg/apppath"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/resource"
+	"happyrelay/pkg/tunnel"
 
 	"github.com/sirupsen/logrus"
 )
@@ -43,25 +43,25 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	tunnelType := fs.String("tunnel-type", "quic", "Inter-node tunnel type: quic | smux")
 	isOutbound := fs.Bool("o", false, "Is Outbound Node (落地端)")
 	versionFlag := fs.Bool("version", false, "Print version")
-	stateDir := fs.String("state-dir", getenv("HYPERRELAY_STATE_DIR"), "Persistent traffic state directory (absolute; default /opt/hyperrelay/node/data/state)")
-	trustPrivateNetwork := fs.Bool("trust-private-network", getenv("HYPERRELAY_TRUST_PRIVATE_NETWORK") == "1" || getenv("NYANPASS_TRUST_PRIVATE_NETWORK") == "1", "Explicitly trust private network for plaintext control and HTTP/WS tunnels")
-	allowTargets := fs.String("allow-targets", getenv("HYPERRELAY_ALLOW_TARGETS"), "Private destination exceptions: comma-separated CIDR or CIDR@port")
-	blockTargets := fs.String("block-targets", getenv("HYPERRELAY_BLOCK_TARGETS"), "Additional blocked destination CIDRs, including management networks")
-	poolSizeFlag := fs.String("pool-size", envOr("HYPERRELAY_TUNNEL_POOL_SIZE", "4"), "Tunnel pool slots (1..16; default 4)")
-	tlsSmuxV2 := fs.Bool("tls-smux-v2", envOr("HYPERRELAY_TLS_SMUX_V2", "1") == "1", "Negotiate SMUX v2 on TLS tunnels when the peer supports it")
-	udpMode := fs.String("quic-udp-mode", envOr("HYPERRELAY_QUIC_UDP_MODE", "auto"), "QUIC UDP mode: auto or stream (controlled experiments)")
-	rustQUICBinary := fs.String("rust-quic-binary", getenv("NYANPASS_RUST_QUIC_BINARY"), "Use a Rust QUIC worker for this node (Linux)")
-	noPrewarm := fs.Bool("no-prewarm", getenv("HYPERRELAY_NO_PREWARM") == "1", "Disable physical pool prewarming (controlled cold-start experiments)")
-	tcpWorkLimit := fs.String("process-tcp-limit", envOr("HYPERRELAY_PROCESS_TCP_LIMIT", strconv.FormatInt(resource.DefaultTCPWorkLimit, 10)), "Process TCP forwarding/authorized-target work slots (positive; default 16384)")
-	processPending := fs.String("process-pending-limit", envOr("HYPERRELAY_PROCESS_PENDING_LIMIT", strconv.FormatInt(resource.DefaultProcessPendingLimit, 10)), "Process business establishment slots (positive; default 1024)")
-	peerPending := fs.String("peer-pending-limit", envOr("HYPERRELAY_PEER_PENDING_LIMIT", strconv.FormatInt(resource.DefaultPeerPendingLimit, 10)), "Business establishment slots per route/authenticated peer (positive; default 128)")
-	userUDPBuffers := fs.String("user-udp-buffer-bytes", envOr("HYPERRELAY_USER_UDP_BUFFER_BYTES", strconv.FormatInt(forwarder.DefaultUserUDPBufferBytes, 10)), "Shared UDP application packet bytes per user on this Node (positive; default 67108864)")
-	inboundTransports := fs.String("inbound-transport-limit", envOr("HYPERRELAY_INBOUND_TRANSPORT_LIMIT", strconv.FormatInt(resource.DefaultInboundTransportLimit, 10)), "Process incoming tunnel transport owners including handshakes (positive; default 1024)")
-	inboundAuth := fs.String("inbound-auth-limit", envOr("HYPERRELAY_INBOUND_AUTH_LIMIT", strconv.FormatInt(resource.DefaultInboundAuthLimit, 10)), "Process incoming tunnel establishment handlers (positive; default 1024)")
-	authorizedUDP := fs.String("authorized-udp-limit", envOr("HYPERRELAY_AUTHORIZED_UDP_LIMIT", strconv.FormatInt(resource.DefaultAuthorizedUDPLimit, 10)), "Process authorized UDP target work slots (positive; default 4096)")
-	outboundSlots := fs.String("outbound-slot-limit", envOr("HYPERRELAY_OUTBOUND_SLOT_LIMIT", strconv.FormatInt(resource.DefaultOutboundSlots, 10)), "Process reserved outbound pool slots (positive; default 1024)")
-	peerOutboundSlots := fs.String("peer-outbound-slot-limit", envOr("HYPERRELAY_PEER_OUTBOUND_SLOT_LIMIT", strconv.FormatInt(resource.DefaultPeerOutboundSlots, 10)), "Reserved outbound pool slots per endpoint (positive; default 64)")
-	listenerLimitFlag := fs.String("listener-limit", envOr("HYPERRELAY_LISTENER_LIMIT", strconv.FormatInt(resource.DefaultListenerLimit, 10)), "Process forwarding physical listener owners (positive; default 1024)")
+	stateDir := fs.String("state-dir", getenv("HAPPYRELAY_STATE_DIR"), "Persistent traffic state directory (absolute; default /opt/happyrelay/node/data/state)")
+	trustPrivateNetwork := fs.Bool("trust-private-network", getenv("HAPPYRELAY_TRUST_PRIVATE_NETWORK") == "1", "Explicitly trust private network for plaintext control and HTTP/WS tunnels")
+	allowTargets := fs.String("allow-targets", getenv("HAPPYRELAY_ALLOW_TARGETS"), "Private destination exceptions: comma-separated CIDR or CIDR@port")
+	blockTargets := fs.String("block-targets", getenv("HAPPYRELAY_BLOCK_TARGETS"), "Additional blocked destination CIDRs, including management networks")
+	poolSizeFlag := fs.String("pool-size", envOr("HAPPYRELAY_TUNNEL_POOL_SIZE", "4"), "Tunnel pool slots (1..16; default 4)")
+	tlsSmuxV2 := fs.Bool("tls-smux-v2", envOr("HAPPYRELAY_TLS_SMUX_V2", "1") == "1", "Negotiate SMUX v2 on TLS tunnels when the peer supports it")
+	udpMode := fs.String("quic-udp-mode", envOr("HAPPYRELAY_QUIC_UDP_MODE", "auto"), "QUIC UDP mode: auto or stream (controlled experiments)")
+	rustQUICBinary := fs.String("rust-quic-binary", getenv("HAPPYRELAY_RUST_QUIC_BINARY"), "Use a Rust QUIC worker for this node (Linux)")
+	noPrewarm := fs.Bool("no-prewarm", getenv("HAPPYRELAY_NO_PREWARM") == "1", "Disable physical pool prewarming (controlled cold-start experiments)")
+	tcpWorkLimit := fs.String("process-tcp-limit", envOr("HAPPYRELAY_PROCESS_TCP_LIMIT", strconv.FormatInt(resource.DefaultTCPWorkLimit, 10)), "Process TCP forwarding/authorized-target work slots (positive; default 16384)")
+	processPending := fs.String("process-pending-limit", envOr("HAPPYRELAY_PROCESS_PENDING_LIMIT", strconv.FormatInt(resource.DefaultProcessPendingLimit, 10)), "Process business establishment slots (positive; default 1024)")
+	peerPending := fs.String("peer-pending-limit", envOr("HAPPYRELAY_PEER_PENDING_LIMIT", strconv.FormatInt(resource.DefaultPeerPendingLimit, 10)), "Business establishment slots per route/authenticated peer (positive; default 128)")
+	userUDPBuffers := fs.String("user-udp-buffer-bytes", envOr("HAPPYRELAY_USER_UDP_BUFFER_BYTES", strconv.FormatInt(forwarder.DefaultUserUDPBufferBytes, 10)), "Shared UDP application packet bytes per user on this Node (positive; default 67108864)")
+	inboundTransports := fs.String("inbound-transport-limit", envOr("HAPPYRELAY_INBOUND_TRANSPORT_LIMIT", strconv.FormatInt(resource.DefaultInboundTransportLimit, 10)), "Process incoming tunnel transport owners including handshakes (positive; default 1024)")
+	inboundAuth := fs.String("inbound-auth-limit", envOr("HAPPYRELAY_INBOUND_AUTH_LIMIT", strconv.FormatInt(resource.DefaultInboundAuthLimit, 10)), "Process incoming tunnel establishment handlers (positive; default 1024)")
+	authorizedUDP := fs.String("authorized-udp-limit", envOr("HAPPYRELAY_AUTHORIZED_UDP_LIMIT", strconv.FormatInt(resource.DefaultAuthorizedUDPLimit, 10)), "Process authorized UDP target work slots (positive; default 4096)")
+	outboundSlots := fs.String("outbound-slot-limit", envOr("HAPPYRELAY_OUTBOUND_SLOT_LIMIT", strconv.FormatInt(resource.DefaultOutboundSlots, 10)), "Process reserved outbound pool slots (positive; default 1024)")
+	peerOutboundSlots := fs.String("peer-outbound-slot-limit", envOr("HAPPYRELAY_PEER_OUTBOUND_SLOT_LIMIT", strconv.FormatInt(resource.DefaultPeerOutboundSlots, 10)), "Reserved outbound pool slots per endpoint (positive; default 64)")
+	listenerLimitFlag := fs.String("listener-limit", envOr("HAPPYRELAY_LISTENER_LIMIT", strconv.FormatInt(resource.DefaultListenerLimit, 10)), "Process forwarding physical listener owners (positive; default 1024)")
 
 	if err := fs.Parse(args); err != nil {
 		return parsedNodeCLI{}, err
@@ -149,9 +149,9 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 		return parsedNodeCLI{}, err
 	}
 	cfg := agent.NodeConfig{
-		RemoteTerminal:      getenv("HYPERRELAY_REMOTE_TERMINAL") == "1",
-		RemoteUpdate:        getenv("HYPERRELAY_REMOTE_UPDATE") == "1",
-		ReleasePublicKey:    envOr("HYPERRELAY_RELEASE_PUBLIC_KEY", apppath.NodePublicKeyFile()),
+		RemoteTerminal:      getenv("HAPPYRELAY_REMOTE_TERMINAL") == "1",
+		RemoteUpdate:        getenv("HAPPYRELAY_REMOTE_UPDATE") == "1",
+		ReleasePublicKey:    envOr("HAPPYRELAY_RELEASE_PUBLIC_KEY", apppath.NodePublicKeyFile()),
 		UserUDPBufferBytes:  userUDPBytes,
 		PoolSize:            poolSize,
 		ForceUDPStream:      *udpMode == "stream",
@@ -185,7 +185,7 @@ func main() {
 		}
 		return
 	}
-	parsed, err := parseNodeCLI(os.Args[1:], os.Getenv)
+	parsed, err := parseNodeCLI(os.Args[1:], nil)
 	if err != nil {
 		logrus.Fatal(err)
 	}

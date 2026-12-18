@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/config"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 )
 
 func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"hyperrelay/pkg/pool"
+	"happyrelay/pkg/pool"
 )
 
 func TestRF03PacketReturnsToCapturedBudgets(t *testing.T) {

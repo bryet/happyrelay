@@ -1,4 +1,4 @@
-// Exhaustive zh-CN -> en-US UI dictionary and dynamic template rules for HyperRelay Console.
+// Exhaustive zh-CN -> en-US UI dictionary and dynamic template rules for happyrelay Console.
 
 export const ZH_TO_EN: Record<string, string> = {
   // Navigation, pages & brand
@@ -25,8 +25,8 @@ export const ZH_TO_EN: Record<string, string> = {
   '用户管理': 'Users',
   '审计日志': 'Audit Logs',
   '控制台': 'Console',
-  'HyperRelay 概览': 'HyperRelay Overview',
-  'HyperRelay 文档': 'HyperRelay Docs',
+  'happyrelay 概览': 'happyrelay Overview',
+  'happyrelay 文档': 'happyrelay Docs',
   '页面不存在': 'Page Not Found',
   '访问受限': 'Access Denied',
   '此页面需要管理员权限。': 'Administrator privileges are required to view this page.',
@@ -38,7 +38,7 @@ export const ZH_TO_EN: Record<string, string> = {
   '转发控制台': 'Relay Console',
   '管理跨节点的 TCP 与 UDP 转发。': 'Manage TCP & UDP forwarding across nodes.',
   '登录控制台': 'Sign In',
-  '使用现有 HyperRelay 账号登录。': 'Sign in with your HyperRelay account.',
+  '使用现有 happyrelay 账号登录。': 'Sign in with your happyrelay account.',
   '用户名': 'Username',
   '输入用户名': 'Enter username',
   '密码': 'Password',
@@ -752,8 +752,8 @@ export const ZH_TO_EN: Record<string, string> = {
   '网关及回调站点须使用不带参数的 HTTP(S) URL': 'URLs must be HTTP(S) without query or hash',
   '请填写支付站点地址或收银台入口': 'Enter the payment site origin or checkout URL',
   '启用 Telegram Bot': 'Enable Telegram Bot',
-  'Bot 用户名（如 @OurHyperRelayBot）': 'Bot Username (e.g. @OurHyperRelayBot)',
-  'Telegram Bot 用户名格式无效，请填写如 @OurHyperRelayBot': 'Invalid Telegram Bot username (e.g. @OurHyperRelayBot)',
+  'Bot 用户名（如 @OurhappyrelayBot）': 'Bot Username (e.g. @OurhappyrelayBot)',
+  'Telegram Bot 用户名格式无效，请填写如 @OurhappyrelayBot': 'Invalid Telegram Bot username (e.g. @OurhappyrelayBot)',
   'Webhook 地址': 'Webhook URL',
   'Webhook 密钥': 'Webhook Secret',
   'API 地址': 'API Base URL',

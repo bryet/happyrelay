@@ -72,7 +72,7 @@ try:
     if role in ['ingress', 'egress']:
         pid = subprocess.check_output(['systemctl', 'show', 'nyanpass-node', '-p', 'MainPID', '--value'], text=True).strip()
     elif role == 'master':
-        pid = subprocess.check_output(['systemctl', 'show', 'hyperrelay-master.service', '-p', 'MainPID', '--value'], text=True).strip()
+        pid = subprocess.check_output(['systemctl', 'show', 'happyrelay-master.service', '-p', 'MainPID', '--value'], text=True).strip()
 except (OSError, subprocess.SubprocessError):
     pass
 start = time.monotonic()

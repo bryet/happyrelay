@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
 )
 
 var (

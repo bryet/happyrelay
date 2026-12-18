@@ -12,8 +12,6 @@ for (const arch of ['amd64', 'arm64']) {
     cwd: rootDir, env: { ...process.env, CGO_ENABLED: '0', GOOS: 'linux', GOARCH: arch }, stdio: 'inherit',
   });
 }
-// Retain the legacy amd64 filename for existing packaging/deployment callers.
-fs.copyFileSync(path.join(outDir, 'node_linux_amd64'), path.join(outDir, 'node_linux'));
 
 console.log('[Build] Compiling node.exe (windows/amd64)...');
 execFileSync('go', ['build', '-trimpath', '-ldflags', '-s -w', '-o', path.join(outDir, 'node.exe'), './cmd/node'], {

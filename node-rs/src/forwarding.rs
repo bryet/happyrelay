@@ -31,12 +31,12 @@ enum CopyMode {
 
 impl CopyMode {
     fn from_env() -> Result<Self> {
-        match std::env::var("NYANPASS_TCP_COPY").as_deref() {
+        match std::env::var("HAPPYRELAY_TCP_COPY").as_deref() {
             Ok("buffered") | Err(std::env::VarError::NotPresent) => Ok(Self::Buffered),
             Ok("buffered-32k") => Ok(Self::Buffered32k),
             Ok("chunks") => Ok(Self::Chunks),
             Ok("send-chunks") => Ok(Self::SendChunks),
-            _ => bail!("NYANPASS_TCP_COPY must be buffered, buffered-32k, chunks or send-chunks"),
+            _ => bail!("HAPPYRELAY_TCP_COPY must be buffered, buffered-32k, chunks or send-chunks"),
         }
     }
 }

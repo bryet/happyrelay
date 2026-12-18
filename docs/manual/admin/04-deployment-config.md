@@ -1,18 +1,18 @@
 # 部署配置与升级
 
-主控目录为 `/opt/hyperrelay/master`：配置在 `config/config.yml`，管理员凭据在 `config/admin.env`，数据库在 `data/data.db`，备份在 `backups/`，密钥在 `keys/`。节点独立使用 `/opt/hyperrelay/node`，配置、签名公钥和 journal 分别位于 `config/`、`keys/` 和 `data/state/`。
+主控目录为 `/opt/happyrelay/master`：配置在 `config/config.yml`，管理员凭据在 `config/admin.env`，数据库在 `data/data.db`，备份在 `backups/`，密钥在 `keys/`。节点独立使用 `/opt/happyrelay/node`，配置、签名公钥和 journal 分别位于 `config/`、`keys/` 和 `data/state/`。
 
 配置以 `config.yml` 为唯一来源，修改后重启。非商业配置放在 `operations` 下，键包括 `site_info`、`site_notice`、`telegram-bot-config`、`device-offline-notify-config`、`auto_backup_config` 和 `metrics_config`。公开站点信息只返回必要字段。
 
 ```yaml
 operations:
   site_info:
-    title: HyperRelay
+    title: happyrelay
     allow_register: false
     allow_single_tunnel: true
     register_captcha_policy: 0
     ui_style: obsidian
-  site_notice: "欢迎使用 HyperRelay"
+  site_notice: "欢迎使用 happyrelay"
   telegram-bot-config:
     enable: false
   auto_backup_config:

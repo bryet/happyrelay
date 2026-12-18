@@ -22,7 +22,7 @@ async function main(){
  const fwdRaw=tests[0].raw,result=JSON.parse(fs.readFileSync(path.join(root,fwdRaw))),layout=result.stdout.match(/RF03_FORWARDER_LAYOUT (\{[^\r\n]*\})/),shard=result.stdout.match(/RF04_SHARD_LAYOUT table=(\d+) shard=(\d+) key=(\d+) engine=(\d+) shards=(\d+)/);assert(layout&&shard);
  run.write('engine-layout',{passed:true,raw:fwdRaw,raw_sha256:sha(path.join(root,fwdRaw)),...JSON.parse(layout[1]),session_table_bytes:Number(shard[1]),session_shard_bytes:Number(shard[2]),client_key_bytes:Number(shard[3]),engine_bytes:Number(shard[4]),shards:Number(shard[5]),full_process_rss_guarantee:false});
  const oldBinary=path.join(root,plan.baseline_binary);assert.equal(sha(oldBinary),plan.baseline_binary_sha256);
- const remote='/opt/hyperrelay/review-tests/RF04/'+run.id;await upload(hosts.ingress,oldBinary,remote+'/baseline-forwarder.test');assert.equal((await exec(hosts.ingress,'chmod +x '+remote+'/baseline-forwarder.test')).code,0);
+ const remote='/opt/happyrelay/review-tests/RF04/'+run.id;await upload(hosts.ingress,oldBinary,remote+'/baseline-forwarder.test');assert.equal((await exec(hosts.ingress,'chmod +x '+remote+'/baseline-forwarder.test')).code,0);
  const observations=[];
  for(const[index,version]of plan.order.entries()){
   const binary=version==='A'?'baseline-forwarder.test':'_pkg_forwarder.test',unit='nyanpass-review-rf04-shards-'+crypto.randomBytes(5).toString('hex');let r;

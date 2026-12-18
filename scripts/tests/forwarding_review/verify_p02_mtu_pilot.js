@@ -3,7 +3,7 @@ const {root,hosts,exec,upload,save}=require('./infra');
 const {checked}=require('./deploy');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function main(){
- const stamp=Date.now(),remote='/opt/hyperrelay/review-tests/P02/mtu-pilot-'+stamp,rows=[],guards=[],uploaded=[];
+ const stamp=Date.now(),remote='/opt/happyrelay/review-tests/P02/mtu-pilot-'+stamp,rows=[],guards=[],uploaded=[];
  try{
   for(const role of ['ingress','egress']){
    const host=hosts[role];await checked(host,'mkdir -p '+remote);await upload(host,path.join(__dirname,'p02_mtu.py'),remote+'/p02_mtu.py');uploaded.push(role);

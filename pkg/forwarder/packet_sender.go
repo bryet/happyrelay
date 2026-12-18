@@ -2,11 +2,11 @@ package forwarder
 
 import (
 	"errors"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
 	"io"
 	"net"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
 )
 
 // The existing one-worker-per-session sender collects only ready packets.

@@ -1,9 +1,9 @@
-# HyperRelay 项目目录结构
+# happyrelay 项目目录结构
 
 项目以原生 Master、Node 和维护工具交付；Linux 支持 amd64、arm64，生产部署使用 systemd。配置模板统一为仓库根目录的 `config.example.yml`。
 
 ```text
-HyperRelay/
+happyrelay/
 ├── cmd/master/               # 主控入口
 ├── cmd/node/                 # 节点入口
 ├── cmd/maintenance/          # 离线迁移和本地账号维护
@@ -27,9 +27,9 @@ HyperRelay/
 └── config.example.yml        # 唯一部署配置模板
 ```
 
-主控安装目录为 `/opt/hyperrelay/master`，节点安装目录为 `/opt/hyperrelay/node`，服务名为 `hyperrelay-master.service`；节点使用 `hyperrelay-node.service`。配置、数据库、签名密钥与 journal 需保持持久化，升级不通过清空数据完成。
+主控安装目录为 `/opt/happyrelay/master`，节点安装目录为 `/opt/happyrelay/node`，服务名为 `happyrelay-master.service`；节点使用 `happyrelay-node.service`。配置、数据库、签名密钥与 journal 需保持持久化，升级不通过清空数据完成。
 
-发布流程在 `.github/workflows/release.yml` 中构建原生二进制、控制台和手册，发布 Linux amd64/arm64 归档。在线和离线节点安装共用 `public/download/hyperrelay-install.sh`，离线包由 `scripts/release/offline.sh` 调用同一安装逻辑。
+发布流程在 `.github/workflows/release.yml` 中构建原生二进制、控制台和手册，发布 Linux amd64/arm64 归档。在线和离线节点安装共用 `public/download/happyrelay-install.sh`，离线包由 `scripts/release/offline.sh` 调用同一安装逻辑。
 
 当前导航包括概览、转发规则、单端隧道、节点探针、节点管理和使用手册。个人资料和退出登录位于右上角头像菜单；节点管理保留管理员鉴权。
 

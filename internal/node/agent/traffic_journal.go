@@ -7,9 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hyperrelay/pkg/apppath"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/apppath"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 	"io"
 	"math"
 	"net"
@@ -349,61 +349,6 @@ func groupTrafficDirectory(config NodeConfig, groupID uint) (string, error) {
 	origin := strings.TrimRight(config.MasterURL, "/")
 	identity := sha256.Sum256([]byte(origin + "\x00group\x00" + strconv.FormatUint(uint64(groupID), 10)))
 	return filepath.Join(base, hex.EncodeToString(identity[:16])), nil
-}
-
-func adoptLegacyGroupDirectory(base, masterURL string, groupID uint, target string) {
-	if _, err := os.Stat(filepath.Join(target, "traffic.json")); err == nil {
-		return
-	}
-	entries, err := os.ReadDir(base)
-	if err != nil {
-		return
-	}
-	originSum := sha256.Sum256([]byte(strings.TrimRight(masterURL, "/")))
-	originID := hex.EncodeToString(originSum[:])
-	bestDir := ""
-	var bestSeq uint64
-	var bestPending bool
-	var bestMod time.Time
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		cand := filepath.Join(base, entry.Name())
-		if cand == target {
-			continue
-		}
-		ownerData, err := readLedgerFile(filepath.Join(cand, "traffic.owner.json"), 4096)
-		if err != nil {
-			continue
-		}
-		var owner trafficOwner
-		if json.Unmarshal(ownerData, &owner) != nil || owner.Version != 1 || owner.Node != groupID || owner.Origin != originID {
-			continue
-		}
-		journalPath := filepath.Join(cand, "traffic.json")
-		info, err := os.Lstat(journalPath)
-		if err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		data, err := readLedgerFile(journalPath, trafficJournalLimit)
-		if err != nil || isMigrationFence(data) {
-			continue
-		}
-		var st trafficJournalState
-		if json.Unmarshal(data, &st) != nil || validateTrafficState(&st) != nil {
-			continue
-		}
-		hasPending := st.Pending != nil
-		if bestDir == "" || st.Sequence > bestSeq ||
-			(st.Sequence == bestSeq && hasPending && !bestPending) ||
-			(st.Sequence == bestSeq && hasPending == bestPending && info.ModTime().After(bestMod)) {
-			bestDir, bestSeq, bestPending, bestMod = cand, st.Sequence, hasPending, info.ModTime()
-		}
-	}
-	if bestDir != "" {
-		_, _ = MigrateTrafficState(bestDir, target)
-	}
 }
 
 func validateTrafficState(state *trafficJournalState) error {

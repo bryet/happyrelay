@@ -1,7 +1,7 @@
 package service
 
 import (
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 func canViewDevice(user *model.User, group model.DeviceGroup) bool {

@@ -3,7 +3,7 @@ package agent
 import (
 	"errors"
 	"github.com/sirupsen/logrus"
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 )
 
 func (a *Agent) checkpointTraffic() {

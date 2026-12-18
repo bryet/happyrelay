@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
+	"happyrelay/pkg/diagnostics"
 )
 
 const (

@@ -12,16 +12,16 @@ async function main(){
  const cli=path.join(run.raw,'node-config.exe');run.local('build-cli','go',['build','-o',cli,'./cmd/node']);
  const rows=[];
  function cliCase(label,args,env,expected){
-  const r=cp.spawnSync(cli,['-t','fixture','-u','http://127.0.0.1:1',...args],{cwd:run.raw,encoding:'utf8',windowsHide:true,timeout:10000,env:{...process.env,NYANPASS_USER_UDP_BUFFER_BYTES:'67108864',...env}});
+  const r=cp.spawnSync(cli,['-t','fixture','-u','http://127.0.0.1:1',...args],{cwd:run.raw,encoding:'utf8',windowsHide:true,timeout:10000,env:{...process.env,HAPPYRELAY_USER_UDP_BUFFER_BYTES:'67108864',...env}});
   const raw=path.join(run.raw,'cli-'+rows.length+'.log');fs.writeFileSync(raw,(r.stdout||'')+(r.stderr||''));assert.equal(r.status,1,label);assert((r.stderr||'').includes(expected),label);rows.push({label,exit_code:r.status,raw:run.relative(raw),raw_sha256:sha(raw)});
  }
  for(const value of ['0','-1','invalid','9223372036854775808',''])cliCase('invalid bytes='+value,['-user-udp-buffer-bytes',value],{},'user-udp-buffer-bytes must be a positive integer');
- cliCase('invalid environment',[],{NYANPASS_USER_UDP_BUFFER_BYTES:'0'},'user-udp-buffer-bytes must be a positive integer');
- cliCase('flag overrides invalid environment',['-user-udp-buffer-bytes','123456','-pool-size','0'],{NYANPASS_USER_UDP_BUFFER_BYTES:'invalid'},'pool-size must be an integer from 1 to 16');
+ cliCase('invalid environment',[],{HAPPYRELAY_USER_UDP_BUFFER_BYTES:'0'},'user-udp-buffer-bytes must be a positive integer');
+ cliCase('flag overrides invalid environment',['-user-udp-buffer-bytes','123456','-pool-size','0'],{HAPPYRELAY_USER_UDP_BUFFER_BYTES:'invalid'},'pool-size must be an integer from 1 to 16');
  run.write('cli-validation',{passed:true,binary_sha256:sha(cli),cases:rows});
  run.write('windows-tests',{passed:true,scope:['complete pool/Agent and CLI compile','affected forwarding/admission/packet ownership/close checks'],full_forwarder_passed:false,known_platform_limits:'Prior Windows clock/ICMP assumptions; complete forwarder package runs on original Linux VM'});
  const tests=await linuxTests(run,['./pkg/pool','./pkg/forwarder','./internal/node/agent'],'^Test');
- const remote='/opt/hyperrelay/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-bench-'+crypto.randomBytes(5).toString('hex');
+ const remote='/opt/happyrelay/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-bench-'+crypto.randomBytes(5).toString('hex');
  let result;try{result=await exec(hosts.ingress,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=45 ${remote}/_pkg_forwarder.test -test.run '^$' -test.bench '^BenchmarkRF03UserUDPBuffer$' -test.benchmem -test.benchtime=200ms -test.count=3 -test.timeout=30s`)}finally{await exec(hosts.ingress,'systemctl stop '+unit)}
  const raw=path.join(run.raw,'user-buffer-benchmark.json');fs.writeFileSync(raw,JSON.stringify(result,null,2)+'\n');assert.equal(result.code,0,'User byte helper benchmark failed');
  const observations=[...(result.stdout||'').matchAll(/^(Benchmark\S+)\s+\d+\s+([\d.]+)\s+ns\/op.*?\s+(\d+)\s+B\/op\s+(\d+)\s+allocs\/op/gm)].map(m=>({name:m[1],ns_op:Number(m[2]),bytes_op:Number(m[3]),allocs_op:Number(m[4])}));assert.equal(observations.length,6);

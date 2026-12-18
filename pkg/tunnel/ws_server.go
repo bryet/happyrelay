@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"sync"
 
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 
 	"github.com/gorilla/websocket"
 )

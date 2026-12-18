@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/tunnel"
 )
 
 type stubTransport struct {

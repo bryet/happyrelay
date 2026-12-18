@@ -7,15 +7,16 @@ import (
 	"net/http"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"
 )
 
-const TerminalWebSocketProtocol = "hyperrelay-terminal"
+// Terminal WebSocket identifier for happyrelay consoles.
+const TerminalWebSocketProtocol = "happyrelay-terminal"
 
 var terminalUpgrader = websocket.Upgrader{
 	Subprotocols: []string{TerminalWebSocketProtocol},

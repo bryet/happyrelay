@@ -2,7 +2,7 @@ package migration
 
 import (
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 	"path/filepath"
 	"testing"
 )

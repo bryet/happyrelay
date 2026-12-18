@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 	"hash/fnv"
 	"math/rand"
 	"net"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
 	"sync/atomic"
 	"time"
 )

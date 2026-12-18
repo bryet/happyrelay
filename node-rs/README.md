@@ -30,7 +30,7 @@
 ```sh
 cargo test --locked --manifest-path node-rs/Cargo.toml
 cargo build --release --locked --manifest-path node-rs/Cargo.toml
-export NYANPASS_RUST_NODE="$PWD/node-rs/target/release/nyanpass-node-rs"
+export HAPPYRELAY_RUST_NODE="$PWD/node-rs/target/release/happyrelay-node-rs"
 go test -tags rustinterop ./pkg/tunnel -run '^TestRustQUIC(UDP)?Interop$' -count=3 -v
 ```
 
@@ -39,7 +39,7 @@ go test -tags rustinterop ./pkg/tunnel -run '^TestRustQUIC(UDP)?Interop$' -count
 手动试跑示例。先在本机启动已有 TCP 服务，例如用 `iperf3 -s -B 127.0.0.1 -p 5201`。在 Linux shell 执行以下命令，最后一行在入口运行期间从另一终端执行：
 
 ```sh
-bin="$PWD/node-rs/target/release/nyanpass-node-rs"
+bin="$PWD/node-rs/target/release/happyrelay-node-rs"
 keys=$(mktemp -d)
 in_pub=$("$bin" keygen "$keys/in.pk8")
 out_pub=$("$bin" keygen "$keys/out.pk8")
@@ -52,24 +52,24 @@ iperf3 -c 127.0.0.1 -p 5202 -P 4 -t 20 -O 3
 
 等出口打印 `ready` 后启动入口。结束后在第一终端用 Ctrl+C 停止入口，再执行 `kill "$exit_pid"` 停止本轮出口。跨机器测试时，入口配置出口可达的 UDP 地址，两端的目标参数都填出口机器可达的同一个业务目标。私钥分别保存在各自节点，只交换公钥。以上本地命令用于检查连通性。
 
-UDP 试跑时将目标换为 UDP 服务，出口命令改为 `egress-udp`，入口命令改为 `ingress-udp` 并在公钥后加 `auto` 或 `stream`。使用 `NYANPASS_BENCH_UDP_MODE=auto` 启用 Linux UDP 回显压测，用 `stream` 校验强制分帧模式。
+UDP 试跑时将目标换为 UDP 服务，出口命令改为 `egress-udp`，入口命令改为 `ingress-udp` 并在公钥后加 `auto` 或 `stream`。使用 `HAPPYRELAY_BENCH_UDP_MODE=auto` 启用 Linux UDP 回显压测，用 `stream` 校验强制分帧模式。
 
 ### 性能对照开关
 
 | 环境变量 | 可选值 | 作用 |
 | --- | --- | --- |
-| `NYANPASS_QUIC_SEND_WINDOW_MIB` | `8`、`16`、`32`，默认 `32` | 每条物理 QUIC 连接发送窗口 |
-| `NYANPASS_TCP_COPY` | `buffered`（默认）、`buffered-32k`、`chunks`、`send-chunks` | `buffered-32k` 把 TCP 到 QUIC 的读块上限从 8 KiB 提到 32 KiB。`chunks` 在 QUIC 到 TCP 方向用有序块和向量写。`send-chunks` 把 TCP 的 32 KiB 以内读入块直接交给 Quinn |
-| `NYANPASS_UDP_RX_BATCH` | `1`（默认）、`8`、`16` | Linux 入口业务 UDP socket 接收批上限。每个槽位保留完整 UDP 容量 |
-| `NYANPASS_QUIC_STATS` | `1` | 按物理连接输出 RTT、拥塞窗口、丢包、收发与流控计数 |
+| `HAPPYRELAY_QUIC_SEND_WINDOW_MIB` | `8`、`16`、`32`，默认 `32` | 每条物理 QUIC 连接发送窗口 |
+| `HAPPYRELAY_TCP_COPY` | `buffered`（默认）、`buffered-32k`、`chunks`、`send-chunks` | `buffered-32k` 把 TCP 到 QUIC 的读块上限从 8 KiB 提到 32 KiB。`chunks` 在 QUIC 到 TCP 方向用有序块和向量写。`send-chunks` 把 TCP 的 32 KiB 以内读入块直接交给 Quinn |
+| `HAPPYRELAY_UDP_RX_BATCH` | `1`（默认）、`8`、`16` | Linux 入口业务 UDP socket 接收批上限。每个槽位保留完整 UDP 容量 |
+| `HAPPYRELAY_QUIC_STATS` | `1` | 按物理连接输出 RTT、拥塞窗口、丢包、收发与流控计数 |
 
-可用 `NYANPASS_BENCH_VARIANTS=w32,w16,w8,chunks` 交错运行 TCP 候选，或将候选设为 `batch1,batch8,batch16` 并启用 UDP 模式。高 RTT 测试用 [隔离网络命名空间脚本](bench/rtt-window.sh)，形变只施加在临时 veth 上。测试结论和原始数据见 [三项 A/B 报告](bench/TUNING_2026-11-19.md)。
+可用 `HAPPYRELAY_BENCH_VARIANTS=w32,w16,w8,chunks` 交错运行 TCP 候选，或将候选设为 `batch1,batch8,batch16` 并启用 UDP 模式。高 RTT 测试用 [隔离网络命名空间脚本](bench/rtt-window.sh)，形变只施加在临时 veth 上。测试结论和原始数据见 [三项 A/B 报告](bench/TUNING_2026-11-19.md)。
 
-发送侧可用 `NYANPASS_BENCH_VARIANTS=w32,buffer32k,sendchunks` 对照，`NYANPASS_BENCH_QUIC_TRACE=1` 需要 Linux 的 perf tracepoints。对照结果见 [TCP 单流发送侧分析](bench/SENDER_AB_2026-11-19.md)。
+发送侧可用 `HAPPYRELAY_BENCH_VARIANTS=w32,buffer32k,sendchunks` 对照，`HAPPYRELAY_BENCH_QUIC_TRACE=1` 需要 Linux 的 perf tracepoints。对照结果见 [TCP 单流发送侧分析](bench/SENDER_AB_2026-11-19.md)。
 
 ## 接入 Go Master
 
-在 Linux 的 Go Node 上设置参数 **-rust-quic-binary /absolute/path/to/nyanpass-node-rs**，或设置 **NYANPASS_RUST_QUIC_BINARY** 为同一路径。入口和出口可分别选择 QUIC 后端。启动时 Go Node 创建私有 Unix socket 并启动 Rust 子进程。Rust 负责 Quinn 端点、物理连接、双向 QUIC 流和 DATAGRAM。Go Agent 继续负责 Master 注册与规则应用、出口授权和目标拨号、用户与规则限速、流量 journal 与回执、诊断。子进程退出时 Agent 按正常停机流程落盘。默认使用 Go QUIC。
+在 Linux 的 Go Node 上设置参数 **-rust-quic-binary /absolute/path/to/happyrelay-node-rs**，或设置 **HAPPYRELAY_RUST_QUIC_BINARY** 为同一路径。入口和出口可分别选择 QUIC 后端。启动时 Go Node 创建私有 Unix socket 并启动 Rust 子进程。Rust 负责 Quinn 端点、物理连接、双向 QUIC 流和 DATAGRAM。Go Agent 继续负责 Master 注册与规则应用、出口授权和目标拨号、用户与规则限速、流量 journal 与回执、诊断。子进程退出时 Agent 按正常停机流程落盘。默认使用 Go QUIC。
 
 受管路径见 [Go 传输适配器](../pkg/tunnel/rust_quic.go)、[Rust 传输子进程](src/agent_bridge.rs) 和 [Linux 互通测试](../pkg/tunnel/rust_agent_bridge_test.go)。任一端启用 Rust 后，其他承载仍由该端的 Go Agent 提供。
 
@@ -79,7 +79,7 @@ UDP 试跑时将目标换为 UDP 服务，出口命令改为 `egress-udp`，入�
 mkdir -p release/bin/rust-node-poc
 CGO_ENABLED=0 go build -trimpath -o release/bin/rust-node-poc/node-master-stage3-linux ./cmd/node
 cargo build --release --locked --manifest-path node-rs/Cargo.toml
-cp node-rs/target/release/nyanpass-node-rs release/bin/rust-node-poc/nyanpass-node-rs-master-stage3-linux-amd64
+cp node-rs/target/release/happyrelay-node-rs release/bin/rust-node-poc/happyrelay-node-rs-master-stage3-linux-amd64
 node node-rs/bench/master-quic.cjs 3
 ~~~
 
@@ -117,7 +117,7 @@ node node-rs/bench/master-quic.cjs 3
 
 首批四槽对照已完成，见 [Linux 短测结果](bench/RESULTS_2026-11-19.md)。
 
-[测试脚本](bench/tcp-matrix.js)在 VM1 与 VM2 启动独立入口和出口，在 VM3 启动本轮目标进程，由 VM4 发压。按四种 Go/Rust 组合测正反向 1/4 流，默认每工况三轮、有效窗口 8 秒。内存模式使用固定 320 条连接和每秒 64 B 回显，默认两轮记录空载、满载和断连后的 RSS。可用 `NYANPASS_BENCH_ROUNDS` 指定重复次数。两种模式都输出逐样本 JSON 和 Linux socket 缓冲快照，并用带时限的临时 systemd 单元回收本轮进程。测试使用 [Go 隧道夹具](../pkg/tunnel/rust_bench_role_test.go) 和 Rust 静态入口、出口，生产规则的功能和性能另做验收。
+[测试脚本](bench/tcp-matrix.js)在 VM1 与 VM2 启动独立入口和出口，在 VM3 启动本轮目标进程，由 VM4 发压。按四种 Go/Rust 组合测正反向 1/4 流，默认每工况三轮、有效窗口 8 秒。内存模式使用固定 320 条连接和每秒 64 B 回显，默认两轮记录空载、满载和断连后的 RSS。可用 `HAPPYRELAY_BENCH_ROUNDS` 指定重复次数。两种模式都输出逐样本 JSON 和 Linux socket 缓冲快照，并用带时限的临时 systemd 单元回收本轮进程。测试使用 [Go 隧道夹具](../pkg/tunnel/rust_bench_role_test.go) 和 Rust 静态入口、出口，生产规则的功能和性能另做验收。
 
 从仓库根目录编译 Linux Rust release 与 Go 夹具，再通过仓库现有远程测试环境运行。以下命令适用于 Linux shell。
 
@@ -125,6 +125,6 @@ node node-rs/bench/master-quic.cjs 3
 cargo build --release --locked --manifest-path node-rs/Cargo.toml
 mkdir -p release/bin/rust-node-poc
 CGO_ENABLED=0 go test -c -trimpath -tags rustinterop -o release/bin/rust-node-poc/go-quic-bench ./pkg/tunnel
-node node-rs/bench/tcp-matrix.js node-rs/target/release/nyanpass-node-rs release/bin/rust-node-poc/go-quic-bench release/bin/rust-node-poc/tcp-matrix.json
-NYANPASS_BENCH_MEMORY=1 node node-rs/bench/tcp-matrix.js node-rs/target/release/nyanpass-node-rs release/bin/rust-node-poc/go-quic-bench release/bin/rust-node-poc/memory-matrix.json
+node node-rs/bench/tcp-matrix.js node-rs/target/release/happyrelay-node-rs release/bin/rust-node-poc/go-quic-bench release/bin/rust-node-poc/tcp-matrix.json
+HAPPYRELAY_BENCH_MEMORY=1 node node-rs/bench/tcp-matrix.js node-rs/target/release/happyrelay-node-rs release/bin/rust-node-poc/go-quic-bench release/bin/rust-node-poc/memory-matrix.json
 ```

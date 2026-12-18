@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-HyperRelay Cross-Module Linkage & Live Data-Plane E2E Regression Suite.
+happyrelay Cross-Module Linkage & Live Data-Plane E2E Regression Suite.
 
 Self-contained on a single Linux host (uses isolated ephemeral ports, temp SQLite DB,
 1 real Master, 3 real Node agents [ingress + primary egress + fallback egress],
@@ -294,7 +294,7 @@ def resolve_binaries(work_dir: pathlib.Path, build_dir: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build-dir", default=os.environ.get("CONSOLE_TEST_BUILD_DIR", ""))
-    ap.add_argument("--target-ip", default=os.environ.get("HYPERRELAY_LINKAGE_TARGET_IP", ""))
+    ap.add_argument("--target-ip", default=os.environ.get("HAPPYRELAY_LINKAGE_TARGET_IP", ""))
     ap.add_argument("--output", default="", help="Optional path to write JSON result report")
     args = ap.parse_args()
 
@@ -786,7 +786,7 @@ def main():
         adm.call("/admin/kv/telegram-bot-config", "PUT", {
             "enable": True,
             "token": "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
-            "bot_username": "QAHyperRelayBot",
+            "bot_username": "QAhappyrelayBot",
             "webhook_url": f"{root_url}/api/v1/guest/telegram/webhook",
             "webhook_secret": bot_secret,
             "api_base_url": f"http://127.0.0.1:{tg_port}",

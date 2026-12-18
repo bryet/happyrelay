@@ -15,8 +15,8 @@ def file_sha(p):
 result={'role':role,'kernel':command(['uname','-r']),'boot_id':pathlib.Path('/proc/sys/kernel/random/boot_id').read_text().strip()}
 if role!='client':
     if role=='master':
-        pid=command(['systemctl','show','hyperrelay-master.service','-p','MainPID','--value'])
-        result['active']=command(['systemctl','is-active','hyperrelay-master.service'])=='active'
+        pid=command(['systemctl','show','happyrelay-master.service','-p','MainPID','--value'])
+        result['active']=command(['systemctl','is-active','happyrelay-master.service'])=='active'
     else:
         service='nyanpass-backup' if role=='target' else 'nyanpass-node'
         pid=command(['systemctl','show',service,'-p','MainPID','--value'])
@@ -26,11 +26,11 @@ if role!='client':
 result['running_review_units']=command(['systemctl','list-units','--all','--state=running','--no-legend','--no-pager','nyanpass-review-*']).splitlines()
 result['review_firewall_tables']=[s for s in command(['nft','list','tables']).splitlines() if 'review' in s.lower()]
 result['journal_watermarks']=[]
-for p in pathlib.Path('/opt/hyperrelay/node/data/state').glob('*/traffic.json'):
+for p in pathlib.Path('/opt/happyrelay/node/data/state').glob('*/traffic.json'):
     j=json.loads(p.read_text());pending=j.get('pending') or {}
     result['journal_watermarks'].append({'namespace_hash':hashlib.sha256(p.parent.name.encode()).hexdigest(),'sequence':j.get('sequence'),'pending_bytes':sum(x['bytes'] for x in pending.get('stats',[])),'backlog_bytes':sum(j.get('backlog',{}).values())})
 if role=='master':
-    c=sqlite3.connect('file:/opt/hyperrelay/master/data/data.db?mode=ro',uri=True,timeout=10)
+    c=sqlite3.connect('file:/opt/happyrelay/master/data/data.db?mode=ro',uri=True,timeout=10)
     c.execute('pragma query_only=on')
     rules=c.execute('select id,name,uid,paused,listen_port,device_group_in,device_group_out,config from forward_rules order by id').fetchall()
     groups=c.execute('select id,name,config from device_groups order by id').fetchall()

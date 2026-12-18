@@ -24,7 +24,7 @@ async function runStation8Test() {
   if (!authAdmin) throw new Error('Admin login failed');
 
   // Backup original site_info and invite_config
-  let originalSiteInfo = { title: 'HyperRelay', allow_register: true, register_policy: 0 };
+  let originalSiteInfo = { title: 'happyrelay', allow_register: true, register_policy: 0 };
   let originalInviteConfig = { enable: true, commission_rate: '0.10', cycle: false };
   try {
     const origSiRes = await (await fetch(`${BASE_URL}/api/v1/guest/kv/site_info`)).json();
@@ -42,7 +42,7 @@ async function runStation8Test() {
     // 2. Test Feature: site_info.title reflection in guest endpoint
     // -------------------------------------------------------------
     console.log('\n--- 1. Testing Site Title Upstream Setting & Guest API / DOM Reflection ---');
-    const customTitle = `HyperRelay-E2E-${Date.now().toString().slice(-4)}`;
+    const customTitle = `happyrelay-E2E-${Date.now().toString().slice(-4)}`;
     await fetch(`${BASE_URL}/api/v1/admin/kv/site_info`, {
       method: 'PUT',
       headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },
@@ -115,7 +115,7 @@ async function runStation8Test() {
     const regPol1OkData = await regPol1OkRes.json();
     if (regPol1OkData.code === 0) {
       record('register_policy=1 Allow', 'Station 8 Registration Policy', 'Auth Register Endpoint Gate', 'PASS', 'Successfully registered without invite code under policy 1');
-      const dbU = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT id FROM users WHERE username=\\\"${pol1GoodUser}\\\"').fetchone()[0])"`);
+      const dbU = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(conn.execute('SELECT id FROM users WHERE username=\\\"${pol1GoodUser}\\\"').fetchone()[0])"`);
       if (dbU.stdout.trim()) createdUserIds.push(parseInt(dbU.stdout.trim(), 10));
     } else {
       record('register_policy=1 Allow', 'Station 8 Registration Policy', 'Auth Register Endpoint Gate', 'FAIL', `Registration failed: ${JSON.stringify(regPol1OkData)}`);
@@ -251,7 +251,7 @@ async function runStation8Test() {
     console.log(`Inviter aff_balance after purchase: ${inviterInfoAfter.aff_balance} (Expected: ${expectedCommission})`);
 
     // Verify affiliate_logs in DB
-    const dbCheckAffLog = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT type, amount, message FROM affiliate_logs WHERE uid=${inviterId} ORDER BY id DESC LIMIT 1').fetchone())"`);
+    const dbCheckAffLog = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/happyrelay/master/data/data.db'); print(conn.execute('SELECT type, amount, message FROM affiliate_logs WHERE uid=${inviterId} ORDER BY id DESC LIMIT 1').fetchone())"`);
     console.log('Affiliate Log in DB:', dbCheckAffLog.stdout.trim());
 
     if (inviterInfoAfter.aff_balance === expectedCommission && dbCheckAffLog.stdout.includes('AffiliateLogType_Commission')) {
@@ -300,7 +300,7 @@ async function runStation8Test() {
     await page.type('input[name="username"]', 'admin');
     await page.type('input[name="password"]', ADMIN_PASSWORD);
     await page.click('button[type="submit"]');
-    await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+    await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
     await sleep(1000);
 
     await page.goto(`${BASE_URL}/console/#/admin/settings`, { waitUntil: 'networkidle2' });

@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"golang.org/x/sys/unix"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 // Opt-in only: the original VM1 orchestrator mounts one owned 16 MiB tmpfs.
 // Never fill the VM's normal state/data/root filesystem to simulate ENOSPC.
 func TestRF07ActualENOSPCPreservesPendingAndRetriesExactly(t *testing.T) {
-	dir := os.Getenv("HYPERRELAY_RF07_ENOSPC_FIXTURE")
+	dir := os.Getenv("HAPPYRELAY_RF07_ENOSPC_FIXTURE")
 	if dir == "" {
 		t.Skip("requires owned original-lab tmpfs fixture")
 	}
@@ -23,7 +23,7 @@ func TestRF07ActualENOSPCPreservesPendingAndRetriesExactly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolved != dir || (!strings.HasPrefix(dir, "/opt/hyperrelay/review-tests/RF07/") && !strings.HasPrefix(dir, "/opt/nyanpass/review-tests/RF07/")) || filepath.Base(dir) != "storage-fixture" {
+	if resolved != dir || (!strings.HasPrefix(dir, "/opt/happyrelay/review-tests/RF07/") && !strings.HasPrefix(dir, "/opt/nyanpass/review-tests/RF07/")) || filepath.Base(dir) != "storage-fixture" {
 		t.Fatal("refuse unowned fixture path")
 	}
 	var fs unix.Statfs_t

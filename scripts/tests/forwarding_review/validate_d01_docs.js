@@ -3,7 +3,7 @@ const d=path.join(root,'docs'),art=path.join(d,'benchmarks/2026-10-27/forwarding
 const before=read('D01-docs-before'),change=read('P03-lowat-change'),release=read('P03-lowat-release-package');
 for(const [f,hash]of Object.entries(before.before))assert.equal(sha(fs.readFileSync(path.join(root,before.base,f))),hash,'Archive changed: '+f);
 for(const [f,hash]of Object.entries(change.after_source))assert.equal(sha(fs.readFileSync(path.join(root,f))),hash,'Go source changed during D01: '+f);
-assert.equal(sha(fs.readFileSync(path.join(root,'release/bin/node_linux'))),release.node_sha256);assert.equal(sha(fs.readFileSync(path.join(root,'release/bin/master_linux'))),release.master_sha256);
+assert.equal(sha(fs.readFileSync(path.join(root,'release/bin/node_linux_amd64'))),release.node_sha256);assert.equal(sha(fs.readFileSync(path.join(root,'release/bin/master_linux_amd64'))),release.master_sha256);
 const files=['FORWARDING_ARCHITECTURE_AND_CODE_LOGIC.md','udp_vs_tcp_tunnel_performance_analysis.md','udp_quic_datagram_and_async_performance_analysis.md','DIRECTORY_STRUCTURE.md','FORWARDING_DOCUMENTATION_CORRECTIONS.md'];
 const links=[],tables=[];
 for(const f of files){const text=fs.readFileSync(path.join(d,f),'utf8');assert(!/NaN|undefined|Infinity|\ufffd/.test(text),f+' invalid text');let width=0,rows=0;

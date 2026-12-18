@@ -8,7 +8,7 @@ async function main(){
  const label=process.argv[3]||'after';assert(['before','after'].includes(label));const phase=process.argv[2]||'pilot';assert(['pilot','tls_simple','http','quic','ws'].includes(phase));
  const pilot=phase==='pilot',route=pilot?'tls_simple':phase,cycles=pilot?2:3,flows=pilot?64:route==='quic'?400:4096,hold=pilot?5:60,natural=pilot?10:60,cool=pilot?20:240;
  const stamp=Date.now(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const base=path.join(root,'docs/benchmarks',date,'M03',label+'-'+phase+'-'+stamp),remote='/opt/hyperrelay/review-tests/M03/'+label+'-'+phase+'-'+stamp,prefix='M03-memory-'+label+'-'+phase;
+ const base=path.join(root,'docs/benchmarks',date,'M03',label+'-'+phase+'-'+stamp),remote='/opt/happyrelay/review-tests/M03/'+label+'-'+phase+'-'+stamp,prefix='M03-memory-'+label+'-'+phase;
  fs.mkdirSync(base,{recursive:true});const write=(n,v)=>fs.writeFileSync(path.join(base,n+'.json'),JSON.stringify(v,null,2));
  const units=new Map(),samplers=[],rows=[],events=[];let activeClientDir,token,user,rule,paused=true,stop=false,win,initial,otherInitial,nicBefore,lastNic=0,lastPrint=0,phaseStart=Date.now(),guarded=false,completed=false;
  const targetUnit='nyanpass-review-m03-t-'+stamp,nonce=crypto.randomBytes(16).toString('hex');

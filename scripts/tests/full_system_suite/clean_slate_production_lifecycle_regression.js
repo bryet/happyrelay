@@ -1,5 +1,5 @@
 /**
- * HyperRelay Clean Slate Production Lifecycle & 18-Station Deep Regression Suite
+ * happyrelay Clean Slate Production Lifecycle & 18-Station Deep Regression Suite
  */
 
 const http = require('http');
@@ -57,7 +57,7 @@ async function queryDB(sql) {
   const py = `python3 -c "
 import sqlite3, json, base64
 sql = base64.b64decode('${b64Sql}').decode('utf-8')
-c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
+c = sqlite3.connect('/opt/happyrelay/master/data/data.db')
 c.row_factory = sqlite3.Row
 if sql.strip().upper().startswith(('INSERT', 'UPDATE', 'DELETE')):
     c.execute(sql)
@@ -87,7 +87,7 @@ function logStep(step, title, success, detail) {
 
 async function run() {
   console.log('================================================================================');
-  console.log(' HYPERRELAY PRODUCTION CLEAN SLATE LIFECYCLE & 18-STATION GRAND REGRESSION SUITE  ');
+  console.log(' HAPPYRELAY PRODUCTION CLEAN SLATE LIFECYCLE & 18-STATION GRAND REGRESSION SUITE  ');
   console.log('================================================================================\n');
 
   // ============================================================================
@@ -95,7 +95,7 @@ async function run() {
   // ============================================================================
   console.log('--- >>> STEP 0: 确保 Master 与节点状态清洁对齐 <<< ---');
   await queryDB('DELETE FROM traffic_streams;');
-  await execRemote('systemctl restart hyperrelay-master.service');
+  await execRemote('systemctl restart happyrelay-master.service');
   await sleep(4000);
 
   // ============================================================================
@@ -118,10 +118,10 @@ async function run() {
 
   // 1.3 重启 Master 与节点 Agent，建立健全长连接
   console.log('重启 Master 与 VM1/VM2 节点 Agent 以建立长连接信道 ...');
-  await execRemote('systemctl restart hyperrelay-master.service');
+  await execRemote('systemctl restart happyrelay-master.service');
   await sleep(4000);
-  await execVM(VMS.VM1, 'systemctl restart hyperrelay-node 2>/dev/null || systemctl restart nyanpass-node');
-  await execVM(VMS.VM2, 'systemctl restart hyperrelay-node 2>/dev/null || systemctl restart nyanpass-node');
+  await execVM(VMS.VM1, 'systemctl restart happyrelay-node 2>/dev/null || systemctl restart nyanpass-node');
+  await execVM(VMS.VM2, 'systemctl restart happyrelay-node 2>/dev/null || systemctl restart nyanpass-node');
   await sleep(6000);
 
   // 重新获取 adminToken
@@ -146,7 +146,7 @@ async function run() {
 
   // 1.5 配置系统全局 KV
   const siteInfo = {
-    title: 'HyperRelay 专线加速平台',
+    title: 'happyrelay 专线加速平台',
     allow_register: true,
     allow_single_tunnel: true,
     allow_looking_glass: true,
@@ -661,7 +661,7 @@ async function run() {
   stationReports.push({
     station: 13,
     name: '系统配置与字典中心',
-    passed: s13Title === 'HyperRelay 专线加速平台',
+    passed: s13Title === 'happyrelay 专线加速平台',
     details: `配置平台标头: ${s13Title || 'N/A'}`
   });
 

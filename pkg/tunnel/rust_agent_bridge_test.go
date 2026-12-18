@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 )
 
 func TestRustQUICAgentBridge(t *testing.T) {
-	binary := os.Getenv("NYANPASS_RUST_NODE")
+	binary := os.Getenv("HAPPYRELAY_RUST_NODE")
 	if binary == "" {
-		t.Fatal("set NYANPASS_RUST_NODE to the Linux Rust binary")
+		t.Fatal("set HAPPYRELAY_RUST_NODE to the Linux Rust binary")
 	}
 	worker, err := StartRustQUIC(binary)
 	if err != nil {

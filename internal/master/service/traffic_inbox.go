@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
 	"math"
 	"sort"
 )

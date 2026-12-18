@@ -6,14 +6,14 @@ const {login,request}=require('../forwarding_review/api'),nic=require('../forwar
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p))),delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function main(){
  const referenceRun=read('docs/refactor/HP06/latest.json').run,reference=read(referenceRun+'/summary.json'),release=read(referenceRun+'/release.json');assert(reference.passed&&reference.substep==='UB06');
- const old=read(read('docs/refactor/RF00/latest.json').run+'/baseline.json').artifacts.node_linux;
+ const old=read(read('docs/refactor/RF00/latest.json').run+'/baseline.json').artifacts.node_linux_amd64;
  const run=createRun('HP06'),before=await snapshotLab(),network=await nic.capture(),base=before.find(h=>h.role==='master').database;
- const artifacts=['release/bin/node_linux','release/bin/node.exe','release/bin/master_linux','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))}));
+ const artifacts=['release/bin/node_linux_amd64','release/bin/node.exe','release/bin/master_linux_amd64','release/bin/master.exe','release/dist/deploy_pkg.tar.gz'].map(p=>({path:p,sha256:sha(path.join(root,p))}));
  assert.equal(base.rules.length,8);assert.equal(base.review_users+base.review_rules+base.pending_inbox,0);
  for(const h of before){assert(!h.running_review_units.length&&!h.review_firewall_tables.length);if(h.role!=='client')assert(h.active&&h.sha256===(h.role==='master'?release.master_sha256:reference.node_sha256))}
  for(const s of release.sources)assert.equal(sha(path.join(root,s.path)),s.sha256);
  run.write('manifest',{purpose:'single-physical-connection',reference_release:referenceRun,current_sha256:reference.node_sha256,old_sha256:old,master_sha256:release.master_sha256,physical_pool_size:1,original_pool_size:4,versions:['current','RF00'],udp_flows:[1,4],one_round_each:true,original:before,network,artifacts,sources:release.sources,global_ingress_pool_option_temporarily_changed:true});
- const remote='/opt/hyperrelay/review-tests/HP06/'+run.id,unit='nyanpass-review-hp06-restore-'+crypto.randomBytes(6).toString('hex'),guard={role:'ingress',unit};
+ const remote='/opt/happyrelay/review-tests/HP06/'+run.id,unit='nyanpass-review-hp06-restore-'+crypto.randomBytes(6).toString('hex'),guard={role:'ingress',unit};
  let token,prepared=false,changed=false,restored=false,currentRun,oldRun,oldWrapper;const probe=fs.readFileSync(path.join(__dirname,'rf07_ledger_probe.py'),'utf8');
  const checked=async(role,cmd,input)=>{const r=await exec(hosts[role],cmd,input);if(r.code!==0){fs.writeFileSync(path.join(run.raw,'failure-'+role+'.json'),JSON.stringify(r,null,2));throw Error(role+' single physical command failed')};return r};
  async function ready(pool){const end=Date.now()+75000;while(Date.now()<end){let good=true;for(const id of [10,20,30]){try{const s=await request(token,'GET','/admin/devicegroup/'+id+'/rule_status');if(s.pending||s.plan_phase!=='applied'||s.desired_version!==s.applied_version||!s.diagnostics?.enabled)good=false;if(id===10&&pool){const p=s.diagnostics?.pools||[];if(!p.length||!p.every(p=>p.slots.length===pool&&p.warmup_finished&&p.slots.every(s=>s.connected)))good=false}}catch(e){good=false}}if(good)return;await delay(500)}throw Error('Single physical group/pool readiness failed')}
@@ -23,7 +23,7 @@ async function main(){
  try{
   token=await login();await ready(4);
   await checked('ingress',`mkdir -p ${remote} && chmod 700 ${remote}`);await upload(hosts.ingress,path.join(__dirname,'switch_pool_size.py'),remote+'/switch_pool.py');
-  const cfg={service:'nyanpass-node',destination:'/opt/hyperrelay/node/bin/node',current_sha256:reference.node_sha256,old_sha256:old};
+  const cfg={service:'nyanpass-node',destination:'/opt/happyrelay/node/bin/node',current_sha256:reference.node_sha256,old_sha256:old};
   await checked('ingress','python3 -',`import pathlib,json\np=pathlib.Path('${remote}/pool-config.json');p.write_text(json.dumps(json.loads(${JSON.stringify(JSON.stringify(cfg))})));p.chmod(0o600)\n`);
   const pre=await checked('ingress',`python3 ${remote}/switch_pool.py ${remote}/pool-config.json prepare`);run.write('pool-before',JSON.parse(pre.stdout));prepared=true;
   run.write('ownership',{remote,guards:[guard],current_run:currentRun,old_run:oldRun});

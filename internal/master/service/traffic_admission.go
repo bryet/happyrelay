@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/storage"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/storage"
 )
 
 type trafficLimits struct{ streams, groupStreams, pending, groupPending, receipts int64 }
@@ -24,7 +24,7 @@ var masterStorageCache struct {
 }
 
 func masterTrafficSpace() error {
-	v, ok := model.DB.Get("hyperrelay:database-file")
+	v, ok := model.DB.Get("happyrelay:database-file")
 	if !ok {
 		return nil
 	} // remote DB space is not local

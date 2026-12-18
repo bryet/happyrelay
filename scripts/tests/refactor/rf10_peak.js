@@ -24,7 +24,7 @@ async function main(){
  const previousRun=ubRelease||read(current?'docs/refactor/HP05/final-latest.json':single?'docs/refactor/HP02/final-latest.json':'docs/refactor/RF10/latest.json').run,previous=read(previousRun+'/summary.json');let freeze;const profile=current&&process.env.HP06_PROFILE_MANIFEST?require('./hp06_profile_hook').load(process.env.HP06_PROFILE_MANIFEST,previous.node_sha256):null;const legacyFile=current&&process.env.PRE_REFACTOR_MANIFEST;
  if(legacyFile)assert(/^docs\/refactor\/HP06\/[0-9TZ-]+-[0-9a-f]{6}\/legacy-version.json$/.test(legacyFile));
  const legacy=legacyFile?read(legacyFile):null;
- if(legacy){assert(legacy.purpose==='user-authorized-pre-refactor-once'&&legacy.reference_release===ubRelease&&!profile);const rf00=read(read('docs/refactor/RF00/latest.json').run+'/baseline.json');assert.equal(legacy.node_sha256,rf00.artifacts.node_linux);assert.equal(sha(path.join(root,legacy.binary)),legacy.node_sha256);}
+ if(legacy){assert(legacy.purpose==='user-authorized-pre-refactor-once'&&legacy.reference_release===ubRelease&&!profile);const rf00=read(read('docs/refactor/RF00/latest.json').run+'/baseline.json');assert.equal(legacy.node_sha256,rf00.artifacts.node_linux_amd64);assert.equal(sha(path.join(root,legacy.binary)),legacy.node_sha256);}
  const activeSHA=legacy?legacy.node_sha256:profile?profile.sha256:previous.node_sha256;const activeHash=role=>(legacy&&['ingress','egress','target'].includes(role)||profile&&['ingress','egress'].includes(role))?activeSHA:previous.node_sha256;
  if(httpIdle)assert(tcRelease&&previous.substep==='TC-followup-http-ready'&&poolSize===4&&!profile&&!legacy);
  if(ubRelease){
@@ -36,14 +36,14 @@ async function main(){
   for(const p of ['deployed-payload','deployed-halfclose','deployed-billing'])assert(read(previousRun+'/'+p+'.json').passed);
   previous.master_sha256=release.master_sha256;
   freeze={sources:release.sources,artifacts:[
-   {path:'release/bin/node_linux',sha256:release.node_sha256},{path:'release/bin/node.exe',sha256:release.windows_node_sha256},
-   {path:'release/dist/deploy_pkg.tar.gz',sha256:release.package_sha256},{path:'release/bin/master_linux',sha256:release.master_sha256},{path:'release/bin/master.exe',sha256:release.master_windows_sha256}]};
+   {path:'release/bin/node_linux_amd64',sha256:release.node_sha256},{path:'release/bin/node.exe',sha256:release.windows_node_sha256},
+   {path:'release/dist/deploy_pkg.tar.gz',sha256:release.package_sha256},{path:'release/bin/master_linux_amd64',sha256:release.master_sha256},{path:'release/bin/master.exe',sha256:release.master_windows_sha256}]};
  }else if(single){
   assert(previous.passed&&previous.task===(current?'HP05':'HP02')&&read(previousRun+'/acceptance.json').passed);
   const release=read(previous.release_run+'/release.json'),baseline=read(previous.baseline_run+'/baseline.json');
   freeze={sources:[...new Map([...release.sources,...read(previousRun+'/dependency-audit.json').files].map(s=>[s.path,s])).values()],artifacts:[
-   {path:'release/bin/node_linux',sha256:previous.node_sha256},{path:'release/bin/node.exe',sha256:release.windows_node_sha256},
-   {path:'release/dist/deploy_pkg.tar.gz',sha256:release.package_sha256},...(current?[{path:'release/bin/master_linux',sha256:previous.master_sha256},{path:'release/bin/master.exe',sha256:release.master_windows_sha256}]:baseline.artifacts.filter(a=>a.path.includes('master')))]};
+   {path:'release/bin/node_linux_amd64',sha256:previous.node_sha256},{path:'release/bin/node.exe',sha256:release.windows_node_sha256},
+   {path:'release/dist/deploy_pkg.tar.gz',sha256:release.package_sha256},...(current?[{path:'release/bin/master_linux_amd64',sha256:previous.master_sha256},{path:'release/bin/master.exe',sha256:release.master_windows_sha256}]:baseline.artifacts.filter(a=>a.path.includes('master')))]};
  }else{freeze=read(previousRun+'/freeze.json');assert(previous.passed&&previous.substep==='RF10a'&&read(previousRun+'/acceptance.json').passed)}
  for(const row of [...freeze.sources,...freeze.artifacts])assert.equal(sha(path.join(root,row.path)),row.sha256,'Frozen source/artifact changed');
  const run=createRun(task),before=await snapshotLab(),network=await nic.capture(),base=before.find(h=>h.role==='master').database;
@@ -76,7 +76,7 @@ async function main(){
   skipped=cases.filter(s=>!eligible.has(s.length)).map(spec=>({spec,reason:'Direct packet-length calibration failed 100Mbps input gate; corresponding formal QUIC condition stopped'}));cases=cases.filter(s=>eligible.has(s.length));
  }
  run.write('manifest',{phase,previous_run:previousRun,calibration_run:calibrationRun,node_sha256:activeSHA,baseline_node_sha256:previous.node_sha256,diagnostic_only:!!profile,pre_refactor:!!legacy,legacy_manifest:legacyFile||null,master_sha256:previous.master_sha256,cases,skipped_conditions:skipped,repetitions,order:condition==='transport-batch'?'one TC candidate TCP/UDP1/4 round, direct+four protocols, plus three reverse TCP samples':condition==='tcp-batch'?'one current TCP round: direct + four tunnel protocols, 1/4 business streams; four prewarmed physical slots':condition==='udp-batch'?'one current candidate round: direct + four protocols, UDP1/UDP4; invalid inputs remain observational':single?'one UDP condition, one run':'rep1 all conditions, rep2 all, rep3 all',steady_seconds:30,omit_seconds:3,udp_input_fraction_min:.95,udp_input_fraction_max:1.05,node_rss_stop_bytes:1024**3,pool:{size:poolSize,mode:'auto',prewarm:true},original:before,network,helpers:['scripts/tests/refactor/rf10_peak.js','scripts/tests/refactor/rf10_peak_metrics.js','scripts/tests/forwarding_review/run_p05.js','scripts/tests/forwarding_review/normalize_p01_results.js','scripts/tests/forwarding_review/perf_sampler.py'].map(p=>({path:p,sha256:sha(path.join(root,p))}))});
- const remote='/opt/hyperrelay/review-tests/'+task+'/'+run.id,units=new Map(),rules=[],rows=[],toolchain=[];let token,user,accepted=false,cancelled=false;
+ const remote='/opt/happyrelay/review-tests/'+task+'/'+run.id,units=new Map(),rules=[],rows=[],toolchain=[];let token,user,accepted=false,cancelled=false;
  process.on('SIGINT',()=>{cancelled=true});process.on('SIGTERM',()=>{cancelled=true});
  const checked=async(role,cmd,input)=>{const r=await exec(hosts[role],cmd,input);if(r.code!==0){const p=path.join(run.raw,'remote-failure-'+role+'.json');fs.writeFileSync(p,JSON.stringify(r,null,2));throw Error(role+' peak command failed; inspect '+run.relative(p))}return r};
  const call=(method,p,body)=>request(token,method,p,body),status=id=>call('GET','/admin/devicegroup/'+id+'/rule_status');

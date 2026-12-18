@@ -19,7 +19,7 @@ export function usePageSize(key: string | undefined, fallback = 20) {
   const [size, setSize] = useState(() => {
     if (key) {
       try {
-        const stored = Number(localStorage.getItem('hyperrelay.console.page-size.' + key))
+        const stored = Number(localStorage.getItem('happyrelay.console.page-size.' + key))
         if (listSizes.includes(stored)) return stored
       } catch { /* Storage is optional. */ }
     }
@@ -28,7 +28,7 @@ export function usePageSize(key: string | undefined, fallback = 20) {
   return [size, (value: number) => {
     setSize(value)
     if (key) {
-      try { localStorage.setItem('hyperrelay.console.page-size.' + key, String(value)) } catch { /* Storage is optional. */ }
+      try { localStorage.setItem('happyrelay.console.page-size.' + key, String(value)) } catch { /* Storage is optional. */ }
     }
   }] as const
 }

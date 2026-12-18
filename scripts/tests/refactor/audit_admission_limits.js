@@ -10,10 +10,10 @@ service=sys.argv[1]
 pid=int(subprocess.check_output(['systemctl','show',service,'--property=MainPID','--value'],text=True).strip()); assert pid>0
 proc=pathlib.Path('/proc')/str(pid)
 args=[v.decode() for v in (proc/'cmdline').read_bytes().split(b'\0') if v]
-settings=[('process-tcp-limit','NYANPASS_PROCESS_TCP_LIMIT',16384),('process-pending-limit','NYANPASS_PROCESS_PENDING_LIMIT',1024),('peer-pending-limit','NYANPASS_PEER_PENDING_LIMIT',128),('user-udp-buffer-bytes','NYANPASS_USER_UDP_BUFFER_BYTES',67108864),('inbound-transport-limit','NYANPASS_INBOUND_TRANSPORT_LIMIT',1024),('inbound-auth-limit','NYANPASS_INBOUND_AUTH_LIMIT',1024)]
-settings.append(('authorized-udp-limit','NYANPASS_AUTHORIZED_UDP_LIMIT',4096))
-settings.extend([('outbound-slot-limit','NYANPASS_OUTBOUND_SLOT_LIMIT',1024),('peer-outbound-slot-limit','NYANPASS_PEER_OUTBOUND_SLOT_LIMIT',64)])
-settings.append(('listener-limit','NYANPASS_LISTENER_LIMIT',1024))
+settings=[('process-tcp-limit','HAPPYRELAY_PROCESS_TCP_LIMIT',16384),('process-pending-limit','HAPPYRELAY_PROCESS_PENDING_LIMIT',1024),('peer-pending-limit','HAPPYRELAY_PEER_PENDING_LIMIT',128),('user-udp-buffer-bytes','HAPPYRELAY_USER_UDP_BUFFER_BYTES',67108864),('inbound-transport-limit','HAPPYRELAY_INBOUND_TRANSPORT_LIMIT',1024),('inbound-auth-limit','HAPPYRELAY_INBOUND_AUTH_LIMIT',1024)]
+settings.append(('authorized-udp-limit','HAPPYRELAY_AUTHORIZED_UDP_LIMIT',4096))
+settings.extend([('outbound-slot-limit','HAPPYRELAY_OUTBOUND_SLOT_LIMIT',1024),('peer-outbound-slot-limit','HAPPYRELAY_PEER_OUTBOUND_SLOT_LIMIT',64)])
+settings.append(('listener-limit','HAPPYRELAY_LISTENER_LIMIT',1024))
 allowed={env for _,env,_ in settings}
 env={}
 for item in (proc/'environ').read_bytes().split(b'\0'):

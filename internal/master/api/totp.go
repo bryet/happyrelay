@@ -6,8 +6,8 @@ import (
 
 	"strings"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/service"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
 )

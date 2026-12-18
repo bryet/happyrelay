@@ -9,7 +9,7 @@ import (
 
 	"testing"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 func TestManualGaps_UserPasswordsSessionsAndProtection(t *testing.T) {

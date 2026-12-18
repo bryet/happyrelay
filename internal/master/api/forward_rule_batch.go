@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strconv"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/service"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
 )

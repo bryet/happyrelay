@@ -24,6 +24,7 @@ type authorizedRequest struct {
 	host, peer string
 }
 
+// Signed-message domain labels are versioned protocol identifiers, not branding.
 func signedMessage(domain string, parts ...[]byte) []byte {
 	message := []byte(domain)
 	for _, part := range parts {
@@ -85,7 +86,7 @@ func clientAuthorize(ctx context.Context, conn net.Conn, security *ClientSecurit
 	if _, e = io.ReadFull(conn, reply); e != nil {
 		return e
 	}
-	if !ed25519.Verify(peer, signedMessage("hyperrelay-server-v2", nonce, reply[:32]), reply[32:]) {
+	if !ed25519.Verify(peer, signedMessage("happyrelay-server-v2", nonce, reply[:32]), reply[32:]) {
 		return ErrTunnelAuthorization
 	}
 	body := make([]byte, 16+len(host)+32)
@@ -96,7 +97,7 @@ func clientAuthorize(ctx context.Context, conn net.Conn, security *ClientSecurit
 	body[15] = byte(len(host))
 	copy(body[16:], host)
 	copy(body[16+len(host):], security.Identity.public)
-	signature := ed25519.Sign(security.Identity.private, signedMessage("hyperrelay-client-v2", peer, nonce, reply[:32], body))
+	signature := ed25519.Sign(security.Identity.private, signedMessage("happyrelay-client-v2", peer, nonce, reply[:32], body))
 	return writeFull(conn, append(body, signature...))
 }
 
@@ -159,7 +160,7 @@ func serverAuthorizeWithPeer(conn io.ReadWriter, security *ServerSecurity, authe
 	if _, e := rand.Read(nonce); e != nil {
 		return request, e
 	}
-	signature := ed25519.Sign(security.Identity.private, signedMessage("hyperrelay-server-v2", initial[3:], nonce))
+	signature := ed25519.Sign(security.Identity.private, signedMessage("happyrelay-server-v2", initial[3:], nonce))
 	if e := writeFull(conn, append(append([]byte(nil), nonce...), signature...)); e != nil {
 		return request, e
 	}
@@ -177,7 +178,7 @@ func serverAuthorizeWithPeer(conn io.ReadWriter, security *ServerSecurity, authe
 	}
 	body := append(append([]byte(nil), header...), tail[:length+32]...)
 	peer := ed25519.PublicKey(tail[length : length+32])
-	if !ed25519.Verify(peer, signedMessage("hyperrelay-client-v2", security.Identity.public, initial[3:], nonce, body), tail[length+32:]) {
+	if !ed25519.Verify(peer, signedMessage("happyrelay-client-v2", security.Identity.public, initial[3:], nonce, body), tail[length+32:]) {
 		return request, ErrTunnelAuthorization
 	}
 	scope := binary.BigEndian.Uint64(header[1:9])

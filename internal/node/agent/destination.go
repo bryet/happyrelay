@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
+	"happyrelay/pkg/forwarder"
 )
 
 const (
@@ -20,15 +20,15 @@ const (
 // so high-CPS forwarding does not fire an uncached DNS query and netlink
 // enumeration on every single dial, while preserving fail-closed SSRF safety.
 type protectedDestCache struct {
-	mu           sync.Mutex
-	host         string
-	cached       forwarder.ProtectedDestinations
-	cachedAt     time.Time
-	nextRefresh  time.Time
-	hasCached    bool
-	inflight     chan struct{}
-	lastErr      error
-	lastErrAt    time.Time
+	mu          sync.Mutex
+	host        string
+	cached      forwarder.ProtectedDestinations
+	cachedAt    time.Time
+	nextRefresh time.Time
+	hasCached   bool
+	inflight    chan struct{}
+	lastErr     error
+	lastErrAt   time.Time
 	// Optional hooks for deterministic unit tests (nil in production).
 	nowFn     func() time.Time
 	lookupFn  func(context.Context, string) ([]netip.Addr, error)

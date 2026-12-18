@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 type routeConfigError struct{ message string }

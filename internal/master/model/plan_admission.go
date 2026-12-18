@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"gorm.io/gorm"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/protocol"
 )
 
 const (
@@ -74,7 +74,7 @@ func planConfigObject(raw string) bool {
 // mutation cannot leave an over-budget row persisted. Billing-only maps bypass
 // this configuration scan and retain their existing short transaction behavior.
 func InstallPlanAdmission(db *gorm.DB) error {
-	const name = "hyperrelay:plan_admission"
+	const name = "happyrelay:plan_admission"
 	if db.Callback().Create().Get(name) != nil {
 		return nil
 	}

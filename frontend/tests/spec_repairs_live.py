@@ -50,7 +50,7 @@ entry = data('/admin/devicegroup', 'PUT', {'name': c.PREFIX + '-entry', 'type': 
 
 def visit(token, path, title):
     c.driver.get(c.ROOT + '/console/')
-    c.driver.execute_script("sessionStorage.setItem('hyperrelay.console.session', arguments[0]);", token)
+    c.driver.execute_script("sessionStorage.setItem('happyrelay.console.session', arguments[0]);", token)
     c.driver.get(c.ROOT + '/console/#' + path)
     c.driver.refresh()
     c.text(title, 'h1' if token else 'h2')
@@ -196,12 +196,12 @@ def ledger_and_signup():
 
 @contextlib.contextmanager
 def udp_node():
-    target = os.environ.get('HYPERRELAY_SPEC_ECHO', '192.168.0.107:19942')
+    target = os.environ.get('HAPPYRELAY_SPEC_ECHO', '192.168.0.107:19942')
     target_ip = target.split(':', 1)[0]
     with (artifacts / 'node.log').open('w') as output:
         args = [str(artifacts / 'node'), '-u', c.ROOT, '-t', entry['token'], '-state-dir', str(artifacts / f'node-state-{entry["id"]}')]
         process = subprocess.Popen(args, stdout=output, stderr=output, env={**os.environ,
-            'SSL_CERT_FILE': '/opt/hyperrelay/security-p0/tls.crt', 'HYPERRELAY_ALLOW_TARGETS': target_ip + '/32'})
+            'SSL_CERT_FILE': '/opt/happyrelay/security-p0/tls.crt', 'HAPPYRELAY_ALLOW_TARGETS': target_ip + '/32'})
         try:
             yield target
         finally:
@@ -263,7 +263,7 @@ def route_and_probe():
         c.field('background', '10000')
         c.confirm()
         c.reload_page('节点探针')
-        key = 'hyperrelay.console.probe.' + str(data('/user/info')['id'])
+        key = 'happyrelay.console.probe.' + str(data('/user/info')['id'])
         assert c.driver.execute_script('return JSON.parse(localStorage.getItem(arguments[0])).refresh.background', key) == 10000
 
     visit(buyer, '/forward_rules', '转发规则')

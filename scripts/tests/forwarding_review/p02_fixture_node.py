@@ -5,11 +5,11 @@ import pathlib
 import sys
 
 p = pathlib.Path(sys.argv[1]).resolve()
-assert p.parent.parent == pathlib.Path('/opt/hyperrelay/review-tests/P02')
+assert p.parent.parent == pathlib.Path('/opt/happyrelay/review-tests/P02')
 assert p.parent.name.startswith(('weak-', 'mtu-', 'soak-')) and p.name == 'node-private.json'
 assert p.stat().st_mode & 0o077 == 0
 cfg = json.loads(p.read_text())
-os.environ['NYANPASS_DIAGNOSTICS'] = '1'
-os.execv('/opt/hyperrelay/node/bin/node', ['/opt/hyperrelay/node/bin/node', '-o', '-t', cfg['token'],
+os.environ['HAPPYRELAY_DIAGNOSTICS'] = '1'
+os.execv('/opt/happyrelay/node/bin/node', ['/opt/happyrelay/node/bin/node', '-o', '-t', cfg['token'],
          '-u', 'http://192.168.0.194:18888', '-ws-port', '29190', '-trust-private-network',
          '-state-dir', str(p.parent / 'state')])

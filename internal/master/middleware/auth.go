@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
@@ -19,7 +19,9 @@ import (
 
 const ContextUserKey = "auth_user"
 const ContextSessionKey = "auth_session"
-const StatusWebSocketProtocol = "hyperrelay-status"
+
+// Browser WebSocket identifier for happyrelay consoles.
+const StatusWebSocketProtocol = "happyrelay-status"
 
 var dummyPasswordHash, _ = bcrypt.GenerateFromPassword([]byte("unused-login-timing-hash"), bcrypt.DefaultCost)
 

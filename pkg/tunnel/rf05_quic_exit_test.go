@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/resource"
 )
 
 func TestRF05CanceledQUICDialNotifiesAdmittedPeer(t *testing.T) {

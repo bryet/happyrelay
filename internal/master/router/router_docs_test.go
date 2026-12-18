@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 )
 
 func TestSetupRouterDocsStatic(t *testing.T) {

@@ -18,7 +18,7 @@ pub struct Receiver {
 
 impl Receiver {
     pub fn from_env() -> Result<Self> {
-        let batch = match std::env::var("NYANPASS_UDP_RX_BATCH") {
+        let batch = match std::env::var("HAPPYRELAY_UDP_RX_BATCH") {
             Ok(value) => value.parse().context("invalid UDP receive batch")?,
             Err(std::env::VarError::NotPresent) => 1,
             Err(error) => return Err(error.into()),

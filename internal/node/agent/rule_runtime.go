@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/resource"
-	"hyperrelay/pkg/tunnel"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/resource"
+	"happyrelay/pkg/tunnel"
 
 	"github.com/sirupsen/logrus"
 )

@@ -11,9 +11,9 @@ import (
 
 	"github.com/sirupsen/logrus"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/resource"
 )
 
 type packetReturnFunc func([]byte, *net.UDPAddr) (int, error)

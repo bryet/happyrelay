@@ -3,8 +3,8 @@ package service
 import (
 	"encoding/json"
 	"errors"
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/protocol"
 	"time"
 )
 

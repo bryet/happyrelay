@@ -13,17 +13,17 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/relay"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/relay"
 )
 
 // TestRustQUICBenchRole runs one isolated Go role in the Linux benchmark fixture.
 // Its static grant and process boundary match the Rust prototype.
 func TestRustQUICBenchRole(t *testing.T) {
-	role := os.Getenv("NYANPASS_BENCH_ROLE")
-	udpMode := os.Getenv("NYANPASS_BENCH_UDP_MODE")
+	role := os.Getenv("HAPPYRELAY_BENCH_ROLE")
+	udpMode := os.Getenv("HAPPYRELAY_BENCH_UDP_MODE")
 	if role == "" {
 		t.Skip("benchmark fixture")
 	}

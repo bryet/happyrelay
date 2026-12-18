@@ -6,8 +6,8 @@ async function main(){
  try{
   const commit=cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
   const baseline=await readHosts(),network=await nic.capture();assert.equal(nic.changes(network,network).length,0);
-  const artifacts=Object.fromEntries(['master_linux','master.exe','node_linux','node.exe'].map(n=>[n,sha(path.join(root,'release/bin',n))]));
-  for(const h of baseline){assert(!h.running_review_units.length&&!h.review_firewall_tables.length,'Unexpected active test resources');if(h.role!=='client')assert(h.active&&h.sha256===artifacts[h.role==='master'?'master_linux':'node_linux'],'Running binary differs from local release')}
+  const artifacts=Object.fromEntries(['master_linux_amd64','master.exe','node_linux_amd64','node.exe'].map(n=>[n,sha(path.join(root,'release/bin',n))]));
+  for(const h of baseline){assert(!h.running_review_units.length&&!h.review_firewall_tables.length,'Unexpected active test resources');if(h.role!=='client')assert(h.active&&h.sha256===artifacts[h.role==='master'?'master_linux_amd64':'node_linux_amd64'],'Running binary differs from local release')}
   const db=baseline.find(x=>x.role==='master').database;assert.equal(db.review_users+db.review_rules,0);assert.equal(db.pending_inbox,0);
   token=await login();const statuses=[];
   for(const id of [10,20,30]){const s=await request(token,'GET','/admin/devicegroup/'+id+'/rule_status');statuses.push({group:id,desired:s.desired_version,applied:s.applied_version,pending:s.pending,diagnostics_enabled:s.diagnostics?.enabled,boot_id:s.diagnostics?.boot_id,udp_sessions:s.diagnostics?.udp_sessions,udp_buffer_bytes:s.diagnostics?.udp_buffer_bytes});assert(!s.pending&&s.desired_version===s.applied_version,'Rules not converged')}

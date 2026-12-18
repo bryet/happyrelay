@@ -7,19 +7,19 @@ import (
 
 func TestParseNodeCLI_DefaultsAndEnvFallbacks(t *testing.T) {
 	env := map[string]string{
-		"HYPERRELAY_STATE_DIR":             "/opt/hyperrelay/node/data/state",
-		"HYPERRELAY_ALLOW_TARGETS":         "10.0.0.0/8,192.168.1.5/32@3306",
-		"HYPERRELAY_BLOCK_TARGETS":         "198.51.100.0/24",
-		"NYANPASS_TRUST_PRIVATE_NETWORK":   "1",
-		"HYPERRELAY_TUNNEL_POOL_SIZE":      "6",
-		"HYPERRELAY_TLS_SMUX_V2":           "0",
-		"HYPERRELAY_QUIC_UDP_MODE":         "stream",
-		"NYANPASS_RUST_QUIC_BINARY":        "/opt/hyperrelay/node/bin/rust-quic",
-		"HYPERRELAY_NO_PREWARM":            "1",
-		"HYPERRELAY_REMOTE_TERMINAL":       "1",
-		"HYPERRELAY_REMOTE_UPDATE":         "1",
-		"HYPERRELAY_RELEASE_PUBLIC_KEY":    "/opt/hyperrelay/node/keys/custom.pub",
-		"HYPERRELAY_USER_UDP_BUFFER_BYTES": "16777216",
+		"HAPPYRELAY_STATE_DIR":             "/opt/happyrelay/node/data/state",
+		"HAPPYRELAY_ALLOW_TARGETS":         "10.0.0.0/8,192.168.1.5/32@3306",
+		"HAPPYRELAY_BLOCK_TARGETS":         "198.51.100.0/24",
+		"HAPPYRELAY_TRUST_PRIVATE_NETWORK": "1",
+		"HAPPYRELAY_TUNNEL_POOL_SIZE":      "6",
+		"HAPPYRELAY_TLS_SMUX_V2":           "0",
+		"HAPPYRELAY_QUIC_UDP_MODE":         "stream",
+		"HAPPYRELAY_RUST_QUIC_BINARY":      "/opt/happyrelay/node/bin/rust-quic",
+		"HAPPYRELAY_NO_PREWARM":            "1",
+		"HAPPYRELAY_REMOTE_TERMINAL":       "1",
+		"HAPPYRELAY_REMOTE_UPDATE":         "1",
+		"HAPPYRELAY_RELEASE_PUBLIC_KEY":    "/opt/happyrelay/node/keys/custom.pub",
+		"HAPPYRELAY_USER_UDP_BUFFER_BYTES": "16777216",
 	}
 	parsed, err := parseNodeCLI([]string{"-t", "tok-123", "-u", "https://panel.example.com", "-o"}, func(k string) string { return env[k] })
 	if err != nil {
@@ -32,10 +32,10 @@ func TestParseNodeCLI_DefaultsAndEnvFallbacks(t *testing.T) {
 	if cfg.PoolSize != 6 || cfg.TLSSmuxV2 || !cfg.ForceUDPStream || !cfg.DisablePrewarm || !cfg.TrustPrivateNetwork {
 		t.Fatalf("unexpected transport options: %+v", cfg)
 	}
-	if !cfg.RemoteTerminal || !cfg.RemoteUpdate || cfg.ReleasePublicKey != "/opt/hyperrelay/node/keys/custom.pub" {
+	if !cfg.RemoteTerminal || !cfg.RemoteUpdate || cfg.ReleasePublicKey != "/opt/happyrelay/node/keys/custom.pub" {
 		t.Fatalf("unexpected maintenance options: %+v", cfg)
 	}
-	if parsed.rustQUICBinary != "/opt/hyperrelay/node/bin/rust-quic" || cfg.UserUDPBufferBytes != 16777216 {
+	if parsed.rustQUICBinary != "/opt/happyrelay/node/bin/rust-quic" || cfg.UserUDPBufferBytes != 16777216 {
 		t.Fatalf("unexpected binary/buffer options: rust=%q udp=%d", parsed.rustQUICBinary, cfg.UserUDPBufferBytes)
 	}
 	ctx := context.Background()
@@ -52,8 +52,8 @@ func TestParseNodeCLI_DefaultsAndEnvFallbacks(t *testing.T) {
 
 func TestParseNodeCLI_ExplicitFlagsOverrideEnvAndValidate(t *testing.T) {
 	env := map[string]string{
-		"HYPERRELAY_TLS_SMUX_V2":   "0",
-		"HYPERRELAY_QUIC_UDP_MODE": "stream",
+		"HAPPYRELAY_TLS_SMUX_V2":   "0",
+		"HAPPYRELAY_QUIC_UDP_MODE": "stream",
 	}
 	parsed, err := parseNodeCLI([]string{
 		"-t", "tok-abc",
@@ -96,5 +96,22 @@ func TestParseNodeCLI_ExplicitFlagsOverrideEnvAndValidate(t *testing.T) {
 		if _, err := parseNodeCLI(bad, nil); err == nil {
 			t.Fatalf("expected error for invalid args %v", bad)
 		}
+	}
+}
+
+func TestParseNodeCLIReadsOnlyHappyrelaySettings(t *testing.T) {
+	env := map[string]string{
+		"HYPERRELAY_STATE_DIR":           "/old/state",
+		"HYPERRELAY_REMOTE_UPDATE":       "1",
+		"HYPERRELAY_RELEASE_PUBLIC_KEY":  "/old/key.pub",
+		"NYANPASS_TRUST_PRIVATE_NETWORK": "1",
+		"NYANPASS_RUST_QUIC_BINARY":      "/old/worker",
+	}
+	parsed, err := parseNodeCLI([]string{"-t", "test-token", "-u", "https://panel.example.com"}, func(key string) string { return env[key] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.cfg.StateDir != "" || parsed.cfg.RemoteUpdate || parsed.cfg.TrustPrivateNetwork || parsed.rustQUICBinary != "" || parsed.cfg.ReleasePublicKey != "/opt/happyrelay/node/keys/release-signing.pub" {
+		t.Fatal("old environment settings were adopted")
 	}
 }

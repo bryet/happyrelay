@@ -28,7 +28,7 @@ function post(url, body, token) {
 async function main() {
   const loginRes = await post('http://192.168.0.194:18888/api/v1/auth/login', {
     username: 'admin',
-    password: (process.env.NYANPASS_REVIEW_ADMIN_PASSWORD || "")
+    password: (process.env.HAPPYRELAY_REVIEW_ADMIN_PASSWORD || "")
   }, '');
   const token = loginRes.body.data;
   console.log('Admin token:', token);

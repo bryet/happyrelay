@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"time"
 
-	"hyperrelay/internal/master/middleware"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/master/model"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"

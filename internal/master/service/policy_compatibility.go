@@ -1,6 +1,6 @@
 package service
 
-import "hyperrelay/pkg/protocol"
+import "happyrelay/pkg/protocol"
 
 func rulesForOutboundVersion(items []protocol.RuleItem, version int) []protocol.RuleItem {
 	if version >= 1 {

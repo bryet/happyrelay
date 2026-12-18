@@ -1,8 +1,8 @@
 """Exercise the deployed CLI and an accidental empty namespace on original VM1."""
 import hashlib,json,os,pathlib,shutil,subprocess,sys,time
 root=pathlib.Path(sys.argv[1]);binary=pathlib.Path(sys.argv[2])
-assert root.parent==pathlib.Path('/opt/hyperrelay/review-tests/RF07')
-assert binary==pathlib.Path('/opt/hyperrelay/node/bin/node')
+assert root.parent==pathlib.Path('/opt/happyrelay/review-tests/RF07')
+assert binary==pathlib.Path('/opt/happyrelay/node/bin/node')
 fixture=root/'migration-fixture';fixture.mkdir(mode=0o700)
 source,target=fixture/'old',fixture/'new';source.mkdir(mode=0o700)
 state={'stream':'a'*32,'sequence':1,'pending':{'stream':'a'*32,'sequence':1,'stats':[{'rule_id':1,'bytes':100}]},'backlog':{'2':23}}

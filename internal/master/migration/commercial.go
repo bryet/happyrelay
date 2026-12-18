@@ -14,7 +14,7 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-	"hyperrelay/internal/master/model"
+	"happyrelay/internal/master/model"
 )
 
 const Version = "noncommercial-v1"

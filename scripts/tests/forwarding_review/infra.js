@@ -12,8 +12,8 @@ function config(host) {
   const row = doc.split(/\r?\n/).find(line => line.startsWith('|') && line.includes('`' + host + '`'));
   if (!row) throw new Error('Missing documented SSH configuration for ' + host);
   const columns = row.split('|').map(s => s.replace(/`/g, '').trim());
-  const hostPassword = host === hosts.master ? process.env.NYANPASS_MASTER_SSH_PASSWORD : undefined;
-  const password = hostPassword || process.env.NYANPASS_REVIEW_SSH_PASSWORD || columns[8];
+  const hostPassword = host === hosts.master ? process.env.HAPPYRELAY_MASTER_SSH_PASSWORD : undefined;
+  const password = hostPassword || process.env.HAPPYRELAY_REVIEW_SSH_PASSWORD || columns[8];
   if (password.startsWith('<')) throw new Error('Set the SSH password environment variable for the test host');
   return { host, port: Number(columns[6]), username: columns[7], password, readyTimeout: 15000,
     keepaliveInterval: 5000, keepaliveCountMax: 3 };

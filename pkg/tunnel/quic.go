@@ -22,15 +22,16 @@ import (
 	"github.com/quic-go/quic-go"
 	"github.com/sirupsen/logrus"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/pool"
-	"hyperrelay/pkg/relay"
-	"hyperrelay/pkg/resource"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/pool"
+	"happyrelay/pkg/relay"
+	"happyrelay/pkg/resource"
 )
 
+// QUIC ALPN values identify the happyrelay protocols.
 const (
-	QuicALPN         = "hyperrelay-quic"
-	QuicFastAuthALPN = "hyperrelay-quic-fastauth"
+	QuicALPN         = "happyrelay-quic"
+	QuicFastAuthALPN = "happyrelay-quic-fastauth"
 )
 
 // GenerateTLSConfig 动态在内存中生成自签 ECDSA TLS 1.3 证书 (零证书文件依赖)
@@ -42,7 +43,7 @@ func GenerateTLSConfig() (*tls.Config, error) {
 
 	template := x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
-		Subject:               pkix.Name{CommonName: "hyperrelay-tunnel"},
+		Subject:               pkix.Name{CommonName: "happyrelay-tunnel"},
 		NotBefore:             time.Now().Add(-1 * time.Hour),
 		NotAfter:              time.Now().Add(10 * 365 * 24 * time.Hour),
 		KeyUsage:              x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,

@@ -2,8 +2,8 @@ package agent
 
 import (
 	"fmt"
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
 )
 
 type userPolicyEntry struct {

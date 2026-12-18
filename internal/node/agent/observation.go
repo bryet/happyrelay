@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/probe"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/probe"
+	"happyrelay/pkg/protocol"
 )
 
 const observationInterval = 3 * time.Second

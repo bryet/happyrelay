@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/forwarder"
+	"happyrelay/internal/master/model"
+	"happyrelay/pkg/forwarder"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"

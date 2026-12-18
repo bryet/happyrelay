@@ -6,9 +6,9 @@ import (
 	"net"
 	"time"
 
-	"hyperrelay/pkg/forwarder"
-	"hyperrelay/pkg/lifecycle"
-	"hyperrelay/pkg/protocol"
+	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/lifecycle"
+	"happyrelay/pkg/protocol"
 )
 
 type outboundRuntime struct {

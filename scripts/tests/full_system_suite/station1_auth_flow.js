@@ -30,7 +30,7 @@ async function runStation1Test() {
   await fetch(`${BASE_URL}/api/v1/admin/kv/site_info`, {
     method: 'PUT',
     headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value: JSON.stringify({ title: 'HyperRelay', allow_register: false }) })
+    body: JSON.stringify({ value: JSON.stringify({ title: 'happyrelay', allow_register: false }) })
   });
 
   const testUserA = `s1_user_${Date.now().toString().slice(-6)}`;
@@ -51,7 +51,7 @@ async function runStation1Test() {
   await fetch(`${BASE_URL}/api/v1/admin/kv/site_info`, {
     method: 'PUT',
     headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value: JSON.stringify({ title: 'HyperRelay', allow_register: true }) })
+    body: JSON.stringify({ value: JSON.stringify({ title: 'happyrelay', allow_register: true }) })
   });
 
   const regOkRes = await fetch(`${BASE_URL}/api/v1/auth/register`, {
@@ -210,10 +210,10 @@ async function runStation1Test() {
   await page.type('input[name="username"]', testUserA);
   await page.type('input[name="password"]', 'Password123!');
   await page.click('button[type="submit"]');
-  await page.waitForFunction(() => !!sessionStorage.getItem('hyperrelay.console.session'), { timeout: 10000 });
+  await page.waitForFunction(() => !!sessionStorage.getItem('happyrelay.console.session'), { timeout: 10000 });
   await sleep(1000);
 
-  const storedToken = await page.evaluate(() => sessionStorage.getItem('hyperrelay.console.session'));
+  const storedToken = await page.evaluate(() => sessionStorage.getItem('happyrelay.console.session'));
   if (storedToken) {
     record('UI Login Form E2E', 'Web UI (/#/login)', 'Browser LocalStorage & Navigation', 'PASS', 'UI form submitted, stored token and transitioned state');
   } else {

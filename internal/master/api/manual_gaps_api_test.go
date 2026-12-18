@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"hyperrelay/internal/master/config"
+	"happyrelay/internal/master/config"
 
 	"net/http"
 	"net/http/httptest"
@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"hyperrelay/internal/master/model"
-	"hyperrelay/internal/master/service"
-	"hyperrelay/pkg/cache"
+	"happyrelay/internal/master/model"
+	"happyrelay/internal/master/service"
+	"happyrelay/pkg/cache"
 
 	"github.com/gin-gonic/gin"
 	"github.com/wenlng/go-captcha/captcha"
@@ -174,7 +174,7 @@ func TestManualGapsAPI_TelegramBotPublicHandleRedaction(t *testing.T) {
 		"enable": true,
 		"token": "123456:SECRET_TOKEN_DO_NOT_LEAK",
 		"webhook_secret": "supersecretwebhookvalue1234567890",
-		"bot_username": "https://t.me/OurHyperRelayBot?start=1"
+		"bot_username": "https://t.me/OurhappyrelayBot?start=1"
 	}`)); err != nil {
 		t.Fatalf("PutKV telegram-bot-config failed: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestManualGapsAPI_TelegramBotPublicHandleRedaction(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.Data), &pub); err != nil {
 		t.Fatalf("invalid nested json: %q err=%v", out.Data, err)
 	}
-	if !pub.Enable || pub.BotUsername != "OurHyperRelayBot" {
+	if !pub.Enable || pub.BotUsername != "OurhappyrelayBot" {
 		t.Fatalf("unexpected public bot info: %+v", pub)
 	}
 }

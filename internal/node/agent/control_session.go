@@ -10,15 +10,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
-	"hyperrelay/pkg/wsutil"
+	"happyrelay/pkg/diagnostics"
+	"happyrelay/pkg/protocol"
+	"happyrelay/pkg/wsutil"
 
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"
@@ -271,14 +270,6 @@ func (a *Agent) ensureTrafficJournal() (bool, error) {
 	dir, err := groupTrafficDirectory(a.cfg, groupID)
 	if err != nil {
 		return false, err
-	}
-	adoptLegacyGroupDirectory(filepath.Dir(dir), a.cfg.MasterURL, groupID, dir)
-	if a.cfg.StateDir == "" && runtime.GOOS != "windows" {
-		// Retire previous default journals through the existing fenced transfer;
-		// never replace pending batches with an empty state at the new location.
-		for _, base := range []string{"/var/lib/hyperrelay", "/var/lib/hyperrelay/state"} {
-			adoptLegacyGroupDirectory(base, a.cfg.MasterURL, groupID, dir)
-		}
 	}
 	j, err := openTrafficJournal(dir)
 	if err != nil {
