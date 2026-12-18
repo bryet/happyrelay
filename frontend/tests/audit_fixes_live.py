@@ -190,12 +190,14 @@ def cross_user():
 
 def device_fields():
     visit(admin, '/admin/device_group', '设备组管理')
+    c.click('隧道出口')
     c.row_action(exit_second['name'], '编辑')
     c.field('admin_protocol', 'quic')
     c.elements(f'dialog input[name=allowed_in][value="{entry["id"]}"]')[0].click()
     c.confirm()
     saved = device(exit_second['id'])
     assert str(saved['allowed_in']) == str(entry['id']) and saved['display_protocol'] == 'quic'
+    c.click('隧道入口')
     c.row_action(entry['name'], '编辑')
     c.field('direct_policy', 2)
     c.elements(f'dialog input[name=enable_for_gid][value="{user_group}"]')[0].click()
@@ -204,22 +206,6 @@ def device_fields():
     saved = device(entry['id'])
     config = json.loads(saved['config']) if isinstance(saved['config'], str) else saved['config']
     assert config['direct_policy'] == 2 and str(saved['allowed_out']) == str(exit_second['id']) and str(saved['enable_for_gid']) == str(user_group)
-    c.click('新建设备组')
-    c.field('name', prefix + '-chain')
-    c.field('type', 'DeviceGroupType_ChainOutbound')
-    for index, node in enumerate((exit_first, exit_second), 1):
-        c.click('添加链路节点', 'dialog[open]')
-        c.select(f'dialog fieldset > div:nth-of-type({index}) select[name=chain_gid]', node['id'])
-    c.select('dialog select[name=chain_mux]', 'true')
-    c.click('下移', 'dialog[open]')
-    c.confirm()
-    saved = next(row for row in data('/admin/devicegroup') if row['name'] == prefix + '-chain')
-    config = json.loads(saved['config']) if isinstance(saved['config'], str) else saved['config']
-    assert config['chain'] == [{'gid': exit_second['id'], 'mux': False}, {'gid': exit_first['id'], 'mux': True}]
-    c.reload_page('设备组管理')
-    c.row_action(saved['name'], '编辑')
-    assert [int(x.get_attribute('value')) for x in c.elements('dialog select[name=chain_gid]')] == [exit_second['id'], exit_first['id']]
-    c.click('关闭', 'dialog[open]')
 
 
 def notifications_and_probe():

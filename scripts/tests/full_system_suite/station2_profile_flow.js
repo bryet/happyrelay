@@ -58,7 +58,7 @@ async function runStation2Test() {
     body: JSON.stringify({ column: 'auto_renew', value: true })
   });
   const toggleData = await toggleRes.json();
-  const dbCheckRenew = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT auto_renew FROM users WHERE id=${userAId}').fetchone())"`);
+  const dbCheckRenew = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT auto_renew FROM users WHERE id=${userAId}').fetchone())"`);
   if (toggleData.code === 0 && dbCheckRenew.stdout.includes('1')) {
     record('auto_renew=true', 'Profile UI Toggle', 'DB users.auto_renew', 'PASS', 'User auto_renew updated to 1 in DB');
   } else {
@@ -124,7 +124,7 @@ async function runStation2Test() {
   if (regBData.code !== 0) throw new Error(`Invitee register failed: ${JSON.stringify(regBData)}`);
 
   // Verify in DB that User B's inviter is User A's ID
-  const dbCheckInviter = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT id, inviter FROM users WHERE username=\\\"${userBName}\\\"').fetchone())"`);
+  const dbCheckInviter = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT id, inviter FROM users WHERE username=\\\"${userBName}\\\"').fetchone())"`);
   console.log('User B DB check:', dbCheckInviter.stdout.trim());
   if (dbCheckInviter.stdout.includes(String(userAId))) {
     record('Invite Code Registration', 'User A invite_code', 'User B users.inviter relation', 'PASS', `User B correctly linked to inviter ID ${userAId}`);
@@ -151,9 +151,9 @@ async function runStation2Test() {
   console.log('Transfer result:', transferData);
 
   // Check User A's new balances in DB
-  const dbCheckBalance = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT balance, aff_balance FROM users WHERE id=${userAId}').fetchone())"`);
+  const dbCheckBalance = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT balance, aff_balance FROM users WHERE id=${userAId}').fetchone())"`);
   console.log('User A balances after transfer:', dbCheckBalance.stdout.trim());
-  const dbCheckAffLog = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT type, amount, message FROM affiliate_logs WHERE uid=${userAId} ORDER BY id DESC LIMIT 1').fetchone())"`);
+  const dbCheckAffLog = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT type, amount, message FROM affiliate_logs WHERE uid=${userAId} ORDER BY id DESC LIMIT 1').fetchone())"`);
   console.log('Affiliate Log written:', dbCheckAffLog.stdout.trim());
 
   if (dbCheckBalance.stdout.includes('60.00') && dbCheckBalance.stdout.includes('0.00') && dbCheckAffLog.stdout.includes('AffiliateLogType_Deposit')) {

@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"hyperrelay/internal/master/config"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"hyperrelay/internal/master/model"
@@ -13,6 +15,9 @@ import (
 )
 
 func setupDeviceGroupTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "device_group_service_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
@@ -44,8 +49,7 @@ func TestDeviceGroupService_CreateAndUpdate(t *testing.T) {
 	group := &model.DeviceGroup{
 		Name:      "Inbound-Node-1",
 		Type:      model.DGTypeInbound,
-		PortRange: "10000-20000",
-		Ratio:     "1.50",
+		PortRange: "10000-20000", AccessMode: "shared",
 	}
 	created, err := svc.CreateDeviceGroup(ctx, admin, group, 0, false)
 	if err != nil {
@@ -59,14 +63,14 @@ func TestDeviceGroupService_CreateAndUpdate(t *testing.T) {
 	}
 
 	// 2. 空名称创建校验
-	emptyGroup := &model.DeviceGroup{Name: "   "}
+	emptyGroup := &model.DeviceGroup{Name: "   ", AccessMode: "shared"}
 	if _, err := svc.CreateDeviceGroup(ctx, admin, emptyGroup, 0, false); err != ErrDeviceGroupNameEmpty {
 		t.Fatalf("expected ErrDeviceGroupNameEmpty, got %v", err)
 	}
 
 	// 3. 用户创建单端隧道
 	singleTunnel := &model.DeviceGroup{
-		Name: "My-Private-Exit",
+		Name: "My-Private-Exit", AccessMode: "shared",
 	}
 	userCreated, err := svc.CreateDeviceGroup(ctx, user, singleTunnel, 12, true)
 	if err != nil {
@@ -89,15 +93,15 @@ func TestDeviceGroupService_CreateAndUpdate(t *testing.T) {
 	nameRenamed := "Inbound-Node-1-Renamed"
 	allowedOutStr := "1,2"
 	updates := DeviceGroupUpdateRequest{
-		Name:       &nameRenamed,
-		Ratio:      "2.00",
+		Name: &nameRenamed,
+
 		AllowedOut: &allowedOutStr,
 	}
 	updated, err := svc.UpdateDeviceGroup(ctx, admin, int(created.ID), updates)
 	if err != nil {
 		t.Fatalf("UpdateDeviceGroup failed: %v", err)
 	}
-	if updated.Name != "Inbound-Node-1-Renamed" || updated.Ratio != "2.00" {
+	if updated.Name != "Inbound-Node-1-Renamed" {
 		t.Fatalf("unexpected updated fields: %+v", updated)
 	}
 
@@ -111,17 +115,17 @@ func TestDeviceGroupService_SingleTunnelPolicy(t *testing.T) {
 	db := setupDeviceGroupTestDB(t)
 	ctx := context.Background()
 	config := DefaultConfigService
-	DefaultConfigService = &configService{cache: make(map[string]string)}
+	DefaultConfigService = &configService{}
 	t.Cleanup(func() { DefaultConfigService = config })
 	user := model.User{Username: "single_tunnel_policy"}
 	if err := db.Create(&user).Error; err != nil {
 		t.Fatal(err)
 	}
 	// Older frontends omitted false values from the persisted settings.
-	if err := DefaultConfigService.PutKV(ctx, "site_info", []byte(`{"title":"Site"}`)); err != nil {
+	if err := setDeploymentConfig(ctx, "site_info", []byte(`{"title":"Site"}`)); err != nil {
 		t.Fatal(err)
 	}
-	group := &model.DeviceGroup{Name: "restricted tunnel"}
+	group := &model.DeviceGroup{Name: "restricted tunnel", AccessMode: "shared"}
 	if _, err := DefaultDeviceGroupService.CreateDeviceGroup(ctx, &user, group, 0, true); err != ErrSingleTunnelDisabled {
 		t.Fatalf("expected disabled single tunnel, got %v", err)
 	}
@@ -145,7 +149,7 @@ func TestDeviceGroupService_ResetTokenAndTraffic(t *testing.T) {
 		Name:        "Test-Reset-Group",
 		Type:        model.DGTypeInbound,
 		Token:       "old-token-123456",
-		TrafficUsed: 104857600,
+		TrafficUsed: 104857600, AccessMode: "shared",
 	}
 	db.Create(group)
 
@@ -178,7 +182,7 @@ func TestDeviceGroupService_ResetTokenAndTraffic(t *testing.T) {
 		t.Fatalf("DeleteDeviceGroups failed: %v", err)
 	}
 	var count int64
-	db.Model(&model.DeviceGroup{}).Where("id = ?", group.ID).Count(&count)
+	db.Model(&model.DeviceGroup{AccessMode: "shared"}).Where("id = ?", group.ID).Count(&count)
 	if count != 0 {
 		t.Fatalf("expected group deleted, count = %d", count)
 	}
@@ -189,9 +193,9 @@ func TestDeviceGroupService_ListDeviceGroups(t *testing.T) {
 	ctx := context.Background()
 	svc := DefaultDeviceGroupService
 
-	admin := &model.User{Username: "admin_list", Admin: true, GroupID: 1}
-	userA := &model.User{Username: "user_a", Admin: false, GroupID: 1}
-	userB := &model.User{Username: "user_b", Admin: false, GroupID: 2}
+	admin := &model.User{Username: "admin_list", Admin: true}
+	userA := &model.User{Username: "user_a", Admin: false}
+	userB := &model.User{Username: "user_b", Admin: false}
 	db.Create(admin)
 	db.Create(userA)
 	db.Create(userB)
@@ -203,32 +207,41 @@ func TestDeviceGroupService_ListDeviceGroups(t *testing.T) {
 		UID:       int64(admin.ID),
 		Token:     "tok-1",
 		Config:    `{"direct_policy":1,"outbound_config":"socks5://fixture@localhost:1080","internal_secret":"private"}`,
-		ShowOrder: 1,
+		ShowOrder: 1, AccessMode:
+
+		// 2. 隐藏节点 (hide_status = 2)
+		"shared",
 	}
-	// 2. 隐藏节点 (hide_status = 2)
+
 	dg2 := &model.DeviceGroup{
 		Name:       "Secret Node",
 		Type:       model.DGTypeInbound,
 		HideStatus: 2,
 		Token:      "tok-2",
-		ShowOrder:  2,
+		ShowOrder:  2, AccessMode:
+
+		// 3. 用户组 2 专属出口 (enable_for_gid = "2")
+		"shared",
 	}
-	// 3. 用户组 2 专属出口 (enable_for_gid = "2")
+
 	dg3 := &model.DeviceGroup{
-		Name:         "VIP Group 2 Outbound",
-		Type:         model.DGTypeOutboundBySite,
-		EnableForGID: "2",
-		Token:        "tok-3",
-		ShowOrder:    3,
+		Name: "VIP Group 2 Outbound",
+		Type: model.DGTypeOutboundBySite,
+
+		Token:     "tok-3",
+		ShowOrder: 3, AccessMode:
+
+		// 4. 用户 A 的私有单端隧道
+		"restricted", AllowedUserIDs: strconv.FormatUint(uint64(userB.ID), 10),
 	}
-	// 4. 用户 A 的私有单端隧道
+
 	dg4 := &model.DeviceGroup{
 		Name:      "User A Private Exit",
 		Type:      model.DGTypeOutboundByUser,
 		UID:       int64(userA.ID),
 		Token:     "tok-4",
 		Config:    `{"outbound_config":"socks5://owner@localhost:1080"}`,
-		ShowOrder: 4,
+		ShowOrder: 4, AccessMode: "shared",
 	}
 
 	db.Create(dg1)

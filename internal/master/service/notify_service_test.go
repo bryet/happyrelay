@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"hyperrelay/internal/master/config"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,9 @@ import (
 )
 
 func setupNotifyTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "notify_service_test.db")
 	db, err := model.InitDB(dbPath, false)
 	if err != nil {
@@ -37,8 +41,8 @@ func TestNotifyService_NotificationSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings := []model.UserNotificationSetting{
-		{MsgType: "order_paid", Channel: 1, Mode: 1, List: "all"},
-		{MsgType: "node_offline", Channel: 2, Mode: 0, List: "admin"},
+		{MsgType: "device_offline", Channel: 1, Mode: 1, List: "all"},
+		{MsgType: "updown", Channel: 2, Mode: 0, List: "admin"},
 	}
 	if err := DefaultNotifyService.SaveNotificationSettings(ctx, user.ID, settings); err != nil {
 		t.Fatal(err)
@@ -76,7 +80,7 @@ func TestNotifyService_TelegramBinding(t *testing.T) {
 
 	// 2. 配置 Telegram Bot 开启 Webhook
 	tgConfig := `{"enable": true, "token": "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11", "webhook_secret": "custom_webhook_secret_12345678901234"}`
-	db.Create(&model.KV{Key: TelegramBotConfigKey, Value: tgConfig})
+	setDeploymentConfig(ctx, TelegramBotConfigKey, []byte(tgConfig))
 
 	// 3. 生成绑定挑战指令
 	msg, err := svc.RequestTelegramBind(ctx, user.ID, false)

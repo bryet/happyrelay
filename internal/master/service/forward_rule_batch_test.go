@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hyperrelay/internal/master/config"
 	"path/filepath"
 	"testing"
 
@@ -14,6 +15,9 @@ import (
 )
 
 func setupBatchTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "forward_rule_batch_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
@@ -36,8 +40,8 @@ func TestForwardRuleService_SingleAndBatchPortHandling(t *testing.T) {
 	ctx := context.Background()
 	svc := DefaultForwardRuleService
 	user := model.User{Username: "port_tester"}
-	in := model.DeviceGroup{Name: "Entry", Type: model.DGTypeInbound, PortRange: "20000-20002"}
-	out := model.DeviceGroup{Name: "Exit", Type: model.DGTypeOutboundBySite}
+	in := model.DeviceGroup{Name: "Entry", Type: model.DGTypeInbound, PortRange: "20000-20002", AccessMode: "shared"}
+	out := model.DeviceGroup{Name: "Exit", Type: model.DGTypeOutboundBySite, AccessMode: "shared"}
 	for _, row := range []interface{}{&user, &in, &out} {
 		if err := db.Create(row).Error; err != nil {
 			t.Fatal(err)
@@ -86,12 +90,12 @@ func TestForwardRuleService_BatchOperations(t *testing.T) {
 		Name:      "Inbound Group",
 		Type:      model.DGTypeInbound,
 		PortRange: "10000-20000",
-		Token:     "tok-in-batch",
+		Token:     "tok-in-batch", AccessMode: "shared",
 	}
 	outDG := &model.DeviceGroup{
 		Name:  "Outbound Group",
 		Type:  model.DGTypeOutboundBySite,
-		Token: "tok-out-batch",
+		Token: "tok-out-batch", AccessMode: "shared",
 	}
 	db.Create(inDG)
 	db.Create(outDG)
@@ -201,9 +205,9 @@ func TestForwardRuleService_BatchUpdateValidations(t *testing.T) {
 func TestForwardRuleService_BatchRoutePolicyIsAtomic(t *testing.T) {
 	db := setupBatchTestDB(t)
 	ctx := context.Background()
-	user := model.User{Username: "route-policy", GroupID: 2}
-	in := model.DeviceGroup{Name: "entry", Type: model.DGTypeInbound}
-	out := model.DeviceGroup{Name: "exit", Type: model.DGTypeOutboundBySite}
+	user := model.User{Username: "route-policy"}
+	in := model.DeviceGroup{Name: "entry", Type: model.DGTypeInbound, AccessMode: "shared"}
+	out := model.DeviceGroup{Name: "exit", Type: model.DGTypeOutboundBySite, AccessMode: "shared"}
 	for _, row := range []any{&user, &in, &out} {
 		if err := db.Create(row).Error; err != nil {
 			t.Fatal(err)

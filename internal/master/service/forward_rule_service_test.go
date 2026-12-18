@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"hyperrelay/internal/master/config"
 	"path/filepath"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 )
 
 func setupForwardRuleTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "forward_rule_service_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
@@ -77,7 +81,7 @@ func TestForwardRuleService_ValidateSingleTunnelAccess(t *testing.T) {
 	tunnelA := &model.DeviceGroup{
 		Name: "Tunnel-A",
 		Type: model.DGTypeOutboundByUser,
-		UID:  int64(userA.ID),
+		UID:  int64(userA.ID), AccessMode: "shared",
 	}
 	db.Create(tunnelA)
 
@@ -105,25 +109,18 @@ func TestForwardRuleService_CreateAndUpdateRule(t *testing.T) {
 	user := &model.User{
 		Username: "test_forward_user",
 		Admin:    false,
-		PlanID:   1,
 	}
 	db.Create(user)
-	plan := &model.Plan{
-		Name:     "Pro Plan",
-		MaxRules: 10,
-	}
-	db.Create(plan)
-
 	// 创建一个入口设备组和一个出口设备组
 	inGroup := &model.DeviceGroup{
 		Name:      "EntryGroup",
 		Type:      model.DGTypeInbound,
-		PortRange: "20000-20002",
+		PortRange: "20000-20002", AccessMode: "shared",
 	}
 	db.Create(inGroup)
 	outGroup := &model.DeviceGroup{
 		Name: "ExitGroup",
-		Type: model.DGTypeOutboundBySite,
+		Type: model.DGTypeOutboundBySite, AccessMode: "shared",
 	}
 	db.Create(outGroup)
 

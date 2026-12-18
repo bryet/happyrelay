@@ -1,5 +1,7 @@
 # 新版控制台回归结果
 
+> 历史版本证据。已退役功能及旧页面/Station 数量不代表当前版本通过；当前验证见 [去商业化报告](../../docs/COMMERCIAL_FEATURE_REMOVAL_REPORT.md)。
+
 2026-11-25 在 Linux 上测试。浏览器使用 Chromium，Master 使用独立 SQLite 数据库并监听回环地址。
 
 | 验证 | 结果 |

@@ -273,6 +273,13 @@ func (a *Agent) ensureTrafficJournal() (bool, error) {
 		return false, err
 	}
 	adoptLegacyGroupDirectory(filepath.Dir(dir), a.cfg.MasterURL, groupID, dir)
+	if a.cfg.StateDir == "" && runtime.GOOS != "windows" {
+		// Retire previous default journals through the existing fenced transfer;
+		// never replace pending batches with an empty state at the new location.
+		for _, base := range []string{"/var/lib/hyperrelay", "/var/lib/hyperrelay/state"} {
+			adoptLegacyGroupDirectory(base, a.cfg.MasterURL, groupID, dir)
+		}
+	}
 	j, err := openTrafficJournal(dir)
 	if err != nil {
 		return false, err

@@ -1,26 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  Activity, ArrowDown, ArrowUp, ArrowUpCircle, Ellipsis, Info,
-  Pencil, Plus, Rocket, RotateCcw, SlidersHorizontal, StickyNote, TerminalSquare, Trash2, Unplug,
-} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpCircle, Ellipsis, Info, Pencil, Plus, Rocket, RotateCcw, SlidersHorizontal, StickyNote, TerminalSquare, Trash2, Unplug } from 'lucide-react'
 import { errorText, request, SessionExpired } from './api'
-import {
-  bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Metrics, numeric, object, PageTitle, string, useOperations, useResource,
-  type Column, type Context, type Field, type Row,
-} from './PageParts'
-import { useFolders } from './FolderActions'
+import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Metrics, numeric, object, PageTitle, string, useOperations, useResource, type Column, type Context, type Field, type Row } from './PageParts'
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
+import { nodeType, nodeTypeLabel, nodeTypes } from './NodeTypes'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
-const types = [
-  { value: 'DeviceGroupType_Inbound', label: '站点入口' },
-  { value: 'DeviceGroupType_OutboundBySite', label: '站点出口' },
-  { value: 'DeviceGroupType_OutboundByUser', label: '单端隧道' },
-  { value: 'DeviceGroupType_ChainOutbound', label: '链式出口' },
-  { value: 'DeviceGroupType_AgentOnly', label: '仅监控' },
-]
-const typeLabel = (value: unknown) => types.find(type => type.value === value)?.label || string(value, '—')
 const name: Field = { key: 'name', label: '名称', required: true }
 const config: Field = { key: 'config', label: '高级配置（JSON）', type: 'json' }
 const tunnelProtocols = [
@@ -43,6 +29,7 @@ const shellArg = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'"
 function DeviceSetup({ row, context, close }: { row: Row; context: Context; close: () => void }) {
   const [dist, setDist] = useState<Row>({})
   const [showConfig, setShowConfig] = useState(false)
+  const [privateTransport, setPrivateTransport] = useState(false)
   const token = string(row.token)
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
@@ -55,13 +42,18 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   }, [])
   const allowTargets = string(row.allow_targets).trim()
   const args = [
-    ...(['DeviceGroupType_Inbound', 'DeviceGroupType_AgentOnly'].includes(string(row.type)) ? [] : ['-o']),
+    ...(row.type === 'DeviceGroupType_Inbound' ? ['--inbound'] : ['-o']),
     '-t', shellArg(token), '-u', shellArg(location.origin),
     ...(allowTargets ? ['--allow-targets', shellArg(allowTargets)] : []),
+    ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
   const script = downloadURL(dist.clientScript) ?? new URL('/download/hyperrelay-install.sh', location.origin)
   const overseas = downloadURL(dist.clientScriptOverseas)
-  const command = (url: URL) => `bash <(curl -fLSs ${shellArg(url.href)}) rel_nodeclient ${args}`
+  const command = (url: URL) => {
+    const protocol = url.protocol === 'https:' ? '=https' : '=http'
+    const tls = url.protocol === 'https:' ? ' --tlsv1.2' : ''
+    return `(mkdir -p /opt/hyperrelay && installer=$(mktemp /opt/hyperrelay/.node-installer.XXXXXXXX) && trap 'rm -f "$installer"' EXIT && curl --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls} --fail --location --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$installer" && bash "$installer" ${args})`
+  }
   const downloads = Object.entries(object(dist.offlinePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
@@ -71,6 +63,11 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     <div className="dialog-body section-stack">
       <h3>{string(row.name)}</h3>
       {allowTargets && <p className="muted">已根据关联规则目标地址自动附加目标白名单：<code>{allowTargets}</code></p>}
+      {location.protocol === 'http:' && <label className="page-actions">
+        <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />
+        允许私网 HTTP 安装（仅限已建立信任的节点）
+      </label>}
+      <p className="muted">安装脚本会自动获取公钥和节点签名并完成验证，无需手动下载。</p>
       <CopyText label="在线安装命令" value={command(script)} multiline />
       {overseas && overseas.href !== script.href && <CopyText label="海外线路安装命令" value={command(overseas)} multiline />}
       {downloads.length > 0 && <>
@@ -78,7 +75,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
         {hasOfflineArchive && <>
           <p className="muted">将对应架构的离线包上传到节点并重命名为 offline.tar.gz，在同一目录执行安装命令。</p>
-          <CopyText label="离线安装命令" value={'work_dir=$(mktemp -d) && tar -xzf offline.tar.gz -C "$work_dir" && bash "$work_dir/offline.sh" ' + args} multiline />
+          <CopyText label="离线安装命令" value={'(mkdir -p /opt/hyperrelay && work_dir=$(mktemp -d /opt/hyperrelay/.node-offline.XXXXXXXX) && trap \'rm -rf "$work_dir"\' EXIT && tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$work_dir" && bash "$work_dir/offline.sh" ' + args + ')'} multiline />
         </>}
       </>}
       <div><button className="button" type="button" aria-expanded={showConfig} onClick={() => setShowConfig(value => !value)}>
@@ -90,67 +87,46 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
 }
 
 export function Devices({ context, admin, user }: { context: Context; admin: boolean; user: Row }) {
-  const [folder, setFolder] = useState('')
+  const [filterType, setFilterType] = useState<string>(nodeTypes[0].value)
   const [setup, setSetup] = useState<Row | null>(null)
   const [more, setMore] = useState<Row | null>(null)
   const [selection, setSelection] = useState<number[]>([])
   const path = admin ? '/admin/devicegroup' : '/user/devicegroup'
-  const groups = useResource<Row[]>(path + (folder ? `?folder_id=${folder}` : ''), context)
-  const allGroups = useResource<Row[]>(admin && folder ? path : null, context)
-  const userGroups = useResource<Row[]>(admin ? '/admin/usergroup' : null, context)
-  const folders = useFolders('/admin/devicegroup/folder', folder, value => { setFolder(value); setSelection([]) }, context, admin)
+  const groups = useResource<Row[]>(path, context)
   const operations = useOperations(context)
   const hasDevicePermission = admin || user.admin === true || user.allow_device === true
   const site = useResource<string>(hasDevicePermission ? null : '/guest/kv/site_info', { ...context, token: '' })
   let siteAllowsCreation = false
   try { siteAllowsCreation = jsonObject(site.data).allow_single_tunnel === true } catch { /* Keep the server's fail-closed default. */ }
   const canCreate = hasDevicePermission || siteAllowsCreation
-  const rows = admin ? groups.data : groups.data?.filter(row => row.type === 'DeviceGroupType_OutboundByUser' && row.uid === user.id)
-  const catalog = admin && folder ? allGroups.data ?? groups.data : groups.data
+  const rows = groups.data?.filter(row => admin ? nodeType(row.type) === filterType : row.type === 'DeviceGroupType_OutboundByUser' && row.uid === user.id)
+  const catalog = groups.data
   const selected = selection.filter(id => rows?.some(row => row.id === id))
-  const note: Field = { key: 'note', label: '备注', type: 'long' }
   const offlineThreshold: Field = { key: 'down_sec', label: '离线阈值（秒）', type: 'number', min: 0, step: 1, fallback: 30 }
   const fields: Field[] = admin ? [
     name,
     { key: 'connect_host', label: '连接地址' }, { key: 'port_range', label: '允许端口范围' },
-    { key: 'ratio', label: '流量倍率', type: 'number', fallback: 1 },
     offlineThreshold,
-    { key: 'hide_status', label: '可见性', type: 'number', fallback: 0, options: [
-      { value: 0, label: '正常显示' }, { value: 1, label: '隐藏于探针' }, { value: 2, label: '全部隐藏' },
-    ] },
-    note,
-  ] : [name, { key: 'connect_host', label: '连接地址' }, offlineThreshold, note]
+  ] : [name, { key: 'connect_host', label: '连接地址' }, offlineThreshold]
   function edit(row?: Row) {
     const otherGroups = (catalog ?? []).filter(group => group.id !== row?.id)
-    const option = (group: Row) => ({ label: `${string(group.name) || '未命名'} (#${string(group.id)})`, value: numeric(group.id) })
-    const accessFields: Field[] = admin ? [
-      { key: 'enable_for_gid', label: '允许的用户组', type: 'multi', options: [
-        { label: '未分组 (#0)', value: 0 }, ...(userGroups.data ?? []).filter(group => group.id !== 0).map(option),
-      ] },
-      { key: 'allowed_out', label: '允许的出口', type: 'multi', options: [
-        { label: '禁止单端', value: '禁止单端' }, ...otherGroups.filter(group => string(group.type).endsWith('Outbound') || string(group.type).includes('OutboundBy')).map(option),
-      ] },
-      { key: 'allowed_in', label: '允许的入口', type: 'multi', options: otherGroups.filter(group => group.type === 'DeviceGroupType_Inbound').map(option) },
-    ] : []
     const backupGroups = (catalog ?? []).filter(group => group.id !== row?.id && ['DeviceGroupType_OutboundBySite', 'DeviceGroupType_OutboundByUser'].includes(string(group.type)))
     const fallbackGroup = numeric(row?.fallback_group)
     const backupOptions = [{ label: '未设置', value: 0 }, ...backupGroups.map(group => ({ label: `${string(group.name)} (#${string(group.id)})`, value: numeric(group.id) }))]
-    if (fallbackGroup && !backupOptions.some(group => group.value === fallbackGroup)) backupOptions.push({ label: `原备用组 #${fallbackGroup}`, value: fallbackGroup })
+    if (fallbackGroup && !backupOptions.some(group => group.value === fallbackGroup)) backupOptions.push({ label: `原备用节点 #${fallbackGroup}`, value: fallbackGroup })
     const protocol = string(row?.display_protocol)
     const protocols = protocol && !tunnelProtocols.some(option => option.value === protocol) ? [...tunnelProtocols, { value: protocol, label: protocol }] : tunnelProtocols
-    operations.open({ title: row ? '编辑设备组' : admin ? '新建设备组' : '新建单端隧道', fields: [
+    operations.open({ title: row ? '编辑节点' : admin ? '添加节点' : '新建单端隧道', fields: [
       ...fields,
-      ...(!admin ? [{ key: 'fallback_group', label: '备用设备组', type: 'number' as const, options: backupOptions, fallback: 0 }] : []),
-      ...accessFields,
+      ...(!admin ? [{ key: 'fallback_group', label: '备用节点', type: 'number' as const, options: backupOptions, fallback: 0 }] : []),
       ...(!admin ? [{ key: 'tunnel_protocol', label: '隧道协议', options: protocols }] : []), config,
     ], initial: { ...row, ...(!admin ? { tunnel_protocol: protocol } : {}) },
-      extraFields: admin ? <DeviceRouteFields current={row} types={types} protocols={tunnelProtocols} groups={otherGroups} /> : undefined,
+      extraFields: admin ? <DeviceRouteFields current={row} initialType={filterType} protocols={tunnelProtocols} groups={otherGroups} /> : undefined,
       readExtra: admin ? (form, values) => readDeviceRoute(form, values, row) : undefined,
       run: async ({ tunnel_protocol, ...data }) => {
         if (string(tunnel_protocol) && tunnel_protocol !== protocol) data.config = { ...jsonObject(data.config), protocol: tunnel_protocol }
         const payload = {
           ...data, ...(!admin ? { type: 'DeviceGroupType_OutboundByUser' } : {}),
-          ...(!row && admin && numeric(folder) ? { folder_id: numeric(folder) } : {}),
         }
         await operations.mutate(row ? `${path}/${row.id}` : path, row ? 'POST' : 'PUT', payload)
         groups.refresh()
@@ -158,72 +134,63 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
     })
   }
   const columns: Column[] = [
-    { key: 'name', label: '设备组' }, { key: 'type', label: '类型', render: row => {
-      if (!admin || row.type !== 'DeviceGroupType_Inbound') return typeLabel(row.type)
-      try {
-        const policy = numeric(jsonObject(row.config).direct_policy)
-        return policy === 2 ? '站点入口 · 强制直出' : policy === 1 ? '站点入口 · 可选直出' : typeLabel(row.type)
-      } catch { return typeLabel(row.type) }
-    } },
+    { key: 'name', label: '节点' }, { key: 'type', label: '类型', render: row => nodeTypeLabel(row.type) },
     { key: 'connect_host', label: '连接地址' }, { key: 'display_protocol', label: '协议', render: row => tunnelProtocols.find(option => option.value === row.display_protocol)?.label ?? (string(row.display_protocol) || '—') },
     { key: 'display_num', label: '在线节点' },
     { key: 'traffic_used', label: '流量', render: row => bytes(row.traffic_used) },
     { key: 'down_sec', label: '离线阈值', render: row => numeric(row.down_sec) > 0 ? `${string(row.down_sec)} 秒` : '—' },
-    { key: 'fallback_group', label: '备用设备组', render: row => string(row.type).startsWith('DeviceGroupType_Outbound') && numeric(row.fallback_group)
-      ? `${string(catalog?.find(group => group.id === row.fallback_group)?.name, '设备组')} (#${string(row.fallback_group)})` : '—' },
-    { key: 'note', label: '备注' },
   ]
   columns.unshift({ key: 'selected', label: '选择', render: row => {
     const id = numeric(row.id)
-    return <input type="checkbox" aria-label={`选择设备组 ${string(row.name)}`} checked={selected.includes(id)} onChange={event => {
+    return <input type="checkbox" aria-label={`选择节点 ${string(row.name)}`} checked={selected.includes(id)} onChange={event => {
       setSelection(event.target.checked ? [...selected, id] : selected.filter(value => value !== id))
     }} />
   } })
   if (admin) {
-    columns.push({ key: 'enable_for_gid', label: '允许的用户组 ID', render: row => string(row.enable_for_gid) || '全部' },
-      { key: 'ratio', label: '流量倍率', render: row => `${string(row.ratio, '1')}×` }, { key: 'show_order', label: '全局排序' })
+    columns.push({ key: 'show_order', label: '全局排序' })
   } else columns.push({ key: 'show_order', label: '排序' })
   function resetTraffic(ids: number[], description: string) {
-    operations.open({ title: '重置设备组流量', description, run: async () => {
+    operations.open({ title: '重置节点流量', description, run: async () => {
       await operations.mutate(`${path}/reset_traffic`, 'POST', { ids })
       setSelection(previous => previous.filter(id => !ids.includes(id)))
       groups.refresh()
     } })
   }
-  return <><PageTitle title={admin ? '设备组管理' : '设备组与单端隧道'}>
-    {canCreate && <button className="button primary" disabled={admin && (!catalog || !userGroups.data)} onClick={() => edit()}><Plus size={17} />{admin ? '新建设备组' : '新建单端隧道'}</button>}
+  return <><PageTitle title={admin ? '节点管理' : '节点与单端隧道'}>
+    {canCreate && <button className="button primary" disabled={admin && !catalog} onClick={() => edit()}><Plus size={17} />{admin ? '添加节点' : '新建单端隧道'}</button>}
   </PageTitle>
-    {admin && <><LoadState {...userGroups} /><LoadState {...allGroups} /></>}
     {setup && <DeviceSetup row={setup} context={context} close={() => setSetup(null)} />}
-    {operations.components}{admin && folders.notices}<LoadState {...groups} />{admin && <><LoadState {...folders} /><LoadState {...allGroups} /></>}
+    {admin && <a className="button" href="#/admin/audit_logs">审计日志</a>}{operations.components}<LoadState {...groups} />
     {site.error && <LoadState {...site} />}
     {rows && <DataTable rows={rows} columns={columns} refresh={groups.refresh}
-      header={<>{admin && <>{folders.selector}{folders.controls}</>}
+      header={<>{admin && <div className="page-actions" role="group" aria-label="按节点类型筛选">
+        {nodeTypes.map(type => <button key={type.value} type="button" className={`button compact${filterType === type.value ? ' primary' : ''}`}
+          aria-pressed={filterType === type.value} onClick={() => { setFilterType(type.value); setSelection([]) }}>{type.label}</button>)}
+      </div>}
         {selected.length > 0 && <>
-          {admin && <button type="button" className="button compact" onClick={() => folders.move(selected, () => { setSelection([]); groups.refresh() })}>批量移动</button>}
-          <button type="button" className="button compact" onClick={() => resetTraffic(selected, `将清零所选 ${selected.length} 个设备组的累计流量。`)}>批量清零流量</button>
+          <button type="button" className="button compact" onClick={() => resetTraffic(selected, `将清零所选 ${selected.length} 个节点的累计流量。`)}>批量清零流量</button>
         </>}
       </>}
       actions={row => {
         const owned = admin || row.uid === user.id
         if (!owned) return null
         return <>
-          <IconAction label="编辑" icon={<Pencil size={16} />} disabled={admin && (!catalog || !userGroups.data)} onClick={() => edit(row)} />
-          {string(row.token) && row.type !== 'DeviceGroupType_ChainOutbound' &&
+          <IconAction label="编辑" icon={<Pencil size={16} />} disabled={admin && !catalog} onClick={() => edit(row)} />
+          {string(row.token) &&
             <IconAction label="部署" icon={<Rocket size={16} />} onClick={() => setSetup(row)} />}
-          <IconAction label="重置令牌" icon={<RotateCcw size={16} />} onClick={() => operations.open({ title: '重置节点令牌', description: '需要用新令牌重新配置该设备组的节点。',
+          <IconAction label="重置令牌" icon={<RotateCcw size={16} />} onClick={() => operations.open({ title: '重置节点令牌', description: '需要用新令牌重新配置该节点。',
             run: async () => {
               const token = await operations.mutate(`${path}/${row.id}/reset_token`, 'POST')
               operations.setResult(<p>新令牌 <code>{string(token)}</code></p>); groups.refresh()
             },
           })} />
-          <IconAction label="更多设备组操作" tooltip="更多操作" icon={<Ellipsis size={16} />} onClick={() => setMore(row)} />
-          <IconAction label="删除" icon={<Trash2 size={16} />} danger onClick={() => operations.open({ title: '删除设备组', description: string(row.name),
+          <IconAction label="更多节点操作" tooltip="更多操作" icon={<Ellipsis size={16} />} onClick={() => setMore(row)} />
+          <IconAction label="删除" icon={<Trash2 size={16} />} danger onClick={() => operations.open({ title: '删除节点', description: string(row.name),
             run: async () => { await operations.mutate(path, 'DELETE', { ids: [row.id] }); groups.refresh() },
           })} />
         </>
       }} />}
-    {more && <Dialog title="设备组操作" busy={false} onClose={() => setMore(null)}>
+    {more && <Dialog title="节点操作" busy={false} onClose={() => setMore(null)}>
       <div className="dialog-body"><p>{string(more.name)}</p><div className="page-actions">
         {more.token != null && more.token !== '' && <button type="button" className="button" onClick={() => {
           const row = more
@@ -239,11 +206,6 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
           <button type="button" className="button" onClick={() => {
             const row = more
             setMore(null)
-            folders.move([numeric(row.id)], groups.refresh)
-          }}>移动文件夹</button>
-          <button type="button" className="button" onClick={() => {
-            const row = more
-            setMore(null)
             operations.open({ title: '查看下发状态', run: async () => {
               const { data } = await request(`/admin/devicegroup/${row.id}/rule_status`, { token: context.token })
               operations.setResult(<pre className="result-text">{JSON.stringify(data, null, 2)}</pre>)
@@ -253,10 +215,10 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
         <button type="button" className="button" onClick={() => {
           const row = more
           setMore(null)
-          operations.open({ title: '调整设备组排序',
+          operations.open({ title: '调整节点排序',
             fields: [{ key: 'show_order', label: '排序值', type: 'number', required: true }], initial: row,
             run: async data => {
-              await operations.mutate(path + '/reorder' + (numeric(folder) ? '?folder_id=' + folder : ''), 'POST',
+              await operations.mutate(path + '/reorder', 'POST',
                 { ids: [row.id], show_order: [data.show_order] }); groups.refresh()
             },
           })
@@ -325,7 +287,7 @@ function NodeDetails({ row, close }: { row: Row; close: () => void }) {
   const load = ['load1', 'load5', 'load15'].map(key => typeof state[key] === 'number' ? numeric(state[key]).toFixed(2) : '—').join(' / ')
   const data: [string, string][] = [
     ['出口 IPv4', string(server.ip4) || '—'], ['出口 IPv6', string(server.ip6) || '—'],
-    ['设备组 ID', string(row.gid ?? row.id, '—')], ['主机名', string(info.hostname) || '—'],
+    ['节点 ID', string(row.gid ?? row.id, '—')], ['主机名', string(info.hostname) || '—'],
     ['节点权重', string(server.weight, '1')],
     ['运行时长', uptime], ['启动时间', date(info.boot_time)], ['最近在线', date(server.last_seen)], ['最近规则同步', date(server.last_sync)],
     ['操作系统', system || '—'], ['架构', string(info.arch) || '—'],
@@ -355,7 +317,6 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   const [selected, setSelected] = useState<string[]>([])
   const [group, setGroup] = useState('')
   const { prefs, update, reset } = useProbePreferences(userId)
-  const adminView = admin && !prefs.userView
   const foreground = prefs.refresh?.foreground ?? 4000
   const background = prefs.refresh?.background ?? 15000
   const pull = compact || prefs.refresh !== null
@@ -480,10 +441,10 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   }
   const columns: Column[] = [
     { key: 'name', label: '节点', render: row => name(row) },
-    { key: 'gType', label: '类型', render: row => typeLabel(row.gType) },
+    { key: 'gType', label: '类型', render: row => nodeTypeLabel(row.gType) },
     { key: 'online', label: '状态', render: row => <span className={`status-badge ${row.online ? 'success' : 'muted'}`}><i />{row.online ? '在线' : '离线'}</span> },
   ]
-  if (adminView && !compact) columns.push(
+  if (admin && !compact) columns.push(
     { key: 'region', label: '地区', render: row => nodeRegion(serverOf(row)) },
     { key: 'cpu', label: 'CPU', render: row => row.online ? `${numeric(object(serverOf(row).system_state).cpu).toFixed(1)}%` : '—' },
     { key: 'mem', label: '内存', render: row => row.online ? bytes(object(serverOf(row).system_state).mem_used) : '—' },
@@ -506,7 +467,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
       return <span className="digits">{connections(state.tcp_conn_count)} / {connections(state.udp_conn_count)}</span>
     } }, { key: 'last_seen', label: '最后在线', render: row => date(serverOf(row).last_seen) },
   )
-  if (adminView) columns.unshift({ key: 'select', label: '选择', render: row => {
+  if (admin) columns.unshift({ key: 'select', label: '选择', render: row => {
     const server = serverOf(row)
     const handle = string(server.handle)
     const checked = targets.includes(handle)
@@ -524,7 +485,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
           <IconAction label="上移" icon={<ArrowUp size={16} />} disabled={row === visibleRows[0]} onClick={() => move(row, -1)} />
           <IconAction label="下移" icon={<ArrowDown size={16} />} disabled={row === visibleRows.at(-1)} onClick={() => move(row, 1)} />
         </>}
-        {adminView && <>
+        {admin && <>
         <IconAction label="详情" icon={<Info size={16} />} onClick={() => setDetails(row.id)} />
         {server.remote_terminal === true && <IconAction label="终端" href={`#/terminal/${handle}`} icon={<TerminalSquare size={16} />} />}
         <IconAction label="更新" tooltip="更新节点" icon={<ArrowUpCircle size={16} />} disabled={server.remote_update !== true} onClick={() => updateNodes([string(server.handle)],
@@ -552,29 +513,28 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   const groups = [...new Map(rows.map(row => [groupId(row), string(row.group_name ?? row.name)])).entries()]
   return <><PageTitle title="节点探针" description={streaming ? '实时更新已连接' : '使用最近一次节点快照'}>
     <a className="button" href={compact ? '#/nodes' : '#/nodes/compact'}>{compact ? '详细视图' : '紧凑视图'}</a>
-    {adminView && <button className="button" disabled={!targets.length} onClick={() => updateNodes(targets, '批量更新节点',
+    {admin && <button className="button" disabled={!targets.length} onClick={() => updateNodes(targets, '批量更新节点',
       `选中的 ${targets.length} 台节点将安装主控发布的签名版本并重启。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>}
-    {adminView && <button className="button" disabled={!eligible.size} onClick={() => updateNodes([...eligible], '更新所有可升级节点',
+    {admin && <button className="button" disabled={!eligible.size} onClick={() => updateNodes([...eligible], '更新所有可升级节点',
       `逐台提交 ${eligible.size} 个更新请求，结果按节点显示。`, true)}>更新全部可升级节点</button>}
-    {adminView && <button className="button" onClick={() => operations.open({ title: '清理离线节点',
+    {admin && <button className="button" onClick={() => operations.open({ title: '清理离线节点',
       run: async () => { await operations.mutate('/system/node/kick/offline', 'POST'); initial.refresh() },
     })}>清理离线节点</button>}
   </PageTitle>{operations.components}{!live && <LoadState {...initial} />}
-    {adminView && detail && <NodeDetails row={detail} close={() => setDetails(null)} />}
+    {admin && detail && <NodeDetails row={detail} close={() => setDetails(null)} />}
     <Metrics items={[[ '节点总数', rows.length ], [ '在线', online ], [ '离线', rows.length - online ]]} />
     <section className="panel-block section-stack">
       <div className="page-actions">
-        <label className="field">设备组<select value={group} onChange={event => setGroup(event.target.value)}><option value="">全部设备组</option>
+        <label className="field">节点<select value={group} onChange={event => setGroup(event.target.value)}><option value="">全部节点</option>
           {groups.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
         <label className="field">节点排序<select value={prefs.sort} onChange={event => {
           const sort = probeSorts.find(option => option.value === event.target.value)?.value ?? 'default'
           update({ sort })
-        }}>{probeSorts.filter(option => adminView || ['default', 'manual', 'name'].includes(option.value)).map(option =>
+        }}>{probeSorts.filter(option => admin || ['default', 'manual', 'name'].includes(option.value)).map(option =>
           <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <button type="button" className="button" disabled={prefs.sort === 'manual'} onClick={() => update({ descend: !prefs.descend })}>{prefs.descend ? '降序' : '升序'}</button>
         <button type="button" className="button" onClick={() => update({ view: prefs.view === 'table' ? 'cards' : 'table' })}>{prefs.view === 'table' ? '卡片视图' : '表格视图'}</button>
-        {admin && <button type="button" className="button" onClick={() => { setSelected([]); update({ userView: adminView, sort: 'default' }) }}>{adminView ? '切换到用户视角' : '切换到管理员视角'}</button>}
       </div>
       <details><summary>探针偏好</summary><div className="page-actions">
         <button className="button compact" onClick={() => update({ notesFirst: !prefs.notesFirst })}>{prefs.notesFirst ? '使用设备名称作为标题' : '优先显示本地备注'}</button>
@@ -587,7 +547,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
           run: async () => { reset(); setGroup('') },
         })}>重置探针偏好</button>
       </div></details>
-      {adminView && <details><summary>设备组流量汇总</summary><dl className="details">
+      {admin && <details><summary>节点流量汇总</summary><dl className="details">
         {groups.filter(([id]) => !group || id === group).map(([id, label]) => {
           const [down, up] = totals(rows.filter(row => groupId(row) === id))
           return <div className="detail-pair" key={id}><dt>{label}</dt><dd>{bytes(down)}/s 入站 · {bytes(up)}/s 出站</dd></div>
@@ -602,62 +562,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
             <dt>{column.label}</dt><dd>{column.render ? column.render(row) : string(row[column.key], '—')}</dd></div>)}</dl>
           <div className="row-actions">{actions(row)}</div>
         </section>)}</div>{!visibleRows.length && <p className="muted">暂无节点</p>}</div>}
-    {adminView && <p className="muted probe-attribution"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP 地区数据来自 DB-IP</a></p>}
-  </>
-}
-
-export function LookingGlass({ context }: { context: Context }) {
-  const nodes = useResource<Row[]>('/system/node/status', context)
-  const operations = useOperations(context)
-  const groupList = useRef<HTMLDivElement>(null)
-  const members = (row: Row): Row[] => Array.isArray(row.servers) ? row.servers.map(server => ({ ...object(server), online: object(server).online ?? row.online })) : []
-  const online = (nodes.data ?? []).flatMap(members).filter(server => server.online && string(server.handle))
-  function ping(server?: Row) {
-    operations.open({ title: '发起拨测', description: server ? `从「${string(server.name)}」执行 Ping。` : undefined,
-      fields: [
-        ...(!server ? [{ key: 'handle', label: '节点', required: true, options: online.map(item => ({ label: string(item.name), value: string(item.handle) })) }] : []),
-        { key: 'target', label: '目标主机或 IP', required: true },
-      ], run: async data => {
-        const { data: output } = await request<string>('/user/devicegroup/looking_glass', {
-          method: 'POST', body: { ...data, handle: server?.handle ?? data.handle, method: 'ping' }, token: context.token,
-        })
-        operations.setResult(<pre className="result-text">{output}</pre>)
-      },
-    })
-  }
-  function expandGroups(expanded: boolean) {
-    groupList.current?.querySelectorAll('details').forEach(group => { group.open = expanded })
-  }
-  return <><PageTitle title="网络拨测" description="从指定的在线节点执行 Ping。">
-    <button type="button" className="button" onClick={nodes.refresh} disabled={nodes.loading}>刷新节点</button>
-  </PageTitle>
-    {operations.components}<LoadState {...nodes} />
-    <section className="panel-block section-stack">
-      <Activity size={24} className="accent" />
-      <h2>Ping 连通性</h2>
-      {nodes.data && !online.length && <p className="muted">暂无可用的在线节点。</p>}
-      <div className="page-actions"><button className="button primary" disabled={!online.length} onClick={() => ping()}>开始拨测</button>
-        {!!nodes.data?.length && <><button className="button" onClick={() => expandGroups(true)}>展开全部</button>
-          <button className="button" onClick={() => expandGroups(false)}>折叠全部</button></>}
-      </div>
-      <div className="section-stack" ref={groupList}>{nodes.data?.map(group => {
-        const list = members(group)
-        return <details key={string(group.id)} className="probe-group" open>
-          <summary>{string(group.name)} <span className={`status-badge ${group.online ? 'success' : 'muted'}`}>{group.online ? '在线' : '离线'}</span>
-            <span className="muted probe-group-meta">{typeLabel(group.gType ?? group.type)} · {list.filter(server => server.online).length} 台在线</span></summary>
-          <div className="probe-node-list">
-            {list.map((row, index) => <div className="probe-node-row" key={string(row.handle, String(index))}>
-              <span className="probe-node-name">{string(row.name, '—')}</span>
-              <span className="probe-node-status">{row.online ? '在线' : '离线'}</span>
-              <span className="probe-node-action">
-                <IconAction label="Ping" icon={<Activity size={16} />} disabled={!row.online || !string(row.handle)} onClick={() => ping(row)} />
-              </span>
-            </div>)}
-            {!list.length && <div className="probe-node-empty muted">暂无节点</div>}
-          </div>
-        </details>
-      })}</div>
-    </section>
+    {admin && <p className="muted probe-attribution"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP 地区数据来自 DB-IP</a></p>}
   </>
 }
 

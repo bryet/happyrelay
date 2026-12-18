@@ -1,7 +1,6 @@
 package model
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -83,32 +82,37 @@ func TestNestedLimitClearPreservesUnmentionedRouting(t *testing.T) {
 }
 
 func TestDeviceGroup_TypeHelpersAndConfig(t *testing.T) {
-	dgIn := &DeviceGroup{Type: "in"}
+	dgIn := &DeviceGroup{Type: "in", AccessMode: "shared"}
 	if !dgIn.IsInbound() || dgIn.FullType() != DGTypeFullInbound {
 		t.Fatalf("expected inbound dg, got %s", dgIn.FullType())
 	}
 
-	dgUser := &DeviceGroup{Type: "DeviceGroupType_OutboundByUser"}
+	dgUser := &DeviceGroup{Type: "DeviceGroupType_OutboundByUser", AccessMode: "shared"}
 	if !dgUser.IsSingleTunnel() || dgUser.NormalizedType() != DGTypeOutboundByUser {
 		t.Fatalf("expected single tunnel dg")
 	}
 
-	dgChain := &DeviceGroup{
-		Type:   "chain",
-		Config: `{"chain":[{"gid":20,"mux":true},{"gid":30,"mux":false}],"protocol":"quic"}`,
+	dgOut := &DeviceGroup{Type: DGTypeFullOutboundBySite, Config: `{"protocol":"quic"}`, AccessMode: "shared"}
+	if !dgOut.IsOutbound() || dgOut.GetParsedConfig().Protocol != "quic" {
+		t.Fatal("tunnel egress configuration was not preserved")
 	}
-	if !dgChain.IsChain() {
-		t.Fatalf("expected chain dg")
-	}
+}
 
-	parsed := dgChain.GetParsedConfig()
-	if parsed.Protocol != "quic" {
-		t.Fatalf("expected quic protocol, got %s", parsed.Protocol)
+func TestDeviceGroupRejectsUnsupportedTypesAndConfiguration(t *testing.T) {
+	for _, kind := range []string{"chain", "agent", "DeviceGroupType_ChainOutbound", "DeviceGroupType_AgentOnly", "unknown"} {
+		group := DeviceGroup{Type: kind, UID: 1}
+		if group.ValidateConfiguration() == nil || group.IsInbound() || group.IsOutbound() || group.FullType() != "" {
+			t.Fatalf("unsupported type accepted: %s", kind)
+		}
 	}
-	if len(parsed.Chain) != 2 {
-		t.Fatalf("expected 2 hops, got %d", len(parsed.Chain))
-	}
-	if !reflect.DeepEqual(parsed.Chain[0], ChainHopConfig{GID: 20, Mux: true}) {
-		t.Fatalf("unexpected hop 0: %+v", parsed.Chain[0])
+	for _, kind := range []string{DGTypeInbound, DGTypeOutboundBySite, DGTypeOutboundByUser, DGTypeFullInbound, DGTypeFullOutboundBySite, DGTypeFullOutboundByUser} {
+		group := DeviceGroup{Type: kind, Config: `{"protocol":"tls_simple"}`}
+		if err := group.ValidateConfiguration(); err != nil {
+			t.Fatal(kind, err)
+		}
+		group.Config = `{"chain":[]}`
+		if group.ValidateConfiguration() == nil {
+			t.Fatal("retired configuration accepted")
+		}
 	}
 }

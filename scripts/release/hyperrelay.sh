@@ -1,13 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 
-APP_DIR="/opt/hyperrelay"
+ROOT_DIR="/opt/hyperrelay"
+APP_DIR="${ROOT_DIR}/master"
+BIN_DIR="${APP_DIR}/bin"
+SERVICE_DIR="${APP_DIR}/systemd"
 SERVICE_NAME="hyperrelay-master"
-CONFIG_FILE="${APP_DIR}/config.yml"
+CONFIG_FILE="${APP_DIR}/config/config.yml"
 DB_FILE="${APP_DIR}/data/data.db"
-LOG_FILE="${APP_DIR}/master.log"
-PUB_KEY="/etc/hyperrelay/release-signing.pub"
-BACKUP_DIR="/root/hyperrelay-backups"
+LOG_FILE="${APP_DIR}/logs/master.log"
+PUB_KEY="${APP_DIR}/keys/release-signing.pub"
+BACKUP_DIR="${APP_DIR}/backups"
 REPO="burce538/HyperRelay"
 INSTALL_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
@@ -104,36 +107,41 @@ PY
 cmd_backup_cron() {
     require_root
     local sub="${1:-status}"
-    local cron_file="/etc/cron.d/hyperrelay-backup"
+    local timer="${SERVICE_DIR}/hyperrelay-backup.timer"
+    local unit="${SERVICE_DIR}/hyperrelay-backup.service"
     case "$sub" in
         enable)
-            local hour="${2:-3}"
-            local keep="${3:-7}"
-            if ! [[ "$hour" =~ ^[0-9]+$ ]] || [ "$hour" -lt 0 ] || [ "$hour" -gt 23 ]; then
-                echo -e "${RED}错误: 小时参数必须为 0-23${NC}" >&2; exit 1
-            fi
-            if ! [[ "$keep" =~ ^[0-9]+$ ]] || [ "$keep" -lt 1 ] || [ "$keep" -gt 365 ]; then
-                echo -e "${RED}错误: 保留份数必须为 1-365${NC}" >&2; exit 1
-            fi
-            cat > "$cron_file" <<EOF
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 ${hour} * * * root HYPERRELAY_BACKUP_KEEP=${keep} /usr/local/bin/hyperrelay backup >/dev/null 2>&1
+            local hour="${2:-3}" keep="${3:-7}"
+            [[ "$hour" =~ ^[0-9]+$ ]] && [ "$hour" -le 23 ] || { echo "小时必须为 0-23" >&2; exit 1; }
+            [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -ge 1 ] && [ "$keep" -le 365 ] || { echo "保留份数必须为 1-365" >&2; exit 1; }
+            install -d -m 0755 "$SERVICE_DIR"
+            cat > "$unit" <<EOF
+[Unit]
+Description=HyperRelay Master database backup
+[Service]
+Type=oneshot
+Environment=HYPERRELAY_BACKUP_KEEP=${keep}
+ExecStart=${BIN_DIR}/hyperrelay backup
 EOF
-            chmod 0644 "$cron_file"
-            echo -e "${GREEN}已开启每日 ${hour}:00 自动备份，保留最近 ${keep} 份 (${cron_file})${NC}"
+            cat > "$timer" <<EOF
+[Unit]
+Description=Daily HyperRelay Master backup
+[Timer]
+OnCalendar=*-*-* ${hour}:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+            systemctl enable --now "$timer"
+            echo "已启用每日备份: $timer"
             ;;
         disable)
-            rm -f "$cron_file"
-            echo -e "${GREEN}已关闭系统定时备份任务。${NC}"
+            systemctl disable --now hyperrelay-backup.timer 2>/dev/null || true
+            rm -f "$unit" "$timer"
+            systemctl daemon-reload
             ;;
         status|*)
-            if [ -f "$cron_file" ]; then
-                echo -e "${CYAN}=== 定时备份任务已启用 (${cron_file}) ===${NC}"
-                cat "$cron_file"
-            else
-                echo -e "${YELLOW}定时备份任务未启用。启用示例: hyperrelay backup-cron enable 3 7${NC}"
-            fi
+            if [ -f "$timer" ]; then cat "$timer"; else echo "定时备份未启用"; fi
             ;;
     esac
 }
@@ -149,7 +157,7 @@ cmd_reset_pass() {
     if [ -z "$new_pass" ]; then
         new_pass=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 18)
     fi
-    MIGRATE=1 "${APP_DIR}/master" -config "$CONFIG_FILE" -admin-pass "$new_pass"
+    MIGRATE=1 "${BIN_DIR}/master" -config "$CONFIG_FILE" -admin-pass "$new_pass"
     systemctl restart "$SERVICE_NAME"
     echo -e "${GREEN}管理员密码已重置并重启生效！新密码: ${new_pass}${NC}"
 }
@@ -178,7 +186,7 @@ cmd_pubkey() {
     echo -e "${CYAN}=== 节点签名公钥 (${PUB_KEY}) ===${NC}"
     cat "$PUB_KEY"
     echo -e "${CYAN}---------------------------------${NC}"
-    echo "在需要接入的节点服务器上将该公钥保存至 /etc/hyperrelay/release-signing.pub 即可。"
+    echo "在需要接入的节点服务器上将该公钥保存至 /opt/hyperrelay/node/keys/release-signing.pub 即可。"
 }
 
 cmd_log() {
@@ -194,7 +202,7 @@ cmd_uninstall() {
     require_root
     local force="${1:-}"
     if [ "$force" != "--yes" ] && [ "$force" != "-y" ]; then
-        echo -e "${RED}警告: 即将卸载 HyperRelay 主控服务与 /opt/hyperrelay 目录！${NC}"
+        echo -e "${RED}警告: 即将卸载 HyperRelay 主控；节点目录保留！${NC}"
         read -r -p "是否先备份数据库并确认卸载？输入 yes 继续: " confirm || true
         if [ "$confirm" != "yes" ]; then
             echo "已取消卸载。"
@@ -204,14 +212,16 @@ cmd_uninstall() {
     if [ -f "$DB_FILE" ]; then
         cmd_backup || true
     fi
+    systemctl stop hyperrelay-backup.timer hyperrelay-cert-renew.timer hyperrelay-caddy.service 2>/dev/null || true
     systemctl stop "$SERVICE_NAME" 2>/dev/null || true
-    systemctl disable "$SERVICE_NAME" 2>/dev/null || true
+    systemctl disable "$SERVICE_NAME" hyperrelay-backup.timer hyperrelay-cert-renew.timer hyperrelay-caddy.service 2>/dev/null || true
+    for unit in hyperrelay-backup.timer hyperrelay-backup.service hyperrelay-cert-renew.timer hyperrelay-cert-renew.service hyperrelay-caddy.service; do rm -f "/etc/systemd/system/$unit"; done
     rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
     systemctl daemon-reload
-    rm -rf "$APP_DIR"
+    rm -rf "$BIN_DIR" "${APP_DIR}/public" "${APP_DIR}/data" "${APP_DIR}/logs" "${APP_DIR}/config" "${APP_DIR}/certs" "$SERVICE_DIR"
     rm -f /usr/local/bin/hyperrelay
     echo -e "${GREEN}HyperRelay 主控已卸载完成。${NC}"
-    echo -e "${YELLOW}注: 备份与签名密钥已保留在 ${BACKUP_DIR} 和 /root/hyperrelay-secrets（如需彻底清理请手动删除）。${NC}"
+    echo -e "${YELLOW}注: 备份与签名密钥已保留在 ${BACKUP_DIR} 和 ${APP_DIR}/keys（如需彻底清理请手动删除）。${NC}"
 }
 
 show_menu() {
@@ -243,7 +253,7 @@ show_menu() {
         7) cmd_reset_pass ;;
         8) cmd_backup ;;
         9) cmd_pubkey ;;
-        10) "${APP_DIR}/cert.sh" menu ;;
+        10) "${BIN_DIR}/cert.sh" menu ;;
         11) cmd_uninstall ;;
         0) exit 0 ;;
         *) echo -e "${RED}无效选项: ${choice}${NC}"; exit 1 ;;
@@ -262,7 +272,7 @@ case "${1:-menu}" in
     backup) cmd_backup ;;
     backup-cron) shift; cmd_backup_cron "$@" ;;
     pubkey) cmd_pubkey ;;
-    cert) shift; "${APP_DIR}/cert.sh" "$@" ;;
+    cert) shift; "${BIN_DIR}/cert.sh" "$@" ;;
     uninstall) cmd_uninstall "${2:-}" ;;
     version|-v|--version) get_version ;;
     *)

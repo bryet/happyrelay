@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"hyperrelay/internal/node/agent"
+	"hyperrelay/pkg/apppath"
 	"hyperrelay/pkg/forwarder"
 	"hyperrelay/pkg/resource"
 	"hyperrelay/pkg/tunnel"
@@ -42,7 +43,7 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	tunnelType := fs.String("tunnel-type", "quic", "Inter-node tunnel type: quic | smux")
 	isOutbound := fs.Bool("o", false, "Is Outbound Node (落地端)")
 	versionFlag := fs.Bool("version", false, "Print version")
-	stateDir := fs.String("state-dir", getenv("HYPERRELAY_STATE_DIR"), "Persistent traffic state directory (absolute; default OS application state directory)")
+	stateDir := fs.String("state-dir", getenv("HYPERRELAY_STATE_DIR"), "Persistent traffic state directory (absolute; default /opt/hyperrelay/node/data/state)")
 	trustPrivateNetwork := fs.Bool("trust-private-network", getenv("HYPERRELAY_TRUST_PRIVATE_NETWORK") == "1" || getenv("NYANPASS_TRUST_PRIVATE_NETWORK") == "1", "Explicitly trust private network for plaintext control and HTTP/WS tunnels")
 	allowTargets := fs.String("allow-targets", getenv("HYPERRELAY_ALLOW_TARGETS"), "Private destination exceptions: comma-separated CIDR or CIDR@port")
 	blockTargets := fs.String("block-targets", getenv("HYPERRELAY_BLOCK_TARGETS"), "Additional blocked destination CIDRs, including management networks")
@@ -150,7 +151,7 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	cfg := agent.NodeConfig{
 		RemoteTerminal:      getenv("HYPERRELAY_REMOTE_TERMINAL") == "1",
 		RemoteUpdate:        getenv("HYPERRELAY_REMOTE_UPDATE") == "1",
-		ReleasePublicKey:    envOr("HYPERRELAY_RELEASE_PUBLIC_KEY", "/etc/hyperrelay/release-signing.pub"),
+		ReleasePublicKey:    envOr("HYPERRELAY_RELEASE_PUBLIC_KEY", apppath.NodePublicKeyFile()),
 		UserUDPBufferBytes:  userUDPBytes,
 		PoolSize:            poolSize,
 		ForceUDPStream:      *udpMode == "stream",

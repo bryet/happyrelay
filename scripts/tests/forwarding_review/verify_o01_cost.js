@@ -26,9 +26,9 @@ async function main(){
  }
  try{
   token=await login();user=await request(token,'PUT','/admin/user',{username:'review_O01_cost_'+Date.now()});
-  await upload(hosts.target,path.join(__dirname,'billing_fixture.py'),'/opt/nyanpass/review-tests/O01/billing_fixture.py');
-  await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-o01-cost-target --property=RuntimeMaxSec=300 /usr/bin/python3 /opt/nyanpass/review-tests/O01/billing_fixture.py');
-  await upload(hosts.client,path.join(__dirname,'diagnostic_load.py'),'/opt/nyanpass/review-tests/diagnostic_load.py');
+  await upload(hosts.target,path.join(__dirname,'billing_fixture.py'),'/opt/hyperrelay/review-tests/O01/billing_fixture.py');
+  await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-o01-cost-target --property=RuntimeMaxSec=300 /usr/bin/python3 /opt/hyperrelay/review-tests/O01/billing_fixture.py');
+  await upload(hosts.client,path.join(__dirname,'diagnostic_load.py'),'/opt/hyperrelay/review-tests/diagnostic_load.py');
   rule=await request(token,'POST','/admin/user/'+user.id+'/forward',{name:'review_O01_cost',device_group_in:10,device_group_out:20,listen_port:19181,target_host:hosts.target,target_port:53531,protocol:'udp',tunnel_type:'tls_simple'});
   await ready(true);
   for(const [index,enabled]of [false,true,true,false,false,true].entries()){
@@ -41,7 +41,7 @@ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as c:
  c.settimeout(5);c.connect(('${hosts.ingress}',19181));c.send(b'warm');assert c.recv(100)==b'warm'
 `);await delay(2000);
    const before=await cpu();
-   const result=await checked(hosts.client,`python3 /opt/nyanpass/review-tests/diagnostic_load.py ${hosts.ingress} 19181`);
+   const result=await checked(hosts.client,`python3 /opt/hyperrelay/review-tests/diagnostic_load.py ${hosts.ingress} 19181`);
    const after=await cpu(),load=JSON.parse(result.stdout);
    if(before.pid!==after.pid||before.sha256!==after.sha256)throw Error('Process changed during comparison');
    const cpuSeconds=(after.ticks-before.ticks)/before.hz;

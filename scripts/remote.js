@@ -138,7 +138,7 @@ function uploadFileToHost(host, localPath, remotePath, password = (process.env.N
 module.exports = { execRemote, uploadFile, uploadDir, execHost, uploadFileToHost };
 
 if (require.main === module) {
-  const cmd = process.argv.slice(2).join(' ') || 'docker ps -a && ss -tulpn';
+  const cmd = process.argv.slice(2).join(' ') || 'systemctl is-active hyperrelay-master.service hyperrelay-node.service; ss -tulpn';
   execRemote(cmd).then(res => {
     console.log('Exit code:', res.code);
     if (res.stdout) console.log(res.stdout);

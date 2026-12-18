@@ -12,7 +12,7 @@ async function main(){
  assert.equal(original.rules.length,8);assert.equal(original.review_users+original.review_rules+original.pending_inbox,0);assert.equal(nic.changes(network,network).length,0);
  for(const h of before){assert(!h.running_review_units.length&&!h.review_firewall_tables.length);if(h.role!=='client')assert(h.active&&h.sha256===(h.role==='master'?version.master_sha256:version.node_sha256))}
  const cfg={host:hosts.ingress,nonce:crypto.randomBytes(16).toString('hex'),duration_seconds:duration,drain_seconds:12,udp_sources_per_protocol:udp,udp_total_sources:udp*4,udp_pps:10,udp_size:1200,target_udp_receive_buffer_bytes:4*1024*1024,tcp_streams_per_protocol:tcp,tcp_total_streams:tcp*4,tcp_size:65536,tcp_interval_seconds:1,protocols:['tls_simple','http','quic','ws'].map((name,i)=>({name,udp_port:19181+i*2,tcp_port:19182+i*2}))};
- const remote='/opt/nyanpass/review-tests/HP06/'+run.id,prefix='nyanpass-review-hp06-'+crypto.randomBytes(5).toString('hex'),units=[],rules=[],ruleConfigs=new Map(),events=[],guards=[];
+ const remote='/opt/hyperrelay/review-tests/HP06/'+run.id,prefix='nyanpass-review-hp06-'+crypto.randomBytes(5).toString('hex'),units=[],rules=[],ruleConfigs=new Map(),events=[],guards=[];
  const checked=async(role,command,input)=>{const r=await exec(hosts[role],command,input);if(r.code!==0){const f=path.join(run.raw,'remote-failure-'+role+'.json');fs.writeFileSync(f,JSON.stringify(r));throw Error(role+' load command failed; see '+run.relative(f))}return r};
  const ownership=()=>run.write('ownership',{mode,remote,user_id:user?.id,rules,units,guards});
  let token,user,result,accepted=false,cancelled=false,rollbackArmed=false,originalStates;
@@ -42,8 +42,8 @@ async function main(){
   const initial=[await status(10),await status(20)];run.write('before-load',{states:initial});
   if(mode==='fault'){
    const v=read(version.release_run+'/release.json'),oldFile=path.join(root,v.rollback_local,'node_linux');assert.equal(sha(oldFile),v.before_node_sha256);
-   await checked('egress',`mkdir -p ${remote} /opt/nyanpass/review-backups/HP06/${run.id}`);await upload(hosts.egress,oldFile,'/opt/nyanpass/review-backups/HP06/'+run.id+'/node');await upload(hosts.egress,path.join(root,'release/bin/node_linux'),remote+'/node.next');await upload(hosts.egress,path.join(__dirname,'switch_node.py'),remote+'/switch.py');
-   const config={task:'HP06',role:'egress',destination:'/usr/local/bin/nyanpass-node',service:'nyanpass-node',backup:'/opt/nyanpass/review-backups/HP06/'+run.id+'/node',before_sha256:v.before_node_sha256,candidate_sha256:version.node_sha256};
+   await checked('egress',`mkdir -p ${remote} /opt/hyperrelay/review-backups/HP06/${run.id}`);await upload(hosts.egress,oldFile,'/opt/hyperrelay/review-backups/HP06/'+run.id+'/node');await upload(hosts.egress,path.join(root,'release/bin/node_linux'),remote+'/node.next');await upload(hosts.egress,path.join(__dirname,'switch_node.py'),remote+'/switch.py');
+   const config={task:'HP06',role:'egress',destination:'/opt/hyperrelay/node/bin/node',service:'nyanpass-node',backup:'/opt/hyperrelay/review-backups/HP06/'+run.id+'/node',before_sha256:v.before_node_sha256,candidate_sha256:version.node_sha256};
    await checked('egress','python3 -',`import pathlib\np=pathlib.Path('${remote}/config.json');p.write_text(${JSON.stringify(JSON.stringify(config))});p.chmod(0o600)\n`);
    const unit='nyanpass-review-hp06-restore-'+crypto.randomBytes(6).toString('hex');guards.push({role:'egress',unit});ownership();await checked('egress',`systemd-run --quiet --collect --unit=${unit} --on-active=480s --timer-property=AccuracySec=1s --property=RuntimeMaxSec=90 /usr/bin/python3 ${remote}/switch.py ${remote}/config.json candidate`);rollbackArmed=true;
   }

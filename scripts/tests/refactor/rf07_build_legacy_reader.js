@@ -18,7 +18,7 @@ func TestRF07LegacyProbe(t *testing.T){
 }
 `);
  const binary=path.join(run.raw,'legacy-reader.test');run.local('build-legacy-reader','go',['test','-c','-o',binary,'./'+run.relative(dir)],{env:{...process.env,GOOS:'linux',GOARCH:'amd64',CGO_ENABLED:'0'}});
- const remote='/opt/nyanpass/review-tests/RF07/'+run.id;assert.equal((await exec(hosts.ingress,'mkdir -p '+remote)).code,0);await upload(hosts.ingress,binary,remote+'/legacy-reader.test');assert.equal((await exec(hosts.ingress,'chmod 700 '+remote+'/legacy-reader.test')).code,0);
+ const remote='/opt/hyperrelay/review-tests/RF07/'+run.id;assert.equal((await exec(hosts.ingress,'mkdir -p '+remote)).code,0);await upload(hosts.ingress,binary,remote+'/legacy-reader.test');assert.equal((await exec(hosts.ingress,'chmod 700 '+remote+'/legacy-reader.test')).code,0);
  const result={revision:'3af6e6e',source_files:sources,binary_sha256:sha(binary),remote_binary:remote+'/legacy-reader.test',evidence:run.relative(run.evidence)};run.write('manifest',result);fs.writeFileSync(path.join(root,'release/bin/refactor/rf07-legacy-reader.json'),JSON.stringify(result,null,2)+'\n');run.note({built:true,revision:result.revision,binary_sha256:result.binary_sha256,evidence:result.evidence});
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1});

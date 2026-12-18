@@ -2,7 +2,7 @@
 import decimal,json,pathlib,sqlite3,sys
 p=pathlib.Path(sys.argv[1]);c=json.loads(p.read_text());mode=sys.argv[2] if len(sys.argv)>2 else 'snapshot'
 ids=set(c['rule_ids']);assert ids and all(isinstance(i,int) and i>0 for i in ids)
-db=sqlite3.connect('file:/opt/nyanpass/data/data.db?mode=ro',uri=True,timeout=10);db.execute('begin')
+db=sqlite3.connect('file:/opt/hyperrelay/master/data/data.db?mode=ro',uri=True,timeout=10);db.execute('begin')
 if mode=='cursor':print(json.dumps({'cutoff':db.execute('select coalesce(max(created_at),\'\') from traffic_inboxes where device_group_id=10').fetchone()[0]}));sys.exit(0)
 rows=db.execute('select id,uid,traffic_used from forward_rules where uid=?',(c['user_id'],)).fetchall();assert {r[0] for r in rows}==ids
 rule_bytes={str(i):n for i,uid,n in rows};assert all(uid==c['user_id'] for _,uid,_ in rows)

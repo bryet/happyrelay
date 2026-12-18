@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"strconv"
 	"time"
 
 	"hyperrelay/pkg/forwarder"
@@ -129,34 +128,4 @@ func (a *Agent) dialOutbound(network, addr string) (net.Conn, error) {
 	dial := current.dialer.Dial
 	a.outboundMu.RUnlock()
 	return a.portMgr.guardDestination(dial)(ctx, network, addr)
-}
-
-func (a *Agent) dialRelay(network, addr string) (net.Conn, error) {
-	if !a.portMgr.isRelayTarget(network, addr) {
-		return nil, forwarder.ErrDestinationDenied
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
-	defer cancel()
-	var dialer net.Dialer
-	return dialer.DialContext(ctx, network, addr)
-}
-func (pm *PortManager) isRelayTarget(network, addr string) bool {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	ip := net.ParseIP(host)
-	if ip == nil || !ip.IsLoopback() {
-		return false
-	}
-	number, err := strconv.Atoi(port)
-	if err != nil {
-		return false
-	}
-	policy, ok := pm.relayTargets.Load(number)
-	if !ok {
-		return false
-	}
-	configured := policy.(string)
-	return configured == "all" || configured == network || (configured == "" && network == "tcp")
 }

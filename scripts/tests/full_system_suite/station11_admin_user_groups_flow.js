@@ -29,7 +29,7 @@ async function runStation11Test() {
     headers: { 'Authorization': authAdmin }
   })).json();
 
-  const dbDefaultCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM users WHERE group_id=1').fetchone()[0])"`;
+  const dbDefaultCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM users WHERE group_id=1').fetchone()[0])"`;
   const dbDefaultCount = parseInt((await execRemote(dbDefaultCountSql)).stdout.trim(), 10);
   const defaultGroup = listRes.data?.find(g => g.id === 1);
 
@@ -50,7 +50,7 @@ async function runStation11Test() {
   })).json();
 
   const autoGroupId = autoCreateRes.data?.id;
-  const dbAutoCheckSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT name FROM user_groups WHERE id=${autoGroupId}').fetchone()[0])"`;
+  const dbAutoCheckSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT name FROM user_groups WHERE id=${autoGroupId}').fetchone()[0])"`;
   const dbAutoName = (await execRemote(dbAutoCheckSql)).stdout.trim();
 
   if (autoCreateRes.code === 0 && autoGroupId > 1 && dbAutoName === autoGroupName) {
@@ -70,7 +70,7 @@ async function runStation11Test() {
     body: JSON.stringify({ id: customGid, name: customGroupName })
   })).json();
 
-  const dbCustomCheckSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT id FROM user_groups WHERE id=${customGid}').fetchone()[0])"`;
+  const dbCustomCheckSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT id FROM user_groups WHERE id=${customGid}').fetchone()[0])"`;
   const dbCustomId = parseInt((await execRemote(dbCustomCheckSql)).stdout.trim(), 10);
 
   if (customCreateRes.code === 0 && customCreateRes.data?.id === customGid && dbCustomId === customGid) {
@@ -104,7 +104,7 @@ async function runStation11Test() {
     body: JSON.stringify({ name: updatedName, show_order: 55 })
   })).json();
 
-  const dbUpdateCheckSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT name, show_order FROM user_groups WHERE id=${customGid}').fetchone())"`;
+  const dbUpdateCheckSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT name, show_order FROM user_groups WHERE id=${customGid}').fetchone())"`;
   const dbUpdatedValues = (await execRemote(dbUpdateCheckSql)).stdout.trim();
 
   if (updateRes.code === 0 && dbUpdatedValues.includes(updatedName) && dbUpdatedValues.includes('55')) {
@@ -241,8 +241,8 @@ async function runStation11Test() {
     body: JSON.stringify({ ids: [customGid, autoGroupId], show_order: [20, 21] })
   })).json();
 
-  const dbCheckOrder1 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT show_order FROM user_groups WHERE id=${customGid}').fetchone()[0])"`)).stdout.trim();
-  const dbCheckOrder2 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT show_order FROM user_groups WHERE id=${autoGroupId}').fetchone()[0])"`)).stdout.trim();
+  const dbCheckOrder1 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT show_order FROM user_groups WHERE id=${customGid}').fetchone()[0])"`)).stdout.trim();
+  const dbCheckOrder2 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT show_order FROM user_groups WHERE id=${autoGroupId}').fetchone()[0])"`)).stdout.trim();
 
   if (reorderRes.code === 0 && dbCheckOrder1 === '20' && dbCheckOrder2 === '21') {
     record('User Group Reorder', 'POST /api/v1/admin/usergroup/reorder', 'DB user_groups.show_order & List Ordering', 'PASS', `Reordered Group #${customGid} -> order 20, Group #${autoGroupId} -> order 21`);
@@ -259,8 +259,8 @@ async function runStation11Test() {
     body: JSON.stringify({ ids: [customGid, autoGroupId] })
   })).json();
 
-  const dbDelCheck1 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM user_groups WHERE id=${customGid}').fetchone()[0])"`)).stdout.trim();
-  const dbDelCheck2 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM user_groups WHERE id=${autoGroupId}').fetchone()[0])"`)).stdout.trim();
+  const dbDelCheck1 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM user_groups WHERE id=${customGid}').fetchone()[0])"`)).stdout.trim();
+  const dbDelCheck2 = (await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM user_groups WHERE id=${autoGroupId}').fetchone()[0])"`)).stdout.trim();
 
   // Check user info after group deletion
   const userInfoAfterDel = await (await fetch(`${BASE_URL}/api/v1/user/info`, {

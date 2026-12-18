@@ -3,7 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
-	"strconv"
+
 	"strings"
 
 	"hyperrelay/internal/master/middleware"
@@ -68,20 +68,6 @@ func HandleTOTPDisable(c *gin.Context) {
 		return
 	}
 	SuccessMsg(c, "两步验证已关闭")
-}
-
-// HandleAdminResetTOTP 管理员强制解除指定用户的两步验证
-func HandleAdminResetTOTP(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil || id == 0 {
-		Fail(c, "无效的用户 ID")
-		return
-	}
-	if err := service.AdminResetTOTP(c.Request.Context(), uint(id)); err != nil {
-		Fail(c, err.Error())
-		return
-	}
-	SuccessMsg(c, "已重置该用户的两步验证")
 }
 
 // HandleTelegramPasswordResetRequest 请求通过已绑定的 Telegram 发送密码重置验证码

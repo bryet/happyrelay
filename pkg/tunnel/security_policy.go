@@ -30,7 +30,6 @@ type securityDial struct {
 type ServerSecurity struct {
 	Identity       *Identity
 	AllowPlaintext bool
-	DialRelay      func(string, string) (net.Conn, error)
 	mu             sync.Mutex
 	grants         map[string]securityGrant
 	peers          map[string]bool
@@ -244,14 +243,6 @@ func (s *ServerSecurity) Dial(request authorizedRequest, dial func(string, strin
 	if !ok {
 		return nil, ErrTunnelAuthorization
 	}
-	if grant.definition.Relay {
-		dial = func(network, address string) (net.Conn, error) {
-			if s.DialRelay == nil {
-				return nil, ErrTunnelAuthorization
-			}
-			return s.DialRelay(network, address)
-		}
-	}
 	conn, e := operation.Attempt("authenticated:"+request.peer, func() (net.Conn, error) { return dial(network, address) })
 	owned := &authorizedConn{Conn: conn, security: s, key: key, address: address, network: network, fingerprint: grant.fingerprint, admission: admission, pendingOperation: operation}
 	if admission != nil {
@@ -296,7 +287,7 @@ func (s *ServerSecurity) Dial(request authorizedRequest, dial func(string, strin
 }
 
 func sameGrantShape(current, pending protocol.TunnelGrant) bool {
-	if current.Scope != pending.Scope || current.Protocol != pending.Protocol || current.ExpiresAt != pending.ExpiresAt || current.Relay != pending.Relay || len(current.Targets) != len(pending.Targets) {
+	if current.Scope != pending.Scope || current.Protocol != pending.Protocol || current.ExpiresAt != pending.ExpiresAt || len(current.Targets) != len(pending.Targets) {
 		return false
 	}
 	left := make([]string, 0, len(current.Targets))

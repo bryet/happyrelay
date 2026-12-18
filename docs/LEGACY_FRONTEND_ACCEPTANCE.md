@@ -1,5 +1,7 @@
 # HyperRelay 旧前端功能测试验收手册
 
+> 历史版本证据。已退役功能及旧页面/Station 数量不代表当前版本通过；当前验证见 [去商业化报告](COMMERCIAL_FEATURE_REMOVAL_REPORT.md)。
+
 本手册用于以旧版功能为基准验收 HyperRelay 新版控制台。88 组主用例覆盖 19 个业务页面、4 个关联入口和 6 条跨页链路，主用例编号与现有测试脚本覆盖表一致。各页另有 62 组 `M` 编号的编辑与修改专项，按字段、状态和下游结果执行。 [旧前端功能与业务关联说明](LEGACY_FRONTEND_FUNCTIONAL_SPEC.md) · [脚本对应关系及历史实测](LEGACY_FRONTEND_TEST_COVERAGE.md)
 
 ## 执行准备

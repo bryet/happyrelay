@@ -6,7 +6,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function audit(task){
  if(!/^[A-Z][0-9]{2}$/.test(task))throw Error('Invalid task');
  const dbResult=await exec(hosts.master,'python3 -',`import sqlite3,json
-c=sqlite3.connect('/opt/nyanpass/data/data.db',timeout=10)
+c=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10)
 q=lambda sql:c.execute(sql).fetchall()
 print(json.dumps({'users':q("select id,username from users where username like 'review_%'"),'rules':q("select id,name from forward_rules where name like 'review_%'"),'groups':q("select id,name from device_groups where name like 'review_%'"),'triggers':q("select name from sqlite_master where type='trigger'"),'pending_inbox':q('select count(*) from traffic_inboxes where applied=0')[0][0],'retained_rejections':q("select device_group_id,sequence,rejected from traffic_inboxes where rejected not in ('','[]')"),'configs':q('select id,config from device_groups where id in (10,20)'),'original_rule_ids':[x[0] for x in q('select id from forward_rules where id between 101 and 112 or id=122 order by id')]}))
 `);save(task+'-multicore'+ '-final-database-audit',dbResult);
@@ -14,7 +14,7 @@ print(json.dumps({'users':q("select id,username from users where username like '
  const db=JSON.parse(dbResult.stdout);
  if(db.users.length||db.rules.length||db.groups.length||db.triggers.length||db.pending_inbox)throw Error('Database cleanup incomplete');
  if(JSON.stringify(db.configs.map(([id,c])=>[id,JSON.parse(c)]))!==JSON.stringify([[10,{}],[20,{protocol:'quic'}]]))throw Error('Original group configs changed');
- const expected=JSON.parse(fs.readFileSync(require('path').join(__dirname,'../../../docs/benchmarks/2026-10-27/forwarding-review/L08-multicore-environment-baseline.json')));if(JSON.stringify(db.original_rule_ids)!==JSON.stringify(expected.original_rule_ids))throw Error('Current original rule IDs changed');const definition=await exec(hosts.master,'python3 -',"import sqlite3,json\nc=sqlite3.connect('/opt/nyanpass/data/data.db')\nprint(json.dumps(c.execute('select id,name,uid,listen_port,paused,config,device_group_in,device_group_out from forward_rules order by id').fetchall()))\n");if(definition.code!==0||JSON.stringify(JSON.parse(definition.stdout))!==JSON.stringify(expected.rules))throw Error('Current original rule definitions changed');
+ const expected=JSON.parse(fs.readFileSync(require('path').join(__dirname,'../../../docs/benchmarks/2026-10-27/forwarding-review/L08-multicore-environment-baseline.json')));if(JSON.stringify(db.original_rule_ids)!==JSON.stringify(expected.original_rule_ids))throw Error('Current original rule IDs changed');const definition=await exec(hosts.master,'python3 -',"import sqlite3,json\nc=sqlite3.connect('/opt/hyperrelay/master/data/data.db')\nprint(json.dumps(c.execute('select id,name,uid,listen_port,paused,config,device_group_in,device_group_out from forward_rules order by id').fetchall()))\n");if(definition.code!==0||JSON.stringify(JSON.parse(definition.stdout))!==JSON.stringify(expected.rules))throw Error('Current original rule definitions changed');
  const old=JSON.parse(JSON.parse(fs.readFileSync('docs/benchmarks/2026-10-27/forwarding-review/S02-final-database-audit.json')).stdout).retained_rejections;
  if(db.retained_rejections.some(row=>!old.some(prior=>JSON.stringify(row)===JSON.stringify(prior))))throw Error('New traffic rejection audit');
  const results=await Promise.allSettled([hosts.master,hosts.ingress,hosts.egress,hosts.target].map(async host=>{
@@ -23,14 +23,14 @@ print(json.dumps({'users':q("select id,username from users where username like '
 run=lambda args:subprocess.check_output(args,text=True).strip()
 units=run(['systemctl','list-units','--all','--state=running','--no-legend','--no-pager','nyanpass-review-*'])
 tables=run(['nft','list','tables'])
-`+(host===hosts.master?`pid=run(['docker','inspect','--format','{{.State.Pid}}','nyanpass-master'])
-active=run(['docker','inspect','--format','{{.State.Running}}','nyanpass-master'])
+`+(host===hosts.master?`pid=run(['systemctl','show','hyperrelay-master.service','-p','MainPID','--value'])
+active=run(['systemctl','is-active','hyperrelay-master.service'])
 `:`pid=run(['systemctl','show','${service}','-p','MainPID','--value'])
 active=run(['systemctl','is-active','${service}'])
 `)+`exe=os.readlink('/proc/'+pid+'/exe')
 binary=hashlib.sha256(open('/proc/'+pid+'/exe','rb').read()).hexdigest()
 journals=[]
-for p in pathlib.Path('/var/lib/nyanpass/state').glob('*/traffic.json'):
+for p in pathlib.Path('/opt/hyperrelay/node/data/state').glob('*/traffic.json'):
  j=json.loads(p.read_text());pending=j.get('pending') or {};n=sum(v['bytes'] for v in pending.get('stats',[]));b=sum(j.get('backlog',{}).values());journals.append({'sequence':j.get('sequence'),'pending_bytes':n,'backlog_bytes':b})
 print(json.dumps({'running_review_units':units,'owned_nft_tables':[t for t in tables.splitlines() if 'review' in t.lower()],'executable':exe,'sha256':binary,'active':active,'journals':journals}))
 `;

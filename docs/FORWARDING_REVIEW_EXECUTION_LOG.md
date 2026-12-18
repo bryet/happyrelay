@@ -1,5 +1,7 @@
 # 转发改进执行记录
 
+> 历史版本/测试环境证据。本文描述的容器部署不属于当前项目功能；当前仅交付原生二进制与 systemd 部署，见 `LOCAL_HTTPS_DEPLOYMENT.md`。
+
 按 [推进路径](FORWARDING_REVIEW_AND_IMPROVEMENT_ROADMAP.md) 逐项执行。以下验收使用既有 Master/VM1～VM4 环境，不另建服务环境。时间均为 Asia/Shanghai；原始结果见 `docs/benchmarks/2026-10-27/forwarding-review/`。
 
 ## S01：已完成（2026-10-27 11:30:58）

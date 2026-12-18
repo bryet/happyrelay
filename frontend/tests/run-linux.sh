@@ -47,6 +47,10 @@ listen: "127.0.0.1:$port"
 database-path: "sqlite3://$sandbox/test.db"
 html-path: "$sandbox/public"
 disable-queue: true
+operations:
+  site_info:
+    allow_register: true
+    allow_single_tunnel: true
 EOF
 
 ADMIN="$CONSOLE_TEST_ADMIN" ADMIN_PASS="$CONSOLE_TEST_PASSWORD" GIN_MODE=release \

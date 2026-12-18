@@ -56,7 +56,7 @@ async function runStation17Test() {
   try {
     // Flow 1: User Profile Retrieval & DB Consistency Check
     console.log('\n--- 1. Testing User Profile Retrieval & DB Consistency ---');
-    const dbUserSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); row = c.execute('SELECT username, balance, aff_balance, auto_renew, invite_code FROM users WHERE id=${testUserId}').fetchone(); print(json.dumps(row))"`;
+    const dbUserSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); row = c.execute('SELECT username, balance, aff_balance, auto_renew, invite_code FROM users WHERE id=${testUserId}').fetchone(); print(json.dumps(row))"`;
     const [dbUname, dbBal, dbAffBal, dbAutoRenew, dbInviteCode] = JSON.parse((await execRemote(dbUserSql)).stdout.trim());
 
     if (
@@ -81,7 +81,7 @@ async function runStation17Test() {
       body: JSON.stringify({ column: 'auto_renew', value: true })
     })).json();
 
-    const dbCheckOn = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT auto_renew FROM users WHERE id=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
+    const dbCheckOn = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT auto_renew FROM users WHERE id=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
 
     // Toggle OFF
     const toggleOffRes = await (await fetch(`${BASE_URL}/api/v1/user/update_column`, {
@@ -90,7 +90,7 @@ async function runStation17Test() {
       body: JSON.stringify({ column: 'auto_renew', value: false })
     })).json();
 
-    const dbCheckOff = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT auto_renew FROM users WHERE id=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
+    const dbCheckOff = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT auto_renew FROM users WHERE id=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
 
     if (toggleOnRes.code === 0 && dbCheckOn === 1 && toggleOffRes.code === 0 && dbCheckOff === 0) {
       record('Auto-Renew Toggle Policy', 'POST /api/v1/user/update_column (auto_renew)', 'DB users.auto_renew (1/0)', 'PASS', `Toggled to 1 then 0 successfully`);
@@ -247,7 +247,7 @@ async function runStation17Test() {
       body: JSON.stringify({ username: inviteeUsername, password: 'Password123!', invite_code: newCode })
     })).json();
 
-    const inviteeDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(json.dumps(c.execute('SELECT id, inviter FROM users WHERE username=\\'${inviteeUsername}\\'').fetchone()))"`;
+    const inviteeDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id, inviter FROM users WHERE username=\\'${inviteeUsername}\\'').fetchone()))"`;
     const [invId, boundInviter] = JSON.parse((await execRemote(inviteeDbSql)).stdout.trim());
     inviteeUserId = invId;
 
@@ -359,7 +359,7 @@ async function runStation17Test() {
     })).json();
 
     // Check the persisted accounting plus the effective and manual rule states.
-    const userDbAfterRenew = JSON.parse((await execRemote(`python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); u=c.execute('SELECT balance, traffic_used FROM users WHERE id=${testUserId}').fetchone(); r=c.execute('SELECT paused FROM forward_rules WHERE id=${testRuleId}').fetchone(); o=c.execute('SELECT count(*) FROM orders WHERE uid=${testUserId} AND type=\\'OrderType_PurchaseByBalance\\' AND message LIKE \\'%套餐续费%\\'').fetchone(); print(json.dumps([u, r, o]))"`)).stdout.trim());
+    const userDbAfterRenew = JSON.parse((await execRemote(`python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); u=c.execute('SELECT balance, traffic_used FROM users WHERE id=${testUserId}').fetchone(); r=c.execute('SELECT paused FROM forward_rules WHERE id=${testRuleId}').fetchone(); o=c.execute('SELECT count(*) FROM orders WHERE uid=${testUserId} AND type=\\'OrderType_PurchaseByBalance\\' AND message LIKE \\'%套餐续费%\\'').fetchone(); print(json.dumps([u, r, o]))"`)).stdout.trim());
     const [[remBal, remTrafficUsed], [rulePaused], [renewOrderCount]] = userDbAfterRenew;
 
     const activeRule = await readRule(testRuleId);
@@ -374,7 +374,7 @@ async function runStation17Test() {
     // Flow 12: Commission Transfer (Deposit) - Legitimate Transfer
     console.log('\n--- 12. Testing Commission Transfer Legitimate Transfer ---');
     // Inject 40.00 aff_balance into user
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('UPDATE users SET aff_balance=\\'40.00\\' WHERE id=${testUserId}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('UPDATE users SET aff_balance=\\'40.00\\' WHERE id=${testUserId}'); c.commit()"`);
 
     // Transfer 25.00
     const depRes = await (await fetch(`${BASE_URL}/api/v1/user/aff/deposit`, {
@@ -383,7 +383,7 @@ async function runStation17Test() {
       body: JSON.stringify({ amount: 25.0 })
     })).json();
 
-    const dbAfterDep = JSON.parse((await execRemote(`python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); u=c.execute('SELECT balance, aff_balance FROM users WHERE id=${testUserId}').fetchone(); l=c.execute('SELECT count(*) FROM affiliate_logs WHERE uid=${testUserId} AND type=\\'AffiliateLogType_Deposit\\' AND amount=\\'25.00\\'').fetchone(); print(json.dumps([u, l]))"`)).stdout.trim());
+    const dbAfterDep = JSON.parse((await execRemote(`python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); u=c.execute('SELECT balance, aff_balance FROM users WHERE id=${testUserId}').fetchone(); l=c.execute('SELECT count(*) FROM affiliate_logs WHERE uid=${testUserId} AND type=\\'AffiliateLogType_Deposit\\' AND amount=\\'25.00\\'').fetchone(); print(json.dumps([u, l]))"`)).stdout.trim());
     const [[depBal, depAffBal], [depLogCount]] = dbAfterDep;
 
     if (depRes.code === 0 && depBal === '75.00' && depAffBal === '15.00' && depLogCount === 1) {
@@ -423,7 +423,7 @@ async function runStation17Test() {
     // Flow 15: Telegram Unbind Lifecycle
     console.log('\n--- 15. Testing Telegram Unbind Lifecycle ---');
     // Set mock telegram_id = 987654321
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('UPDATE users SET telegram_id=987654321 WHERE id=${testUserId}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('UPDATE users SET telegram_id=987654321 WHERE id=${testUserId}'); c.commit()"`);
 
     const tgProfileCheck = (await (await fetch(`${BASE_URL}/api/v1/user/info`, { headers: { 'Authorization': authUser } })).json()).data;
     const tgBeforeUnbind = tgProfileCheck.telegram_id;
@@ -434,7 +434,7 @@ async function runStation17Test() {
       headers: { 'Authorization': authUser }
     })).json();
 
-    const tgAfterDb = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT telegram_id FROM users WHERE id=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
+    const tgAfterDb = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT telegram_id FROM users WHERE id=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
 
     if (tgBeforeUnbind === 987654321 && unbindRes.code === 0 && tgAfterDb === 0) {
       record('Telegram Unbind Lifecycle', 'POST /api/v1/user/telegram/bind?unbind=true', 'telegram_id reset to 0 in DB & API', 'PASS', `Before: ${tgBeforeUnbind}, UnbindMsg: "${unbindRes.msg}", After in DB: ${tgAfterDb}`);
@@ -459,7 +459,7 @@ async function runStation17Test() {
       headers: { 'Authorization': authUser }
     })).json();
 
-    const dbSettingsCount = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM user_notification_settings WHERE uid=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
+    const dbSettingsCount = parseInt((await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM user_notification_settings WHERE uid=${testUserId}').fetchone()[0])"`)).stdout.trim(), 10);
 
     if (putSettingsRes.code === 0 && getSettingsRes.code === 0 && getSettingsRes.data.length === 2 && dbSettingsCount === 2) {
       record('Notification Settings Persistence', 'PUT & GET /api/v1/user/notification/settings', 'user_notification_settings table persistence', 'PASS', `Saved and queried 2 settings accurately: DB count=${dbSettingsCount}`);
@@ -536,7 +536,7 @@ async function runStation17Test() {
 
     const uidsToClean = [testUserId, dummyUserId, inviteeUserId].filter(Boolean);
     if (uidsToClean.length > 0) {
-      const cleanupSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM user_notification_settings WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM forward_rules WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM orders WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM affiliate_logs WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM users WHERE id IN (${uidsToClean.join(',')})'); c.commit(); print('Cleaned up users ${uidsToClean.join(',')}')"`;
+      const cleanupSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM user_notification_settings WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM forward_rules WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM orders WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM affiliate_logs WHERE uid IN (${uidsToClean.join(',')})'); c.execute('DELETE FROM users WHERE id IN (${uidsToClean.join(',')})'); c.commit(); print('Cleaned up users ${uidsToClean.join(',')}')"`;
       await execRemote(cleanupSql);
     }
     console.log('Cleanup completed.');

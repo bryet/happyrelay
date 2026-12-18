@@ -1,7 +1,7 @@
 """Restore only this benchmark's API objects; never restore database/journal."""
 import json,pathlib,re,sys,time,urllib.request
 p=pathlib.Path(sys.argv[1]).resolve()
-assert p.parent.parent.parent==pathlib.Path('/opt/nyanpass/review-tests') and p.parent.parent.name=='HP06'
+assert p.parent.parent.parent==pathlib.Path('/opt/hyperrelay/review-tests') and p.parent.parent.name=='HP06'
 assert re.fullmatch(r'[0-9TZ-]+-[0-9a-f]{6}',p.parent.name) and p.stat().st_mode&0o077==0
 c=json.loads(p.read_text());assert c['purpose']=='external-relays-benchmark'
 def api(method,path,body=None):

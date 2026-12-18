@@ -14,21 +14,21 @@ import (
 )
 
 type RunningRule struct {
-	closeOnce     sync.Once
-	closed        chan struct{}
-	instance      uint64
-	item          protocol.RuleItem
-	tcp           *forwarder.TCPForwarder
-	udp           *forwarder.UDPForwarder
+	closeOnce      sync.Once
+	closed         chan struct{}
+	instance       uint64
+	item           protocol.RuleItem
+	tcp            *forwarder.TCPForwarder
+	udp            *forwarder.UDPForwarder
 	tunnelClient   tunnel.Client
 	tunnelRelease  func()
 	tunnelReleases []func()
-	outboundClose func() error
-	parent        *forwarder.RulePolicy
-	barrier       uint64
-	listeners     []*forwarder.ListenerLease
-	stoppedAt     atomic.Pointer[time.Time]
-	traffic       *meter.Producer // released only after actual worker/Close completion
+	outboundClose  func() error
+	parent         *forwarder.RulePolicy
+	barrier        uint64
+	listeners      []*forwarder.ListenerLease
+	stoppedAt      atomic.Pointer[time.Time]
+	traffic        *meter.Producer // released only after actual worker/Close completion
 }
 
 type PortManager struct {
@@ -49,7 +49,6 @@ type PortManager struct {
 	listeners           *forwarder.ListenerManager
 	userPolicies        map[int64]userPolicyEntry
 	userUDPBufferBytes  int64
-	relayTargets        sync.Map
 	trafficDelta        *meter.Counters // shared across staged/current owners
 	trafficAdmission    func() bool
 }
@@ -155,9 +154,6 @@ func (pm *PortManager) publishRule(rule *RunningRule) {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()
 	pm.rules[rule.item.ID] = rule
-	if rule.item.Relay {
-		pm.relayTargets.Store(rule.item.ListenPort, rule.item.Protocol)
-	}
 	rule.activate()
 }
 
@@ -194,9 +190,6 @@ func (pm *PortManager) detachRuleLocked(id uint) *RunningRule {
 	delete(pm.rules, id)
 	r.stopAdmission()
 	pm.retiring[r.instance] = r
-	if r.item.Relay {
-		pm.relayTargets.Delete(r.item.ListenPort)
-	}
 	return r
 }
 func (pm *PortManager) finishRule(r *RunningRule) {

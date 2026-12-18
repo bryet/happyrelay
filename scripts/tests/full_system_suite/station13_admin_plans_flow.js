@@ -40,7 +40,7 @@ async function runStation13Test() {
   const authTestUser = testLoginRes.data;
 
   // Extract Test UID
-  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(json.dumps(c.execute('SELECT id, balance FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
+  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id, balance FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
   const [testUid, initialBal] = JSON.parse((await execRemote(testUserDbSql)).stdout.trim());
   console.log(`Setup Test User #${testUid} (${testUsername}), initial balance: ${initialBal}`);
 
@@ -60,7 +60,7 @@ async function runStation13Test() {
       headers: { 'Authorization': authAdmin }
     })).json();
 
-    const dbPlanCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM plans').fetchone()[0])"`;
+    const dbPlanCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM plans').fetchone()[0])"`;
     const dbPlanCount = parseInt((await execRemote(dbPlanCountSql)).stdout.trim(), 10);
     const defaultPlan = listRes.data?.find(p => p.id === 1);
 
@@ -121,7 +121,7 @@ async function runStation13Test() {
     // Verify row in DB
     const checkDbPlanSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT name, price, traffic, max_rules, group_id, hide FROM plans WHERE id=${createdPlanId}').fetchone()
 print(json.dumps(r))
 "`;
@@ -206,7 +206,7 @@ print(json.dumps(r))
     // Verify User State in DB
     const checkPurchasedUserSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT plan_id, balance, traffic_enable, traffic_used, max_rules, speed_limit, ip_limit, connection_limit, expire FROM users WHERE id=${testUid}').fetchone()
 print(json.dumps(r))
 "`;
@@ -215,7 +215,7 @@ print(json.dumps(r))
     // Check Order generated in orders table
     const checkOrderSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT type, amount, status FROM orders WHERE uid=${testUid} AND type=\\'OrderType_PurchaseByBalance\\' ORDER BY id DESC LIMIT 1').fetchone()
 print(json.dumps(r))
 "`;
@@ -273,7 +273,7 @@ print(json.dumps(r))
     // Verify Active User DB state after push
     const checkPushedUserSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT traffic_enable, max_rules, speed_limit FROM users WHERE id=${testUid}').fetchone()
 print(json.dumps(r))
 "`;
@@ -333,7 +333,7 @@ print(json.dumps(r))
       body: JSON.stringify([createdPlanId])
     })).json();
 
-    const checkDeletedPlanSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM plans WHERE id=${createdPlanId}').fetchone()[0])"`;
+    const checkDeletedPlanSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM plans WHERE id=${createdPlanId}').fetchone()[0])"`;
     const planDeletedCount = parseInt((await execRemote(checkDeletedPlanSql)).stdout.trim(), 10);
 
     // When the user holding the deleted plan attempts renewal:
@@ -392,11 +392,11 @@ print(json.dumps(r))
     // Cleanup created test plan if still exists
     if (createdPlanId) {
       console.log(`Cleaning up test plan #${createdPlanId}...`);
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM plans WHERE id=${createdPlanId}'); c.commit()"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM plans WHERE id=${createdPlanId}'); c.commit()"`);
     }
     // Cleanup test user and any orders
     console.log(`Cleaning up test user #${testUid}...`);
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM orders WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM orders WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
   }
 
   console.log('\n>>> STATION 13 ALL TESTS PASSED! <<<');

@@ -88,9 +88,9 @@ async function main(){
  async function pauseAll(){for(const r of rules)if(!r.paused){await call('POST','/user/forward/'+r.id,{paused:true});r.paused=true}await ready()}
  async function sampleRole(role,key){
   const unit='nyanpass-review-p05-s-'+key+'-'+role;
-  const remote='/opt/nyanpass/review-tests/L08/'+key+'-'+role+'.jsonl';
+  const remote='/opt/hyperrelay/review-tests/L08/'+key+'-'+role+'.jsonl';
   activeUnits.set(hosts[role]+'|'+unit,{host:hosts[role],unit});
-  await checked(hosts[role],`systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=45 /usr/bin/python3 /opt/nyanpass/review-tests/L08/perf_sampler.py ${remote} 40 ${role}`);
+  await checked(hosts[role],`systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=45 /usr/bin/python3 /opt/hyperrelay/review-tests/L08/perf_sampler.py ${remote} 40 ${role}`);
   return {role,host:hosts[role],unit,remote};
  }
  async function stopUnit(host,unit){await exec(host,'systemctl stop '+unit);activeUnits.delete(host+'|'+unit)}
@@ -123,7 +123,7 @@ async function main(){
    const item={id:r.id,route,port:19181+i,paused:Boolean(r.paused)};rules.push(item);ruleByPath.set(route,item);
    ownership.rules.push({id:item.id,route:item.route,port:item.port});write('ownership',ownership);
   }
-  const uploaded=await Promise.allSettled(Object.entries(hosts).map(async([role,host])=>{await checked(host,'mkdir -p /opt/nyanpass/review-tests/L08');await upload(host,path.join(__dirname,'perf_sampler.py'),'/opt/nyanpass/review-tests/L08/perf_sampler.py')}));for(const r of uploaded)if(r.status!=='fulfilled')throw r.reason;
+  const uploaded=await Promise.allSettled(Object.entries(hosts).map(async([role,host])=>{await checked(host,'mkdir -p /opt/hyperrelay/review-tests/L08');await upload(host,path.join(__dirname,'perf_sampler.py'),'/opt/hyperrelay/review-tests/L08/perf_sampler.py')}));for(const r of uploaded)if(r.status!=='fulfilled')throw r.reason;
   await capture('L08',phase+'-before');
   for(const [caseIndex,spec]of cases.entries()){
    if(reusedCases.has(spec.key))continue;

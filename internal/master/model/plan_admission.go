@@ -3,7 +3,6 @@ package model
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 
@@ -15,9 +14,7 @@ const (
 	MaxPlanRules     = 16384
 	MaxPlanGroups    = 4096
 	MaxPlanUsers     = 65536
-	MaxPlanHops      = 16384
 	MaxPlanTextBytes = 32 << 20
-	MaxChainHops     = 16
 )
 
 var ErrPlanConfigurationLimit = errors.New("configuration exceeds plan admission budget")
@@ -32,8 +29,8 @@ func CheckPlanStorageBudget(tx *gorm.DB) error {
 		text  []string
 	}{
 		{&ForwardRule{}, MaxPlanRules, []string{"name", "config"}},
-		{&DeviceGroup{}, MaxPlanGroups, []string{"type", "token", "connect_host", "config", "enable_for_gid", "allowed_in", "allowed_out", "port_range"}},
-		{&User{}, MaxPlanUsers, nil}, {&ChainOutbound{}, MaxPlanHops, nil},
+		{&DeviceGroup{}, MaxPlanGroups, []string{"type", "token", "connect_host", "config", "access_mode", "allowed_user_ids", "allowed_in", "allowed_out", "port_range"}},
+		{&User{}, MaxPlanUsers, nil},
 	} {
 		var count int64
 		if err := tx.Model(table.model).Count(&count).Error; err != nil {
@@ -85,8 +82,6 @@ func InstallPlanAdmission(db *gorm.DB) error {
 		switch tx.Statement.Table {
 		case "users":
 			return create
-		case "chain_outbounds":
-			return true
 		case "forward_rules", "device_groups":
 			if create {
 				return true
@@ -94,7 +89,7 @@ func InstallPlanAdmission(db *gorm.DB) error {
 			if changes, ok := tx.Statement.Dest.(map[string]interface{}); ok {
 				for column := range changes {
 					switch strings.ToLower(column) {
-					case "config", "name", "listen_port", "device_group_in", "device_group_out", "uid", "type", "token", "connect_host", "fallback_group", "enable_for_gid":
+					case "config", "name", "listen_port", "device_group_in", "device_group_out", "uid", "type", "token", "connect_host", "fallback_group", "access_mode", "allowed_user_ids":
 						return true
 					}
 				}
@@ -128,15 +123,6 @@ func InstallPlanAdmission(db *gorm.DB) error {
 				}
 				return
 			}
-			if tx.Statement.Table == "chain_outbounds" {
-				var count int64
-				if err := q.Model(&ChainOutbound{}).Count(&count).Error; err != nil {
-					tx.AddError(err)
-				} else if count > MaxPlanHops {
-					tx.AddError(ErrPlanConfigurationLimit)
-				}
-				return
-			}
 			tx.AddError(ValidatePlanConfiguration(q))
 		}
 	}
@@ -152,14 +138,7 @@ func InstallPlanAdmission(db *gorm.DB) error {
 	if err := db.Callback().Update().After("gorm:after_update").Before("gorm:commit_or_rollback_transaction").Register(name, after(false)); err != nil {
 		return err
 	}
-	return db.Callback().Delete().After("gorm:after_delete").Before("gorm:commit_or_rollback_transaction").Register(name, func(tx *gorm.DB) {
-		if tx.Error != nil || tx.DryRun || tx.Statement.Table != "device_groups" {
-			return
-		}
-		// Drop derived indexes for deleted chain groups and deleted physical hops.
-		q := tx.Session(&gorm.Session{NewDB: true})
-		tx.AddError(q.Where("group_id NOT IN (SELECT id FROM device_groups) OR this_hop NOT IN (SELECT id FROM device_groups) OR (next_hop > 0 AND next_hop NOT IN (SELECT id FROM device_groups))").Delete(&ChainOutbound{}).Error)
-	})
+	return nil
 }
 
 // Conservative per-node wire estimates reserve maximum admitted route fields,
@@ -172,7 +151,6 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 	}
 	var rows []DeviceGroup
 	var rules []ForwardRule
-	var hops []ChainOutbound
 	// Group names are not compiler snapshot fields, so check their independent
 	// per-field byte bound before loading them for management admission.
 	length := "length(name)"
@@ -192,12 +170,11 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 	if err := tx.Select("id,name,device_group_in,device_group_out,config").Limit(MaxPlanRules + 1).Find(&rules).Error; err != nil {
 		return err
 	}
-	if err := tx.Order("seq ASC").Limit(MaxPlanHops + 1).Find(&hops).Error; err != nil {
-		return err
-	}
 	groups := make(map[uint]DeviceGroup, len(rows))
-	chains := make(map[uint][]int)
 	for _, g := range rows {
+		if err := g.ValidateConfiguration(); err != nil {
+			return err
+		}
 		if len(g.Config) > protocol.MaxConfigBytes || len(g.Name) > protocol.MaxConfigNameBytes || len(g.Type) > 128 || len(g.Token) > 256 || len(g.ConnectHost) > 512 || !planConfigObject(g.Config) {
 			return ErrPlanConfigurationLimit
 		}
@@ -206,40 +183,6 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 			return ErrPlanConfigurationLimit
 		}
 		groups[g.ID] = g
-	}
-	for _, g := range rows {
-		if !g.IsChain() {
-			continue
-		}
-		cfg := g.GetParsedConfig()
-		if len(cfg.Chain) > MaxChainHops {
-			return ErrPlanConfigurationLimit
-		}
-		seen := map[int]bool{}
-		for _, h := range cfg.Chain {
-			peer, exists := groups[uint(h.GID)]
-			if h.GID <= 0 || !exists || !peer.IsOutbound() || peer.IsChain() || seen[h.GID] {
-				return errors.New("invalid chain topology")
-			}
-			seen[h.GID] = true
-			chains[g.ID] = append(chains[g.ID], h.GID)
-		}
-		// Explicit legacy table-only chains remain readable. New API mutations
-		// rebuild their own group's rows atomically from configuration.
-		if len(cfg.Chain) == 0 {
-			for _, h := range hops {
-				if h.GroupID == g.ID {
-					if h.Seq != len(chains[g.ID])+1 || h.ThisHop <= 0 || seen[h.ThisHop] {
-						return errors.New("invalid chain topology")
-					}
-					seen[h.ThisHop] = true
-					chains[g.ID] = append(chains[g.ID], h.ThisHop)
-				}
-			}
-		}
-		if len(chains[g.ID]) > MaxChainHops {
-			return ErrPlanConfigurationLimit
-		}
 	}
 	type nodeBudget struct {
 		bytes, refs, grants int
@@ -305,69 +248,24 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 			continue
 		}
 		grant, _ := json.Marshal(protocol.TunnelGrant{Scope: r.ID, Peer: strings.Repeat("x", 128), Protocol: cfg.Protocol, Targets: cfg.Targets, ExpiresAt: math.MaxInt64})
-		if !out.IsChain() {
-			if err := add(out.ID, r.ID, len(grant)+1, len(cfg.Targets), true); err != nil {
-				return err
-			}
-			if out.FallbackGroup > 0 && uint(out.FallbackGroup) != out.ID {
-				if err := add(uint(out.FallbackGroup), r.ID, len(grant)+1, len(cfg.Targets), true); err != nil {
-					return err
-				}
-			}
+		if !out.IsOutbound() {
 			continue
 		}
-		chain := chains[out.ID]
-		if len(chain) > 1 && r.ID > 65535-29000 {
-			return errors.New("chain relay port exceeds supported range")
+		if err := add(out.ID, r.ID, len(grant)+1, len(cfg.Targets), true); err != nil {
+			return err
 		}
-		for i, hop := range chain {
-			if err := add(uint(hop), r.ID, len(grant)+128, len(cfg.Targets), true); err != nil {
-				return err
-			}
-			if i == len(chain)-1 {
-				continue
-			}
-			id := 100000 + r.ID*10 + uint(i+1)
-			item.ID = id
-			item.Name = fmt.Sprintf("[ChainRelay] %s (Hop %d->%d)", r.Name, hop, chain[i+1])
-			item.OutboundConfig = ""
-			encoded, _ := json.Marshal(item)
-			if err := add(uint(hop), id, len(encoded)+1, len(cfg.Targets), false); err != nil {
+		if out.FallbackGroup > 0 && uint(out.FallbackGroup) != out.ID {
+			if err := add(uint(out.FallbackGroup), r.ID, len(grant)+1, len(cfg.Targets), true); err != nil {
 				return err
 			}
 		}
-	}
-	return nil
-}
-
-func replaceGroupChainRows(tx *gorm.DB, group *DeviceGroup) error {
-	if err := tx.Where("group_id = ?", group.ID).Delete(&ChainOutbound{}).Error; err != nil {
-		return err
-	}
-	if !group.IsChain() {
-		return nil
-	}
-	cfg := group.GetParsedConfig()
-	rows := make([]ChainOutbound, 0, len(cfg.Chain))
-	for i, h := range cfg.Chain {
-		next := 0
-		if i+1 < len(cfg.Chain) {
-			next = cfg.Chain[i+1].GID
-		}
-		rows = append(rows, ChainOutbound{GroupID: group.ID, Seq: i + 1, ThisHop: h.GID, NextHop: next, Mux: h.Mux})
-	}
-	if len(rows) > 0 {
-		return tx.Create(&rows).Error
 	}
 	return nil
 }
 
 func CreateDeviceGroupWithPlan(db *gorm.DB, group *DeviceGroup) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(group).Error; err != nil {
-			return err
-		}
-		return replaceGroupChainRows(tx, group)
+		return tx.Create(group).Error
 	})
 }
 func UpdateDeviceGroupWithPlan(db *gorm.DB, group *DeviceGroup, updates map[string]interface{}) error {
@@ -377,12 +275,6 @@ func UpdateDeviceGroupWithPlan(db *gorm.DB, group *DeviceGroup, updates map[stri
 		}
 		if err := tx.First(group, group.ID).Error; err != nil {
 			return err
-		}
-		if _, ok := updates["config"]; ok {
-			return replaceGroupChainRows(tx, group)
-		}
-		if _, ok := updates["type"]; ok {
-			return replaceGroupChainRows(tx, group)
 		}
 		return nil
 	})

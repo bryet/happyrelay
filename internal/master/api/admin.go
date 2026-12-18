@@ -27,10 +27,6 @@ func HandleAdminReorder(modelName string) gin.HandlerFunc {
 			for i, id := range req.IDs {
 				if i < len(req.ShowOrder) {
 					switch modelName {
-					case "plan":
-						_ = service.DefaultPlanService.UpdatePlanOrder(c.Request.Context(), id, req.ShowOrder[i])
-					case "usergroup":
-						_ = service.DefaultUserGroupService.UpdateGroupOrder(c.Request.Context(), id, req.ShowOrder[i])
 					case "devicegroup":
 						folderID, _ := strconv.Atoi(c.Query("folder_id"))
 						_ = service.DefaultDeviceGroupService.UpdateGroupOrder(c.Request.Context(), currentUser, folderID, id, req.ShowOrder[i])

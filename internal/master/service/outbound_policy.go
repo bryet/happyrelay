@@ -18,7 +18,8 @@ func validDeviceConfig(raw string) bool {
 	}
 	var object map[string]interface{}
 	var typed model.DeviceGroupConfig
-	return json.Unmarshal([]byte(raw), &object) == nil && object != nil && json.Unmarshal([]byte(raw), &typed) == nil
+	group := model.DeviceGroup{Type: model.DGTypeInbound, Config: raw}
+	return group.ValidateConfiguration() == nil && json.Unmarshal([]byte(raw), &object) == nil && object != nil && json.Unmarshal([]byte(raw), &typed) == nil
 }
 func deviceOutboundPolicy(group model.DeviceGroup) protocol.OutboundPolicy {
 	if !validDeviceConfig(group.Config) {
@@ -28,21 +29,18 @@ func deviceOutboundPolicy(group model.DeviceGroup) protocol.OutboundPolicy {
 	return protocol.OutboundPolicy{Type: config.OutboundType, Link: config.OutboundConfig}
 }
 func serverOutboundPolicy(group model.DeviceGroup) *protocol.OutboundPolicy {
-	if !group.IsOutbound() || group.IsChain() {
+	if !group.IsOutbound() {
 		return nil
 	}
 	policy := deviceOutboundPolicy(group)
 	return &policy
 }
-func outboundRouteEpoch(group model.DeviceGroup, node routeNode, relay bool, network string) (string, error) {
+func outboundRouteEpoch(group model.DeviceGroup, node routeNode, network string) (string, error) {
 	if !validDeviceConfig(group.Config) {
 		return "", errors.New("invalid egress configuration")
 	}
 	if !node.Online {
 		return "", errors.New("egress node is offline")
-	}
-	if relay {
-		return node.BootID + ":relay", nil
 	}
 	policy := deviceOutboundPolicy(group)
 	if _, err := forwarder.OutboundFamily(policy.Type, policy.Link); err != nil {

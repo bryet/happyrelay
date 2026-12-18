@@ -16,10 +16,10 @@ async function main(){
   if(ns.substep==='RF06c'){
    const previous=read(read('docs/refactor/RF06/compatibility-latest.json').run+'/summary.json');assert.equal(previous.substep,'RF06b-compatibility');
    const oldRelease=previous.node_release,oldStaged=read(oldRelease+'/ownership.json').staged;release.before_node_sha256=read(oldRelease+'/release.json').before_node_sha256;
-   const remote='/opt/nyanpass/review-tests/RF06/'+run.id,backup='/opt/nyanpass/review-backups/RF06/'+run.id,staged=[];
+   const remote='/opt/hyperrelay/review-tests/RF06/'+run.id,backup='/opt/hyperrelay/review-backups/RF06/'+run.id,staged=[];
    assert.equal(sha(path.join(root,'release/bin/node_linux')),ns.node_sha256);
    for(const x of oldStaged){
-    const destinations={ingress:['/opt/nyanpass/node','nyanpass-node'],egress:['/usr/local/bin/nyanpass-node','nyanpass-node'],target:['/usr/local/bin/nyanpass-node','nyanpass-backup']},[destination,service]=destinations[x.role];
+    const destinations={ingress:['/opt/hyperrelay/node/bin/node','nyanpass-node'],egress:['/opt/hyperrelay/node/bin/node','nyanpass-node'],target:['/opt/hyperrelay/node/bin/node','nyanpass-backup']},[destination,service]=destinations[x.role];
     await checked(x.role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);
     await upload(hosts[x.role],path.join(root,'release/bin/node_linux'),remote+'/node.next');await upload(hosts[x.role],path.join(__dirname,'switch_node.py'),remote+'/switch.py');
     const config={task:'RF06',role:x.role,destination,service,backup:backup+'/node',before_sha256:release.before_node_sha256,candidate_sha256:ns.node_sha256};

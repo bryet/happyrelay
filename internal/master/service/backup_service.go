@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"hyperrelay/internal/master/model"
+	"hyperrelay/pkg/apppath"
 
 	"github.com/sirupsen/logrus"
 )
@@ -49,6 +50,7 @@ func GetAutoBackupConfig(ctx context.Context) AutoBackupConfig {
 		Enable:        false,
 		IntervalHours: 24,
 		KeepCount:     7,
+		BackupDir:     apppath.MasterBackupDirectory(),
 	}
 	raw, err := DefaultConfigService.GetKV(ctx, "auto_backup_config")
 	if err == nil && raw != "" {
@@ -258,7 +260,7 @@ func StartAutoBackup(ctx context.Context) {
 
 // RenderPrometheusMetrics 输出标准 Prometheus text/plain 0.0.4 监控指标
 func RenderPrometheusMetrics(ctx context.Context) string {
-	var usersTotal, usersBanned, rulesTotal, rulesPaused, groupsTotal, ordersOpen int64
+	var usersTotal, usersBanned, rulesTotal, rulesPaused, groupsTotal int64
 	if model.DB != nil {
 		db := model.DB.WithContext(ctx)
 		db.Model(&model.User{}).Count(&usersTotal)
@@ -266,7 +268,6 @@ func RenderPrometheusMetrics(ctx context.Context) string {
 		db.Model(&model.ForwardRule{}).Count(&rulesTotal)
 		db.Model(&model.ForwardRule{}).Where("paused = ?", true).Count(&rulesPaused)
 		db.Model(&model.DeviceGroup{}).Count(&groupsTotal)
-		db.Model(&model.Order{}).Where("status = ?", OrderStatusOpen).Count(&ordersOpen)
 	}
 
 	var nodesTotal, nodesOnline int
@@ -291,14 +292,21 @@ func RenderPrometheusMetrics(ctx context.Context) string {
 	}
 
 	var trafficToday, trafficYesterday int64
-	var incomeToday, incomeMonth float64
-	if stats, err := DefaultStatisticService.GetAdminStatistic(ctx, 1); err == nil && stats != nil {
-		trafficToday = stats.TotalTrafficToday
-		trafficYesterday = stats.TotalTrafficYesterday
-		incomeToday = stats.IncomeToday
-		incomeMonth = stats.IncomeThisMonth
+	if model.DB != nil {
+		today := trafficDay(time.Now())
+		var sums []struct {
+			Time  int64
+			Total int64
+		}
+		model.DB.WithContext(ctx).Model(&model.Statistic{}).Select("time, SUM(number) AS total").Where("type = ? AND time IN ?", userRawTrafficStatistic, []int64{today.Unix(), today.AddDate(0, 0, -1).Unix()}).Group("time").Scan(&sums)
+		for _, row := range sums {
+			if row.Time == today.Unix() {
+				trafficToday = row.Total
+			} else {
+				trafficYesterday = row.Total
+			}
+		}
 	}
-
 	uptime := time.Since(masterStartTime).Seconds()
 	escLabel := func(s string) string {
 		s = strings.ReplaceAll(s, `\`, `\\`)
@@ -339,14 +347,5 @@ func RenderPrometheusMetrics(ctx context.Context) string {
 	b.WriteString("# HELP hyperrelay_traffic_yesterday_bytes Aggregated traffic bytes yesterday.\n")
 	b.WriteString("# TYPE hyperrelay_traffic_yesterday_bytes gauge\n")
 	fmt.Fprintf(&b, "hyperrelay_traffic_yesterday_bytes %d\n", trafficYesterday)
-	b.WriteString("# HELP hyperrelay_income_today_cny Total recharge income today in CNY.\n")
-	b.WriteString("# TYPE hyperrelay_income_today_cny gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_income_today_cny %.2f\n", incomeToday)
-	b.WriteString("# HELP hyperrelay_income_month_cny Total recharge income this month in CNY.\n")
-	b.WriteString("# TYPE hyperrelay_income_month_cny gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_income_month_cny %.2f\n", incomeMonth)
-	b.WriteString("# HELP hyperrelay_orders_open Currently open unpaid orders.\n")
-	b.WriteString("# TYPE hyperrelay_orders_open gauge\n")
-	fmt.Fprintf(&b, "hyperrelay_orders_open %d\n", ordersOpen)
 	return b.String()
 }

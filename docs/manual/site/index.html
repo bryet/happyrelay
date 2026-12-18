@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HyperRelay 转发面板使用与运维说明书 - HyperRelay 帮助中心</title>
+  <title>HyperRelay 使用手册 - HyperRelay 帮助中心</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231677ff'/%3E%3Cstop offset='100%25' stop-color='%230965dc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cg transform='translate(4,4)' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='4.5' r='2.5'/%3E%3Cpath d='m10.2 6.3-3.9 3.9'/%3E%3Ccircle cx='4.5' cy='12' r='2.5'/%3E%3Cpath d='M7 12h10'/%3E%3Ccircle cx='19.5' cy='12' r='2.5'/%3E%3Cpath d='m13.8 17.7 3.9-3.9'/%3E%3Ccircle cx='12' cy='19.5' r='2.5'/%3E%3C/g%3E%3C/svg%3E" />
   <link rel="icon" sizes="any" href="/favicon.ico" />
   <link rel="stylesheet" href="assets/style.css" />
@@ -36,11 +36,6 @@
       </button>
     </div>
     <div class="topbar-right">
-      <div class="role-tabs" role="tablist" aria-label="角色筛选">
-        <button type="button" class="role-tab is-active" data-role="all">全部</button>
-        <button type="button" class="role-tab" data-role="user">用户手册</button>
-        <button type="button" class="role-tab" data-role="admin">管理员手册</button>
-      </div>
       <a class="lang-switch" href="en/index.html" title="Switch to English Manual">EN</a>
       <button type="button" class="theme-toggle" id="themeToggle" title="切换深浅色主题">☀ / 🌙</button>
     </div>
@@ -49,17 +44,9 @@
   <div class="layout">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-inner">
-        <div class="nav-group" data-group="overview">
-        <div class="nav-group-title"><span>总览</span><span class="nav-badge nav-badge-overview">INDEX</span></div>
-        <ul><li><a class="nav-link active" href="index.html">说明书首页与全局架构</a></li></ul>
-      </div>
-<div class="nav-group" data-group="user">
-        <div class="nav-group-title"><span>普通用户使用手册</span><span class="nav-badge nav-badge-user">USER</span></div>
-        <ul><li><a class="nav-link" href="user/index.html">用户手册导读与 3 分钟上手</a></li><li><a class="nav-link" href="user/01-account-and-overview.html">1. 登录注册、概览与个人资料</a></li><li><a class="nav-link" href="user/02-forward-rules.html">2. 转发规则全指南</a></li><li><a class="nav-link" href="user/03-single-tunnel-and-tools.html">3. 单端隧道、探针与拨测</a></li><li><a class="nav-link" href="user/04-shop-orders-affiliate.html">4. 商城、订单与邀请返佣</a></li></ul>
-      </div>
-<div class="nav-group" data-group="admin">
-        <div class="nav-group-title"><span>管理员运维手册</span><span class="nav-badge nav-badge-admin">ADMIN</span></div>
-        <ul><li><a class="nav-link" href="admin/index.html">管理手册导读与建站流程</a></li><li><a class="nav-link" href="admin/01-dashboard-users-groups.html">1. 管理概览、用户与用户组</a></li><li><a class="nav-link" href="admin/02-device-groups-and-json.html">2. 设备组管理与高级 JSON</a></li><li><a class="nav-link" href="admin/03-node-deployment-and-ops.html">3. 节点部署、探针与终端升级</a></li><li><a class="nav-link" href="admin/04-commerce-plans-redeem.html">4. 套餐、订单、返佣与卡密</a></li><li><a class="nav-link" href="admin/05-settings-push-and-linkage.html">5. 系统设置、推送与联动表</a></li></ul>
+        <div class="nav-group" data-group="manual">
+        <div class="nav-group-title"><span>使用手册</span><span class="nav-badge nav-badge-manual">GUIDE</span></div>
+        <ul><li><a class="nav-link active" href="index.html">使用手册</a></li><li><a class="nav-link" href="user/01-account-and-overview.html">账号、概览与个人资料</a></li><li><a class="nav-link" href="user/02-forward-rules.html">转发规则</a></li><li><a class="nav-link" href="user/03-single-tunnel-and-tools.html">单端隧道与探针</a></li><li><a class="nav-link" href="admin/02-device-groups-and-json.html">节点管理与技术 ACL</a></li><li><a class="nav-link" href="admin/03-node-deployment-and-ops.html">节点部署与维护</a></li><li><a class="nav-link" href="admin/04-deployment-config.html">部署配置与升级</a></li></ul>
       </div>
       </div>
     </aside>
@@ -68,44 +55,21 @@
       <div class="breadcrumbs">
         <a href="index.html">HyperRelay 文档中心</a>
         <span>/</span>
-        <span>文档总览</span>
+        <span>使用手册</span>
         <span>/</span>
-        <strong>说明书首页与全局架构</strong>
+        <strong>使用手册</strong>
       </div>
       <article class="doc-article">
-        <h1 id="hyperrelay-转发面板使用与运维说明书">HyperRelay 转发面板使用与运维说明书<a class="anchor-link" href="#hyperrelay-转发面板使用与运维说明书" aria-label="本节链接">#</a></h1>
-<p>欢迎查阅 <strong>HyperRelay 控制台完整说明书</strong>。本手册严格对照当前系统源码与控制台界面编写，按使用角色拆分为两套独立手册，并配有实机界面截图、字段字典、生效时机说明以及上下游联动关系。</p>
-<ul><li><strong>开源仓库</strong>：<a href="https://github.com/burce538/HyperRelay" target="_blank" rel="noopener noreferrer">GitHub - burce538/HyperRelay</a></li><li><strong>Telegram 交流群</strong>：<a href="https://t.me/ourhyperrelay" target="_blank" rel="noopener noreferrer">https://t.me/ourhyperrelay</a></li></ul>
-<hr />
-<h2 id="请选择你的身份手册">请选择你的身份手册<a class="anchor-link" href="#请选择你的身份手册" aria-label="本节链接">#</a></h2>
-<h3 id="1-普通用户使用手册userreadmemd">1. <a href="user/index.html">普通用户使用手册</a><a class="anchor-link" href="#1-普通用户使用手册userreadmemd" aria-label="本节链接">#</a></h3>
-<p>面向购买套餐、配置转发规则、使用单端隧道或管理余额与返佣的终端用户。</p>
-<ul><li><a href="user/01-account-and-overview.html">第 1 章：登录注册、概览与个人资料</a></li><li><a href="user/02-forward-rules.html">第 2 章：转发规则全指南（创建、调优、批量、诊断与状态）</a></li><li><a href="user/03-single-tunnel-and-tools.html">第 3 章：单端隧道、节点探针与网络拨测</a></li><li><a href="user/04-shop-orders-affiliate.html">第 4 章：套餐商城、订单充值与邀请返佣</a></li></ul>
-<h3 id="2-管理员运维手册adminreadmemd">2. <a href="admin/index.html">管理员运维手册</a><a class="anchor-link" href="#2-管理员运维手册adminreadmemd" aria-label="本节链接">#</a></h3>
-<p>面向站长与基础设施运维人员，覆盖后台管理、节点安装部署、路由策略与全局系统配置。</p>
-<ul><li><a href="admin/01-dashboard-users-groups.html">第 1 章：管理概览、用户管理与用户组</a></li><li><a href="admin/02-device-groups-and-json.html">第 2 章：设备组管理、路由策略与高级配置 JSON</a></li><li><a href="admin/03-node-deployment-and-ops.html">第 3 章：节点安装部署、探针运维与远程终端升级</a></li><li><a href="admin/04-commerce-plans-redeem.html">第 4 章：套餐、订单、返佣与卡密兑换管理</a></li><li><a href="admin/05-settings-push-and-linkage.html">第 5 章：系统设置、Telegram 推送与全站联动速查表</a></li></ul>
-<hr />
-<h2 id="全局六大核心联动架构">全局六大核心联动架构<a class="anchor-link" href="#全局六大核心联动架构" aria-label="本节链接">#</a></h2>
-<p>HyperRelay 不是孤立菜单的集合，而是由 <strong>控制面（Master）</strong>、<strong>数据面（Node）</strong> 与 <strong>商业账务</strong> 组成的一体化闭环：</p>
-<div class="mermaid-card"><pre class="mermaid">flowchart LR
-    SYS[&quot;系统设置&lt;br/&gt;(site_info / payment / invite)&quot;] --&gt; REG[&quot;用户注册与权限&lt;br/&gt;(用户组 GroupID / 套餐 Plan)&quot;]
-    REG --&gt; RULE[&quot;转发规则&lt;br/&gt;(入口 + 出口/直连 + 端口/目标)&quot;]
-    DG[&quot;设备组管理&lt;br/&gt;(入口/出口/单端/链式/仅监控)&quot;] --&gt; NODE[&quot;节点程序部署&lt;br/&gt;(--allow-targets / 签名公钥)&quot;]
-    DG --&gt; RULE
-    RULE --&gt;|配置编译与校验| NODE
-    NODE --&gt;|实时心跳与状态| PROBE[&quot;节点探针 / 拨测 / 诊断&quot;]
-    NODE --&gt;|流量上报| BILL[&quot;流量计费引擎&lt;br/&gt;(raw × (入口倍率 + 出口倍率))&quot;]
-    BILL --&gt;|超额 / 到期停用| RULE
-    BILL --&gt;|触发自动续费| ORDER[&quot;订单 / 余额 / 返佣&quot;]
-    PROBE --&gt;|掉线 / 恢复事件| TG[&quot;Telegram 推送通知&quot;]
-    ORDER --&gt;|到账 / 扣款事件| TG</pre></div>
-<hr />
-<h2 id="核心概念速览先理解这-6-个词">核心概念速览（先理解这 6 个词）<a class="anchor-link" href="#核心概念速览先理解这-6-个词" aria-label="本节链接">#</a></h2>
-<div class="table-wrap"><table><thead><tr><th style="text-align:left">概念</th><th style="text-align:left">一句话解释</th><th style="text-align:left">决定谁的行为</th></tr></thead><tbody><tr><td style="text-align:left"><strong>站点入口 (<code>Inbound</code>)</strong></td><td style="text-align:left">面向终端客户开放监听端口、接收流量的机器组</td><td style="text-align:left">提供 <code>监听端口</code> 与 <code>允许端口范围</code>，可配置直出策略或转发给出口</td></tr><tr><td style="text-align:left"><strong>站点出口 (<code>OutboundBySite</code>)</strong></td><td style="text-align:left">管理员提供的共享落地出口机器组</td><td style="text-align:left">接收入口隧道连接并拨号访问规则目标地址，支持备用切换与前置代理</td></tr><tr><td style="text-align:left"><strong>单端隧道 (<code>OutboundByUser</code>)</strong></td><td style="text-align:left">普通用户在自己服务器上部署的私有出口节点</td><td style="text-align:left">仅创建者本人与管理员可见可用，站点仅提供入口与隧道中转</td></tr><tr><td style="text-align:left"><strong>链式出口 (<code>ChainOutbound</code>)</strong></td><td style="text-align:left">将多个物理出口串成 2~16 跳的中继虚拟组</td><td style="text-align:left">流量经入口依次通过每一跳隧道，由最后一跳拨号目标</td></tr><tr><td style="text-align:left"><strong>仅监控 (<code>AgentOnly</code>)</strong></td><td style="text-align:left">只上报 CPU/内存/网卡/连接数指标的探针机器组</td><td style="text-align:left">不可选作任何转发规则的入口或出口</td></tr><tr><td style="text-align:left"><strong>计费倍率 (<code>ratio</code>)</strong></td><td style="text-align:left">设备组流量换算系数</td><td style="text-align:left">规则产生 1 GiB 原始流量时，用户额度按 <code>1 × (入口倍率 + 出口倍率)</code> 扣除；直连规则出口倍率为 <code>0</code></td></tr></tbody></table></div>
+        <h1 id="hyperrelay-使用手册">HyperRelay 使用手册<a class="anchor-link" href="#hyperrelay-使用手册" aria-label="本节链接">#</a></h1>
+<p>HyperRelay 是自托管的转发、隧道和节点运维系统。</p>
+<p>运行文件统一位于 <code>/opt/hyperrelay</code>，主控与节点分别使用 <code>master/</code> 和 <code>node/</code> 子目录。</p>
+<ul><li><a href="user/01-account-and-overview.html">账号、概览与个人资料</a></li><li><a href="user/02-forward-rules.html">转发规则</a></li><li><a href="user/03-single-tunnel-and-tools.html">单端隧道与节点探针</a></li><li><a href="admin/02-device-groups-and-json.html">节点管理与技术 ACL</a></li><li><a href="admin/03-node-deployment-and-ops.html">节点部署与维护</a></li><li><a href="admin/04-deployment-config.html">部署配置与升级</a></li></ul>
+<p>界面支持中文、英文和四种风格。左侧统一展示概览、转发规则、单端隧道、节点探针、节点管理和使用手册；节点管理仅对管理员显示。</p>
+<p>点击右上角头像可进入个人资料或退出登录；个人资料仅提供修改密码。节点终端、紧凑探针和审计日志为辅助页面。涉及节点维护、技术 ACL 和部署配置的操作仍需管理员权限。</p>
       </article>
       <nav class="doc-pager" aria-label="章节翻页">
     <span class="pager-spacer"></span>
-    <a class="pager-card pager-next" href="user/index.html"><span class="pager-dir">下一篇 →</span><strong>用户手册导读与 3 分钟上手</strong><small>普通用户使用手册</small></a>
+    <a class="pager-card pager-next" href="user/01-account-and-overview.html"><span class="pager-dir">下一篇 →</span><strong>账号、概览与个人资料</strong><small>使用手册</small></a>
   </nav>
       <footer class="doc-footer">
         <span>HyperRelay 官方使用与运维文档 · 源码级核对版本</span>
@@ -116,7 +80,7 @@
     <aside class="toc" aria-label="本页目录">
       <div class="toc-inner">
         <div class="toc-title">本页目录</div>
-        <ul><li class="toc-l2"><a href="#请选择你的身份手册">请选择你的身份手册</a></li><li class="toc-l3"><a href="#1-普通用户使用手册userreadmemd">1. 普通用户使用手册</a></li><li class="toc-l3"><a href="#2-管理员运维手册adminreadmemd">2. 管理员运维手册</a></li><li class="toc-l2"><a href="#全局六大核心联动架构">全局六大核心联动架构</a></li><li class="toc-l2"><a href="#核心概念速览先理解这-6-个词">核心概念速览（先理解这 6 个词）</a></li></ul>
+        <ul></ul>
       </div>
     </aside>
   </div>
@@ -126,11 +90,11 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="全站搜索">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="输入关键字，如 备用设备组、--allow-targets、计费倍率、TG 推送…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="输入关键字，如 备用设备组、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">
-        <div class="search-empty">输入 1 个以上关键词开始全文检索（支持用户手册与管理员手册所有章节及字段）。</div>
+        <div class="search-empty">输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。</div>
       </div>
     </div>
   </div>

@@ -3,57 +3,15 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net"
-	"net/netip"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"hyperrelay/internal/master/config"
 	"hyperrelay/internal/master/model"
 	"hyperrelay/pkg/cache"
-	"hyperrelay/pkg/forwarder"
 )
 
-var (
-	ErrProbeDeviceDenied    = errors.New("请选择有权限的在线拨测节点")
-	ErrLookingGlassDisabled = errors.New("站点管理员已关闭 LookingGlass 拨测功能")
-	ErrLookingGlassInFlight = errors.New("正在执行拨测任务，请勿频繁提交")
-	ErrLookingGlassCooldown = errors.New("拨测请求过于频繁，请稍候再试")
-	ErrInvalidTarget        = errors.New("目标地址无效，仅支持输入合法 IP、域名或 localhost")
-)
-
-var (
-	lgInFlight sync.Map
-	lgCooldown sync.Map
-)
-
-// IsValidProbeTarget 校验拨测目标地址安全性与合法性
-func IsValidProbeTarget(target string) bool {
-	target = strings.TrimSpace(target)
-	if target == "" || len(target) > 255 {
-		return false
-	}
-	if strings.ContainsAny(target, "&;|`$><\n\r ") {
-		return false
-	}
-	// 1. IP (IPv4 或 IPv6)
-	if net.ParseIP(target) != nil {
-		return true
-	}
-	// 2. 域名或 localhost
-	if target == "localhost" {
-		return true
-	}
-	for _, ch := range target {
-		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '.') {
-			return false
-		}
-	}
-	return strings.Contains(target, ".") && !strings.HasPrefix(target, "-") && !strings.HasSuffix(target, "-") && !strings.HasPrefix(target, ".") && !strings.HasSuffix(target, ".")
-}
+var BuildVersion = "dev"
 
 // ResolveNodeToken 将对外暴露的 handle (如 "node-1") 解析为节点接入 Token
 func ResolveNodeToken(handle string) string {
@@ -66,7 +24,6 @@ func ResolveNodeToken(handle string) string {
 
 // TelemetryService 系统遥测与网络拨测领域服务接口 (Station 18)
 type TelemetryService interface {
-	ExecuteLookingGlass(ctx context.Context, user *model.User, handle, method, target string) (string, error)
 	GetSystemInfo(ctx context.Context) map[string]interface{}
 	GetQueueInfo(ctx context.Context) (map[string]interface{}, error)
 	GetNodeRuleStatus(ctx context.Context, groupID uint) (*RuleSyncStatus, error)
@@ -105,58 +62,8 @@ func parseNodeHandle(handle string) (uint, string, bool) {
 	return uint(id), instID, true
 }
 
-// ExecuteLookingGlass 执行网络拨测
-func (s *telemetryService) ExecuteLookingGlass(ctx context.Context, user *model.User, handle, method, target string) (string, error) {
-	siteInfo, err := DefaultConfigService.GetSiteInfo(ctx)
-	if err != nil || !siteInfo.AllowLookingGlass {
-		return "", ErrLookingGlassDisabled
-	}
-	target = strings.TrimSpace(target)
-	method = strings.ToLower(strings.TrimSpace(method))
-	if !IsValidProbeTarget(target) || (method != "" && method != "ping") {
-		return "", ErrInvalidTarget
-	}
-	if ip, err := netip.ParseAddr(target); err == nil && forwarder.AlwaysDeniedDestination(ip) {
-		return "", forwarder.ErrDestinationDenied
-	}
-
-	id, instID, ok := parseNodeHandle(handle)
-	if !ok {
-		return "", ErrProbeDeviceDenied
-	}
-	var group model.DeviceGroup
-	if err := model.DB.WithContext(ctx).First(&group, id).Error; err != nil ||
-		!canViewDevice(user, group) || (!user.Admin && group.HideStatus == 1) {
-		return "", ErrProbeDeviceDenied
-	}
-
-	uid := user.ID
-	if _, running := lgInFlight.LoadOrStore(uid, struct{}{}); running {
-		return "", ErrLookingGlassInFlight
-	}
-	defer lgInFlight.Delete(uid)
-	if lastTime, ok := lgCooldown.Load(uid); ok && time.Since(lastTime.(time.Time)) < 3*time.Second {
-		return "", ErrLookingGlassCooldown
-	}
-	defer func() { lgCooldown.Store(uid, time.Now()) }()
-
-	targetKey := group.Token
-	if instID != "" {
-		targetKey = group.Token + "#" + instID
-	}
-	output, err := GlobalNodeManager.ExecuteLookingGlass(ctx, targetKey, "ping", target, 10*time.Second)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("--- 节点 [%s] 拨测输出 ---\n%s", group.Name, output), nil
-}
-
-// BuildVersion 由发布构建通过 -ldflags "-X hyperrelay/internal/master/service.BuildVersion=vX.Y.Z" 注入
-var BuildVersion = "dev"
-
-// GetSystemInfo 系统授权与基础特性元数据
 func (s *telemetryService) GetSystemInfo(ctx context.Context) map[string]interface{} {
-	allowRegister := true
+	allowRegister := false
 	if siteInfo, err := DefaultConfigService.GetSiteInfo(ctx); err == nil {
 		allowRegister = siteInfo.AllowRegister
 	}
@@ -165,10 +72,9 @@ func (s *telemetryService) GetSystemInfo(ctx context.Context) map[string]interfa
 		"version":          "20261022-open",
 		"release_version":  BuildVersion,
 		"name":             "HyperRelay",
-		"license_expire":   4102415999, // 2099-12-31 23:59:59 脱机企业永久商业授权
 		"auth_required":    true,
 		"allow_register":   allowRegister,
-		"enable_functions": []string{"forward", "tunnel", "shop", "probe", "quic", "terminal", "redis"},
+		"enable_functions": []string{"forward", "tunnel", "probe", "quic", "terminal", "redis"},
 	}
 }
 

@@ -14,7 +14,7 @@ async function main(){
  if(trace&&resumeFrom)throw Error('Trace does not reuse measurement rows');
  if(resumeFrom&&!path.resolve(resumeFrom).toLowerCase().startsWith(path.join(root,'docs/benchmarks').toLowerCase()+path.sep))throw Error('Resume outside benchmark directory');
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const batch='weak-'+mode+'-'+Date.now(),base=path.join(root,'docs/benchmarks',date,trace?'P03':'P02',batch),remote='/opt/nyanpass/review-tests/P02/'+batch;
+ const batch='weak-'+mode+'-'+Date.now(),base=path.join(root,'docs/benchmarks',date,trace?'P03':'P02',batch),remote='/opt/hyperrelay/review-tests/P02/'+batch;
  fs.mkdirSync(base,{recursive:true});const write=(n,x)=>fs.writeFileSync(path.join(base,n+'.json'),JSON.stringify(x,null,2));
  const stageSession=stages?require('./p03_stage_session').session(mode.includes('lowat256')?'lowat256':mode.includes('lowat')?'lowat':'baseline',write):null;
  let token,user,group,stop=false;const rules=[],units=new Map(),guards=[],networkRoles=new Set(),rows=[];

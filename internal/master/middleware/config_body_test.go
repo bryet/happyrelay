@@ -2,9 +2,9 @@ package middleware
 
 import (
 	"github.com/gin-gonic/gin"
+	"hyperrelay/pkg/protocol"
 	"net/http"
 	"net/http/httptest"
-	"hyperrelay/pkg/protocol"
 	"strings"
 	"testing"
 )

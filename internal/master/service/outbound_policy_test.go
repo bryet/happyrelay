@@ -9,24 +9,21 @@ import (
 )
 
 func TestOutboundReadinessNetworkAndPrivateStatus(t *testing.T) {
-	group := model.DeviceGroup{Config: `{"outbound_type":"http","outbound_config":"http://user:secret@127.0.0.1:8080"}`}
+	group := model.DeviceGroup{Config: `{"outbound_type":"http","outbound_config":"http://user:secret@127.0.0.1:8080"}`, AccessMode: "shared"}
 	policy := deviceOutboundPolicy(group)
 	peer := routeNode{Online: true, BootID: "boot", OutboundVersion: 1}
-	if _, e := outboundRouteEpoch(group, peer, false, "tcp"); e == nil {
+	if _, e := outboundRouteEpoch(group, peer, "tcp"); e == nil {
 		t.Fatal("unacknowledged policy routed")
 	}
 	peer.Outbound = protocol.OutboundStatus{Generation: 2, Fingerprint: policy.Fingerprint()}
-	if epoch, e := outboundRouteEpoch(group, peer, false, "tcp"); e != nil || epoch != "boot:2" {
+	if epoch, e := outboundRouteEpoch(group, peer, "tcp"); e != nil || epoch != "boot:2" {
 		t.Fatal(epoch, e)
 	}
-	if _, e := outboundRouteEpoch(group, peer, false, "udp"); e == nil {
+	if _, e := outboundRouteEpoch(group, peer, "udp"); e == nil {
 		t.Fatal("HTTP UDP accepted")
 	}
-	if _, e := outboundRouteEpoch(group, peer, true, "udp"); e != nil {
-		t.Fatal("managed relay should not apply intermediate final proxy", e)
-	}
 	peer.OutboundVersion = 0
-	if _, e := outboundRouteEpoch(group, peer, false, "tcp"); e == nil {
+	if _, e := outboundRouteEpoch(group, peer, "tcp"); e == nil {
 		t.Fatal("legacy egress ignored required proxy")
 	}
 	node := &ConnectedNode{ID: 20, Online: true, Token: "test", OutboundVersion: 1, Outbound: peer.Outbound}
@@ -38,7 +35,7 @@ func TestOutboundReadinessNetworkAndPrivateStatus(t *testing.T) {
 	}
 	for _, raw := range []string{`[]`, `null`, `{"outbound_type":12}`, `{"outbound_config":{}}`, `{broken`} {
 		group.Config = raw
-		if _, e := outboundRouteEpoch(group, peer, false, "tcp"); e == nil {
+		if _, e := outboundRouteEpoch(group, peer, "tcp"); e == nil {
 			t.Fatal("malformed configuration fell back to direct", raw)
 		}
 	}

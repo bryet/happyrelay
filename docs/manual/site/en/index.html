@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HyperRelay Relay Panel User &amp; Operations Manual - HyperRelay Help Center</title>
+  <title>HyperRelay User Guide - HyperRelay Help Center</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231677ff'/%3E%3Cstop offset='100%25' stop-color='%230965dc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cg transform='translate(4,4)' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='4.5' r='2.5'/%3E%3Cpath d='m10.2 6.3-3.9 3.9'/%3E%3Ccircle cx='4.5' cy='12' r='2.5'/%3E%3Cpath d='M7 12h10'/%3E%3Ccircle cx='19.5' cy='12' r='2.5'/%3E%3Cpath d='m13.8 17.7 3.9-3.9'/%3E%3Ccircle cx='12' cy='19.5' r='2.5'/%3E%3C/g%3E%3C/svg%3E" />
   <link rel="icon" sizes="any" href="/favicon.ico" />
   <link rel="stylesheet" href="../assets/style.css" />
@@ -36,11 +36,6 @@
       </button>
     </div>
     <div class="topbar-right">
-      <div class="role-tabs" role="tablist" aria-label="Filter by role">
-        <button type="button" class="role-tab is-active" data-role="all">All</button>
-        <button type="button" class="role-tab" data-role="user">User Manual</button>
-        <button type="button" class="role-tab" data-role="admin">Admin Manual</button>
-      </div>
       <a class="lang-switch" href="../index.html" title="切换到中文手册">中文</a>
       <button type="button" class="theme-toggle" id="themeToggle" title="Toggle light/dark theme">☀ / 🌙</button>
     </div>
@@ -49,17 +44,9 @@
   <div class="layout">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-inner">
-        <div class="nav-group" data-group="overview">
-        <div class="nav-group-title"><span>Overview</span><span class="nav-badge nav-badge-overview">INDEX</span></div>
-        <ul><li><a class="nav-link active" href="index.html">Manual Home &amp; Architecture</a></li></ul>
-      </div>
-<div class="nav-group" data-group="user">
-        <div class="nav-group-title"><span>User Manual</span><span class="nav-badge nav-badge-user">USER</span></div>
-        <ul><li><a class="nav-link" href="user/index.html">User Guide &amp; 3-Min Quickstart</a></li><li><a class="nav-link" href="user/01-account-and-overview.html">1. Account, Overview &amp; Profile</a></li><li><a class="nav-link" href="user/02-forward-rules.html">2. Forwarding Rules Guide</a></li><li><a class="nav-link" href="user/03-single-tunnel-and-tools.html">3. Single-End Tunnels &amp; Tools</a></li><li><a class="nav-link" href="user/04-shop-orders-affiliate.html">4. Shop, Orders &amp; Affiliate</a></li></ul>
-      </div>
-<div class="nav-group" data-group="admin">
-        <div class="nav-group-title"><span>Admin Manual</span><span class="nav-badge nav-badge-admin">ADMIN</span></div>
-        <ul><li><a class="nav-link" href="admin/index.html">Admin Guide &amp; Launch Checklist</a></li><li><a class="nav-link" href="admin/01-dashboard-users-groups.html">1. Dashboard, Users &amp; Groups</a></li><li><a class="nav-link" href="admin/02-device-groups-and-json.html">2. Device Groups &amp; Advanced JSON</a></li><li><a class="nav-link" href="admin/03-node-deployment-and-ops.html">3. Node Deployment &amp; Operations</a></li><li><a class="nav-link" href="admin/04-commerce-plans-redeem.html">4. Plans, Orders &amp; Redeem Codes</a></li><li><a class="nav-link" href="admin/05-settings-push-and-linkage.html">5. Settings, Push &amp; Linkage Matrix</a></li></ul>
+        <div class="nav-group" data-group="manual">
+        <div class="nav-group-title"><span>User Guide</span><span class="nav-badge nav-badge-manual">GUIDE</span></div>
+        <ul><li><a class="nav-link active" href="index.html">User Guide</a></li><li><a class="nav-link" href="user/01-account-and-overview.html">Account and Overview</a></li><li><a class="nav-link" href="user/02-forward-rules.html">Forward Rules</a></li><li><a class="nav-link" href="user/03-single-tunnel-and-tools.html">Single Tunnels and Probes</a></li><li><a class="nav-link" href="admin/02-device-groups-and-json.html">Node Management and Technical ACL</a></li><li><a class="nav-link" href="admin/03-node-deployment-and-ops.html">Node Deployment and Operations</a></li><li><a class="nav-link" href="admin/04-deployment-config.html">Deployment Configuration and Upgrades</a></li></ul>
       </div>
       </div>
     </aside>
@@ -68,44 +55,21 @@
       <div class="breadcrumbs">
         <a href="index.html">HyperRelay Docs</a>
         <span>/</span>
-        <span>Documentation Overview</span>
+        <span>User Guide</span>
         <span>/</span>
-        <strong>Manual Home &amp; Architecture</strong>
+        <strong>User Guide</strong>
       </div>
       <article class="doc-article">
-        <h1 id="hyperrelay-relay-panel-user-operations-manual">HyperRelay Relay Panel User &amp; Operations Manual<a class="anchor-link" href="#hyperrelay-relay-panel-user-operations-manual" aria-label="Section link">#</a></h1>
-<p>Welcome to the <strong>HyperRelay Console Complete Manual</strong>. Written directly against the codebase and live console UI, this documentation is split by role into two dedicated guides with real screenshots, field references, effective timing notes, and cross-module linkage diagrams.</p>
-<ul><li><strong>Open-Source Repository</strong>: <a href="https://github.com/burce538/HyperRelay" target="_blank" rel="noopener noreferrer">GitHub - burce538/HyperRelay</a></li><li><strong>Telegram Community</strong>: <a href="https://t.me/ourhyperrelay" target="_blank" rel="noopener noreferrer">https://t.me/ourhyperrelay</a></li></ul>
-<hr />
-<h2 id="choose-your-guide">Choose Your Guide<a class="anchor-link" href="#choose-your-guide" aria-label="Section link">#</a></h2>
-<h3 id="1-user-manualuserreadmemd">1. <a href="user/index.html">User Manual</a><a class="anchor-link" href="#1-user-manualuserreadmemd" aria-label="Section link">#</a></h3>
-<p>For end users who purchase plans, configure forwarding rules, deploy personal single-tunnel nodes, and manage balances or affiliate commissions.</p>
-<ul><li><a href="user/01-account-and-overview.html">Chapter 1: Sign-In, Registration, Overview &amp; Profile</a></li><li><a href="user/02-forward-rules.html">Chapter 2: Complete Forward Rules Guide (Create, Tune, Batch, Diagnose &amp; Status)</a></li><li><a href="user/03-single-tunnel-and-tools.html">Chapter 3: Single Tunnels, Node Probe &amp; Looking Glass</a></li><li><a href="user/04-shop-orders-affiliate.html">Chapter 4: Shop, Orders, Top-Up &amp; Affiliate</a></li></ul>
-<h3 id="2-admin-operations-manualadminreadmemd">2. <a href="admin/index.html">Admin Operations Manual</a><a class="anchor-link" href="#2-admin-operations-manualadminreadmemd" aria-label="Section link">#</a></h3>
-<p>For site owners and infrastructure operators covering administration, node deployment, routing policies, billing, and global system settings.</p>
-<ul><li><a href="admin/01-dashboard-users-groups.html">Chapter 1: Admin Overview, Users &amp; User Groups</a></li><li><a href="admin/02-device-groups-and-json.html">Chapter 2: Device Groups, Routing Policies &amp; Advanced JSON</a></li><li><a href="admin/03-node-deployment-and-ops.html">Chapter 3: Node Deployment, Probe Operations, Terminal &amp; Signed OTA</a></li><li><a href="admin/04-commerce-plans-redeem.html">Chapter 4: Plans, Orders, Affiliate Logs &amp; Redeem Codes</a></li><li><a href="admin/05-settings-push-and-linkage.html">Chapter 5: System Settings, Telegram Push &amp; Cross-Module Reference</a></li></ul>
-<hr />
-<h2 id="end-to-end-architecture-linkages">End-to-End Architecture &amp; Linkages<a class="anchor-link" href="#end-to-end-architecture-linkages" aria-label="Section link">#</a></h2>
-<p>HyperRelay integrates <strong>Control Plane (Master)</strong>, <strong>Data Plane (Node)</strong>, and <strong>Commercial Billing</strong> into a single closed loop:</p>
-<div class="mermaid-card"><pre class="mermaid">flowchart LR
-    SYS[&quot;System Settings&lt;br/&gt;(site_info / payment / invite)&quot;] --&gt; REG[&quot;Accounts &amp; Entitlements&lt;br/&gt;(UserGroup / Plan)&quot;]
-    REG --&gt; RULE[&quot;Forward Rules&lt;br/&gt;(Ingress + Egress/Direct + Port/Target)&quot;]
-    DG[&quot;Device Groups&lt;br/&gt;(Inbound / Outbound / Single / Chain / Probe)&quot;] --&gt; NODE[&quot;Node Agent Deployment&lt;br/&gt;(--allow-targets / Signing PubKey)&quot;]
-    DG --&gt; RULE
-    RULE --&gt;|Compile &amp; Validate| NODE
-    NODE --&gt;|Live Heartbeat &amp; Metrics| PROBE[&quot;Node Probe / Looking Glass / Diagnostics&quot;]
-    NODE --&gt;|Traffic Reports| BILL[&quot;Traffic Billing Engine&lt;br/&gt;(raw x (Ingress Ratio + Egress Ratio))&quot;]
-    BILL --&gt;|Quota / Expiry Stop| RULE
-    BILL --&gt;|Trigger Auto-Renew| ORDER[&quot;Orders / Balance / Affiliate&quot;]
-    PROBE --&gt;|Offline / Recovery Events| TG[&quot;Telegram Push Notifications&quot;]
-    ORDER --&gt;|Payment / Accounting Events| TG</pre></div>
-<hr />
-<h2 id="core-concepts-at-a-glance">Core Concepts at a Glance<a class="anchor-link" href="#core-concepts-at-a-glance" aria-label="Section link">#</a></h2>
-<div class="table-wrap"><table><thead><tr><th style="text-align:left">Concept</th><th style="text-align:left">Plain Summary</th><th style="text-align:left">What It Controls</th></tr></thead><tbody><tr><td style="text-align:left"><strong>Site Ingress (<code>Inbound</code>)</strong></td><td style="text-align:left">Entry nodes listening on public ports to accept client traffic</td><td style="text-align:left">Provides <code>Listen Port</code> and <code>Allowed Port Range</code>; supports direct forwarding or tunneling to egress</td></tr><tr><td style="text-align:left"><strong>Site Egress (<code>OutboundBySite</code>)</strong></td><td style="text-align:left">Shared exit nodes managed by site administrators</td><td style="text-align:left">Accepts tunnel connections from ingress and dials final targets; supports fallback &amp; upstream proxy</td></tr><tr><td style="text-align:left"><strong>Single Tunnel (<code>OutboundByUser</code>)</strong></td><td style="text-align:left">Private exit node deployed by a user on their own server</td><td style="text-align:left">Visible and usable only by its owner and admins; site provides ingress &amp; encrypted relay</td></tr><tr><td style="text-align:left"><strong>Chain Outbound (<code>ChainOutbound</code>)</strong></td><td style="text-align:left">Virtual group chaining 2–16 physical egress hops</td><td style="text-align:left">Traffic traverses each hop in sequence; the terminal hop dials the final destination</td></tr><tr><td style="text-align:left"><strong>Monitor Only (<code>AgentOnly</code>)</strong></td><td style="text-align:left">Probe-only nodes reporting CPU, memory, disk, network, and sockets</td><td style="text-align:left">Cannot be selected as ingress or egress in forwarding rules</td></tr><tr><td style="text-align:left"><strong>Traffic Ratio (<code>ratio</code>)</strong></td><td style="text-align:left">Billing multiplier per device group</td><td style="text-align:left">Forwarding 1 GiB raw traffic deducts <code>1 × (Ingress Ratio + Egress Ratio)</code> from user quota (direct egress ratio = <code>0</code>)</td></tr></tbody></table></div>
+        <h1 id="hyperrelay-user-guide">HyperRelay User Guide<a class="anchor-link" href="#hyperrelay-user-guide" aria-label="Section link">#</a></h1>
+<p>HyperRelay is a self-hosted forwarding, tunnel and node operations system.</p>
+<p>Runtime files are stored under <code>/opt/hyperrelay</code>, with separate <code>master/</code> and <code>node/</code> directories.</p>
+<ul><li><a href="user/01-account-and-overview.html">Account, overview and profile</a></li><li><a href="user/02-forward-rules.html">Forward rules</a></li><li><a href="user/03-single-tunnel-and-tools.html">Single tunnels and node probes</a></li><li><a href="admin/02-device-groups-and-json.html">Node management and technical ACL</a></li><li><a href="admin/03-node-deployment-and-ops.html">Node deployment and operations</a></li><li><a href="admin/04-deployment-config.html">Deployment configuration and upgrades</a></li></ul>
+<p>The sidebar lists Overview, Forward Rules, Single Tunnel, Node Probe, Node Management and this User Guide together. Node Management is visible to administrators.</p>
+<p>Click the top-right avatar to open Profile or Sign Out; Profile only provides password changes. Compact probes, node terminals and audit logs remain auxiliary pages. Node maintenance, technical ACL and deployment configuration still require administrator permissions. English, Chinese and four visual styles remain available.</p>
       </article>
       <nav class="doc-pager" aria-label="Chapter navigation">
     <span class="pager-spacer"></span>
-    <a class="pager-card pager-next" href="user/index.html"><span class="pager-dir">Next →</span><strong>User Guide &amp; 3-Min Quickstart</strong><small>User Manual</small></a>
+    <a class="pager-card pager-next" href="user/01-account-and-overview.html"><span class="pager-dir">Next →</span><strong>Account and Overview</strong><small>User Guide</small></a>
   </nav>
       <footer class="doc-footer">
         <span>HyperRelay Official User &amp; Ops Documentation · Source-Verified</span>
@@ -116,7 +80,7 @@
     <aside class="toc" aria-label="On This Page">
       <div class="toc-inner">
         <div class="toc-title">On This Page</div>
-        <ul><li class="toc-l2"><a href="#choose-your-guide">Choose Your Guide</a></li><li class="toc-l3"><a href="#1-user-manualuserreadmemd">1. User Manual</a></li><li class="toc-l3"><a href="#2-admin-operations-manualadminreadmemd">2. Admin Operations Manual</a></li><li class="toc-l2"><a href="#end-to-end-architecture-linkages">End-to-End Architecture &amp; Linkages</a></li><li class="toc-l2"><a href="#core-concepts-at-a-glance">Core Concepts at a Glance</a></li></ul>
+        <ul></ul>
       </div>
     </aside>
   </div>
@@ -126,11 +90,11 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search documentation">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="Search keywords, e.g. fallback_group, --allow-targets, ratio, Telegram…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="Search keywords, e.g. fallback_group, --allow-targets, access_mode, Telegram…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">
-        <div class="search-empty">Type 1 or more keywords to search across all User Manual and Admin Manual chapters.</div>
+        <div class="search-empty">Type 1 or more keywords to search across all User Guide chapters.</div>
       </div>
     </div>
   </div>

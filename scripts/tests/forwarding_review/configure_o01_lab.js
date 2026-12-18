@@ -7,7 +7,7 @@ async function configure(enabled,scope='all'){
   const service=host===hosts.target?'nyanpass-backup':'nyanpass-node';
   await checked(host,'python3 -',`import pathlib,json,os
 p=pathlib.Path('/etc/systemd/system/${service}.service.d/60-review-diagnostics.conf')
-b=pathlib.Path('/opt/nyanpass/review-backups/O01');b.mkdir(parents=True,exist_ok=True);os.chmod(b,0o700)
+b=pathlib.Path('/opt/hyperrelay/review-backups/O01');b.mkdir(parents=True,exist_ok=True);os.chmod(b,0o700)
 original=p.read_text() if p.exists() else None
 if original is not None and not original.startswith('# nyanpass-review-O01:'):raise RuntimeError('Refuse to overwrite unrelated drop-in')
 backup=b/'diagnostics-env-before.json'
@@ -19,18 +19,18 @@ p.write_text('# nyanpass-review-O01: opt-in diagnostic snapshots\\n[Service]\\nE
   await checked(host,'systemctl daemon-reload');changed.push({host,service,enabled});
  }
  if(scope==='all'){
-  await checked(hosts.master,'mkdir -p /opt/nyanpass/review-backups/O01 && chmod 700 /opt/nyanpass/review-backups/O01 && if [ ! -f /opt/nyanpass/review-backups/O01/config.yml ]; then docker cp nyanpass-master:/app/config.yml /opt/nyanpass/review-backups/O01/config.yml && chmod 600 /opt/nyanpass/review-backups/O01/config.yml; fi');
+  await checked(hosts.master,'mkdir -p /opt/hyperrelay/review-backups/O01 && chmod 700 /opt/hyperrelay/review-backups/O01 && if [ ! -f /opt/hyperrelay/review-backups/O01/config.yml ]; then cp -a /opt/hyperrelay/master/config/config.yml /opt/hyperrelay/review-backups/O01/config.yml && chmod 600 /opt/hyperrelay/review-backups/O01/config.yml; fi');
   await checked(hosts.master,'python3 -',`import subprocess,pathlib,re,os
-p=pathlib.Path('/opt/nyanpass/review-backups/O01/config.next')
-subprocess.run(['docker','cp','nyanpass-master:/app/config.yml',str(p)],check=True,capture_output=True)
+p=pathlib.Path('/opt/hyperrelay/review-backups/O01/config.next')
+subprocess.run(['cp','-a','/opt/hyperrelay/master/config/config.yml',str(p)],check=True,capture_output=True)
 s=p.read_text()
 pattern=r'(?m)^diagnostics:\\s*(?:true|false)\\s*$'
 if re.search(pattern,s):s=re.sub(pattern,'diagnostics: ${enabled?'true':'false'}',s)
 elif re.search(r'(?m)^diagnostics:',s):raise RuntimeError('Unrecognized diagnostics configuration')
 else:s=s.rstrip()+'\\n# nyanpass-review-O01: administrator diagnostics\\ndiagnostics: ${enabled?'true':'false'}\\n'
 p.write_text(s);os.chmod(p,0o600)
-subprocess.run(['docker','cp',str(p),'nyanpass-master:/app/config.yml'],check=True,capture_output=True)
-`);changed.push({host:hosts.master,enabled,config:'/app/config.yml'});
+subprocess.run(['cp','-a',str(p),'/opt/hyperrelay/master/config/config.yml'],check=True,capture_output=True)
+`);changed.push({host:hosts.master,enabled,config:'/opt/hyperrelay/master/config/config.yml'});
  }
  save('O01-diagnostics-config-'+scope+(enabled?'-on':'-off'),{changed});return changed;
 }

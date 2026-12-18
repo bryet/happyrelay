@@ -9,7 +9,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function main(){
  const phase=process.argv[2]||'pilot';assert(['pilot','udp','tcp','admission'].includes(phase));
  const stamp=Date.now(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const base=path.join(root,'docs/benchmarks',date,'P06',phase+'-'+stamp),remote='/opt/nyanpass/review-tests/P06/'+phase+'-'+stamp;
+ const base=path.join(root,'docs/benchmarks',date,'P06',phase+'-'+stamp),remote='/opt/hyperrelay/review-tests/P06/'+phase+'-'+stamp;
  fs.mkdirSync(base,{recursive:true});const write=(n,v)=>fs.writeFileSync(path.join(base,n+'.json'),JSON.stringify(v,null,2));
  const rows=[],rules=[],units=new Map();let token,user,stop=false,baseline;
  let resumeBase,resumeManifest,resumeRows=[],priorRows=[];const freshRoute=process.argv[4]?.replace(/^--fresh-route=/,'');if(freshRoute)assert(['direct','tls_simple','http','quic','ws'].includes(freshRoute));

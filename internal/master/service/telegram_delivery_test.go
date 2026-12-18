@@ -33,7 +33,7 @@ func TestTelegramPersonalNotificationsAreScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := DefaultConfigService.PutKV(ctx, TelegramBotConfigKey, config); err != nil {
+	if err := setDeploymentConfig(ctx, TelegramBotConfigKey, config); err != nil {
 		t.Fatal(err)
 	}
 	owner := model.User{Username: "notice-owner", TelegramID: 1001}
@@ -44,18 +44,15 @@ func TestTelegramPersonalNotificationsAreScoped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	group := model.DeviceGroup{UID: int64(owner.ID), Name: "own tunnel", Type: model.DGTypeOutboundByUser}
+	group := model.DeviceGroup{UID: int64(owner.ID), Name: "own tunnel", Type: model.DGTypeOutboundByUser, AccessMode: "shared"}
 	if err := db.Create(&group).Error; err != nil {
 		t.Fatal(err)
 	}
 	list := strconv.FormatUint(uint64(group.ID), 10)
 	settings := []model.UserNotificationSetting{
-		{UID: int64(owner.ID), MsgType: "order_paid", Channel: 1, Mode: 1},
-		{UID: int64(owner.ID), MsgType: "balance", Channel: 1, Mode: 1},
 		{UID: int64(owner.ID), MsgType: "device_offline", Channel: 1, Mode: 2, List: list},
-		{UID: int64(other.ID), MsgType: "order_paid", Channel: 1, Mode: 1},
 		{UID: int64(other.ID), MsgType: "device_offline", Channel: 1, Mode: 2, List: list},
-		{UID: int64(admin.ID), MsgType: "income", Channel: 0, Mode: 2},
+		{UID: int64(admin.ID), MsgType: "updown", Channel: 0, Mode: 1, List: "999"},
 	}
 	if err := db.Create(&settings).Error; err != nil {
 		t.Fatal(err)
@@ -76,7 +73,7 @@ func TestTelegramPersonalNotificationsAreScoped(t *testing.T) {
 			}
 		}
 	}
-	check(telegramEvent{kind: "income", owner: owner.ID, personalKinds: []string{"order_paid", "balance"}, text: "settled"}, owner.TelegramID, admin.TelegramID)
+	check(telegramEvent{owner: owner.ID, personalKinds: []string{"device_offline"}, text: "node offline"}, owner.TelegramID)
 	check(telegramEvent{kind: "updown", group: group.ID, text: "offline"}, owner.TelegramID)
 	if err := db.Model(&owner).Update("banned", true).Error; err != nil {
 		t.Fatal(err)

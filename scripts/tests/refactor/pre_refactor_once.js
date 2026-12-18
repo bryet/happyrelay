@@ -21,7 +21,7 @@ async function main(){
  const build=run.local('old-build-information','go',['version','-m',path.join(root,binary)]).split(/\r?\n/).filter(l=>/go1\.|GOARCH|GOOS|vcs.revision|vcs.modified/.test(l));
  run.write('manifest',{purpose:'user-authorized-pre-refactor-once',pool_size:poolSize,reference_release:referenceRun,current_sha256:current,node_sha256:old,rf00_checkpoint:rf00.checkpoint_commit,binary,build_information:build,master_fixed_sha256:release.master_sha256,artifacts,sources:release.sources,original:before,network,repeat_current_performance:false,restore_current_after_test:true,restore_database_or_journal:false,windows_network_tests:false});
  run.write('legacy-version',{purpose:'user-authorized-pre-refactor-once',reference_release:referenceRun,node_sha256:old,current_sha256:current,binary,rf00_checkpoint:rf00.checkpoint_commit,master_fixed_sha256:release.master_sha256});
- const remote='/opt/nyanpass/review-tests/HP06/'+run.id,backup='/opt/nyanpass/review-backups/HP06/'+run.id;
+ const remote='/opt/hyperrelay/review-tests/HP06/'+run.id,backup='/opt/hyperrelay/review-backups/HP06/'+run.id;
  const stages=[],guards=[],touched=new Set();let token,measured=false,restored=false,performanceRun;
  const checked=async(role,cmd,input)=>{const r=await exec(hosts[role],cmd,input);if(r.code!==0){fs.writeFileSync(path.join(run.raw,'failure-'+role+'.json'),JSON.stringify(r,null,2));throw Error(role+' pre-refactor command failed')};return r};
  const probe=fs.readFileSync(path.join(__dirname,'rf07_ledger_probe.py'),'utf8');
@@ -33,7 +33,7 @@ async function main(){
  function ownership(){run.write('ownership',{stages,guards,touched:[...touched],performance_run:performanceRun})}
  try{
   token=await login();await ready();
-  for(const [role,destination,service]of [['egress','/usr/local/bin/nyanpass-node','nyanpass-node'],['ingress','/opt/nyanpass/node','nyanpass-node'],['target','/usr/local/bin/nyanpass-node','nyanpass-backup']]){
+  for(const [role,destination,service]of [['egress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['ingress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['target','/opt/hyperrelay/node/bin/node','nyanpass-backup']]){
    // Only report a boolean; never print argv, environment, or credentials.
    const compat=await checked(role,'python3 - '+service,`import json,pathlib,subprocess,sys\npid=subprocess.check_output(['systemctl','show',sys.argv[1],'-p','MainPID','--value'],text=True).strip()\nargs=(pathlib.Path('/proc')/pid/'cmdline').read_bytes().split(b'\\0')[1:]\nallowed={'t','u','ws-port','tunnel-type','o','version','state-dir','trust-private-network','pool-size','quic-udp-mode','no-prewarm'}\nunknown=[v for v in args if v.startswith(b'-') and v.decode().split('=')[0].lstrip('-') not in allowed]\nassert not unknown\nprint(json.dumps({'legacy_cli_compatible':True}))\n`);assert(JSON.parse(compat.stdout).legacy_cli_compatible);
    await checked(role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);

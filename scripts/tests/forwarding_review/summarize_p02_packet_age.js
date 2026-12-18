@@ -55,7 +55,7 @@ for(const mode of ['off','on']){const a=benchmarks.before[mode].map(r=>r.ns_per_
 lines.push('', '上述微基准串行前后各一批、未随机化交叉；后批期间Windows宿主有构建活动，不能把全部时间差定量归给该代码。没有将ns/op换算为生产PPS，也没有运行等价的完整新P01矩阵。本轮未运行race，现有Linux测试机仍使用交叉编译测试二进制。',
  '', '## 发布、回滚与证据','', `- Master SHA256：${release.master_sha256}`,`- VM1/VM2及原VM3备用Node SHA256：${release.node_sha256}`,`- 离线包SHA256：${release.archive_sha256}；已从归档解包核对内含Node与发布二进制相同。`,
  '- Master同步发布是为了保留新增诊断字段；旧版反序列化结构会忽略这些字段。默认池4/auto/预热、S02可信内网和O01诊断设置保留。',
- '- 旧二进制及Master一致性DB快照保存在各原机/opt/nyanpass/review-backups/P02；正常回滚只替换二进制并重启，不回滚业务数据库。旧离线包另存release/dist/review-backups/P02-*/。',
+ '- 旧二进制及Master一致性DB快照保存在各原机/opt/hyperrelay/review-backups/P02；正常回滚只替换二进制并重启，不回滚业务数据库。旧离线包另存release/dist/review-backups/P02-*/。',
  `- 新版原始批次：${current.base}`,
  '- forwarding-review目录保留P02-age-before-go-tests、age-final-go-tests、age-repeated-go-tests、两批微基准、release-package、各组件deployment、resource-age-after-results/cleanup、payload/halfclose/billing结果及最终审计。',
  '- 最终P02-age-final-audit、final-nic-health、final-client-audit在全部测试清理后通过：原13规则、授权/配置/计量收敛，五机NIC健康，VM4无残余发压或测试单元。',

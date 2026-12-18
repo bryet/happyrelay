@@ -1,15 +1,22 @@
 #!/bin/bash
 set -euo pipefail
 
-APP_DIR="/opt/hyperrelay"
-CONFIG_FILE="${APP_DIR}/config.yml"
+ROOT_DIR="/opt/hyperrelay"
+APP_DIR="${ROOT_DIR}/master"
+BIN_DIR="${APP_DIR}/bin"
+SERVICE_DIR="${APP_DIR}/systemd"
+CADDY_SERVICE="hyperrelay-caddy"
+CADDY_CONFIG="${APP_DIR}/config/Caddyfile"
+CONFIG_FILE="${APP_DIR}/config/config.yml"
 SERVICE_NAME="hyperrelay-master"
-TLS_DIR="/etc/hyperrelay"
+TLS_DIR="${APP_DIR}/certs"
 TLS_CERT="${TLS_DIR}/tls.crt"
 TLS_KEY="${TLS_DIR}/tls.key"
 MASTER_CA="${TLS_DIR}/master-ca.crt"
-META_FILE="${TLS_DIR}/cert-mode.env"
-ACME_HOME="/root/.acme.sh"
+META_FILE="${APP_DIR}/config/cert-mode.env"
+ACME_HOME="${APP_DIR}/tools/acme"
+ACME_CONFIG_HOME="${APP_DIR}/keys/acme"
+ACME_CERT_HOME="${TLS_DIR}/acme"
 ACME_BIN="${ACME_HOME}/acme.sh"
 RENEW_TIMER="hyperrelay-cert-renew.timer"
 RENEW_SERVICE="hyperrelay-cert-renew.service"
@@ -113,17 +120,18 @@ disable_acme_timer() {
 }
 
 install_acme_timer() {
-    cat << EOF > "/etc/systemd/system/${RENEW_SERVICE}"
+    install -d -m 0755 "$SERVICE_DIR"
+    cat << EOF > "${SERVICE_DIR}/${RENEW_SERVICE}"
 [Unit]
 Description=HyperRelay ACME Certificate Renewal
 After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=${ACME_BIN} --cron --home ${ACME_HOME}
+ExecStart=${ACME_BIN} --cron --home ${ACME_HOME} --config-home ${ACME_CONFIG_HOME} --cert-home ${ACME_CERT_HOME}
 EOF
 
-    cat << EOF > "/etc/systemd/system/${RENEW_TIMER}"
+    cat << EOF > "${SERVICE_DIR}/${RENEW_TIMER}"
 [Unit]
 Description=Run HyperRelay ACME Certificate Renewal every 12 hours
 
@@ -137,8 +145,10 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+    ln -sfn "${SERVICE_DIR}/${RENEW_SERVICE}" "/etc/systemd/system/${RENEW_SERVICE}"
+    ln -sfn "${SERVICE_DIR}/${RENEW_TIMER}" "/etc/systemd/system/${RENEW_TIMER}"
     systemctl daemon-reload
-    systemctl enable --now "$RENEW_TIMER" >/dev/null 2>&1
+    systemctl enable --now "${SERVICE_DIR}/${RENEW_TIMER}" >/dev/null 2>&1
     log_ok "已启用自动续签定时器: ${RENEW_TIMER}（每 12 小时巡检续签）"
 }
 
@@ -159,7 +169,7 @@ verify_master_health() {
         sleep 0.5
     done
     log_error "主控重启后健康探测失败，最近日志："
-    tail -n 20 "${APP_DIR}/master.log" || true
+    tail -n 20 "${APP_DIR}/logs/master.log" || true
     return 1
 }
 
@@ -199,9 +209,9 @@ cmd_status() {
         listen=$(awk -F'"' '/^listen:/ {print $2; exit}' "$CONFIG_FILE")
         cfg_cert=$(awk -F'"' '/^tls-cert:/ {print $2; exit}' "$CONFIG_FILE")
     fi
-    if [ -z "$cfg_cert" ] && [ "$mode" = "http" ] && systemctl is-active --quiet caddy 2>/dev/null && [ -f /etc/caddy/Caddyfile ]; then
+    if [ -z "$cfg_cert" ] && [ "$mode" = "http" ] && systemctl is-active --quiet "$CADDY_SERVICE" 2>/dev/null && [ -f ${CADDY_CONFIG} ]; then
         mode="domain"
-        target=$(awk 'NF && $1 !~ /^#/ && $1 !~ /^\{/ {print $1; exit}' /etc/caddy/Caddyfile)
+        target=$(awk 'NF && $1 !~ /^#/ && $1 !~ /^\{/ {print $1; exit}' ${CADDY_CONFIG})
     elif [ -n "$cfg_cert" ] && [ "$mode" = "http" ]; then
         mode="direct-tls"
     fi
@@ -211,11 +221,11 @@ cmd_status() {
     echo -e "  主控监听   : ${listen:-unknown}"
     case "$mode" in
         domain)
-            echo -e "  Caddy 状态 : $(systemctl is-active caddy 2>/dev/null || echo inactive)"
+            echo -e "  Caddy 状态 : $(systemctl is-active "$CADDY_SERVICE" 2>/dev/null || echo inactive)"
             echo -e "  自动续签   : Caddy 内置 ACME 自动申请与续签"
             if [ -n "$target" ]; then
                 local caddy_cert
-                caddy_cert=$(find /var/lib/caddy/.local/share/caddy/certificates -name "${target}.crt" 2>/dev/null | head -n 1 || true)
+                caddy_cert=$(find "${APP_DIR}/data/caddy/certificates" -name "${target}.crt" 2>/dev/null | head -n 1 || true)
                 if [ -n "$caddy_cert" ]; then
                     print_cert_info "$caddy_cert"
                 else
@@ -246,79 +256,36 @@ detect_arch() {
 }
 
 install_caddy() {
-    if command -v caddy >/dev/null 2>&1; then
-        return 0
-    fi
-    log_info "正在安装 Caddy（用于自动申请与续签 Let's Encrypt / ZeroSSL 域名证书）..."
-    if command -v apt-get >/dev/null 2>&1; then
-        DEBIAN_FRONTEND=noninteractive apt-get update -qq || true
-        if DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy 2>/dev/null; then
-            return 0
-        fi
-        # Fallback for Debian 10/11 & Ubuntu 20.04/22.04: add Caddy official Cloudsmith repo
-        log_info "系统默认源未包含 caddy，正在添加 Caddy 官方软件源..."
-        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https curl gnupg 2>/dev/null || true
-        if curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null \
-            && curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' -o /etc/apt/sources.list.d/caddy-stable.list 2>/dev/null; then
-            DEBIAN_FRONTEND=noninteractive apt-get update -qq || true
-            if DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy 2>/dev/null; then
-                return 0
-            fi
-        fi
-    elif command -v dnf >/dev/null 2>&1; then
-        dnf install -y -q 'dnf-command(copr)' >/dev/null 2>&1 || true
-        dnf copr enable -y @caddy/caddy >/dev/null 2>&1 || true
-        if dnf install -y -q caddy >/dev/null 2>&1; then
-            return 0
-        fi
-    elif command -v pacman >/dev/null 2>&1; then
-        if pacman -Sy --noconfirm --needed caddy >/dev/null 2>&1; then
-            return 0
-        fi
-    elif command -v zypper >/dev/null 2>&1; then
-        if zypper --non-interactive install -y caddy >/dev/null 2>&1; then
-            return 0
+    install -d -m 0755 "$BIN_DIR" "$SERVICE_DIR" "${APP_DIR}/config" "${APP_DIR}/data/caddy" "${APP_DIR}/data/caddy-config"
+    if [ ! -x "${BIN_DIR}/caddy" ]; then
+        if command -v caddy >/dev/null 2>&1; then
+            install -m 0755 "$(command -v caddy)" "${BIN_DIR}/caddy"
+        else
+            local carch temporary
+            case "$(uname -m)" in x86_64) carch=amd64;; aarch64|arm64) carch=arm64;; *) log_error "不支持的 Caddy 架构"; exit 1;; esac
+            temporary=$(mktemp "${BIN_DIR}/.caddy.XXXXXXXX")
+            curl -fsSL --retry 3 "https://caddyserver.com/api/download?os=linux&arch=${carch}" -o "$temporary"
+            chmod 0755 "$temporary"
+            mv -f "$temporary" "${BIN_DIR}/caddy"
         fi
     fi
-
-    # Universal static binary fallback (works on CentOS 7, minimal Debian/Ubuntu, Rocky/Alma, openSUSE, Arch)
-    local carch
-    carch=$(detect_arch)
-    log_info "正在从官方渠道下载 Caddy 静态二进制 (linux/${carch})..."
-    local ctmp
-    ctmp=$(mktemp /tmp/caddy.bin.XXXXXXXX)
-    if ! curl -fsSL --retry 3 "https://caddyserver.com/api/download?os=linux&arch=${carch}" -o "$ctmp"; then
-        rm -f "$ctmp"
-        log_error "Caddy 自动安装失败，请检查网络或手动配置 Nginx/Caddy 反代到 127.0.0.1。"
-        exit 1
-    fi
-    install -m 0755 "$ctmp" /usr/local/bin/caddy
-    rm -f "$ctmp"
-    install -d -m 0755 /etc/caddy /var/lib/caddy
-    if [ ! -f /etc/systemd/system/caddy.service ] && [ ! -f /lib/systemd/system/caddy.service ]; then
-        cat << 'EOF' > /etc/systemd/system/caddy.service
+    cat > "${SERVICE_DIR}/${CADDY_SERVICE}.service" <<EOF
 [Unit]
-Description=Caddy
-After=network.target network-online.target
-Requires=network-online.target
-
+Description=HyperRelay HTTPS reverse proxy
+After=network-online.target
+Wants=network-online.target
 [Service]
-Type=notify
-ExecStart=/usr/local/bin/caddy run --environ --config /etc/caddy/Caddyfile
-ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --force
-TimeoutStopSec=5s
-LimitNOFILE=1048576
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-Environment=XDG_DATA_HOME=/var/lib/caddy/.local/share
-Environment=XDG_CONFIG_HOME=/var/lib/caddy/.config
-Restart=on-abnormal
-
+Type=simple
+Environment=XDG_DATA_HOME=${APP_DIR}/data
+Environment=XDG_CONFIG_HOME=${APP_DIR}/config
+ExecStart=${BIN_DIR}/caddy run --config ${CADDY_CONFIG}
+ExecReload=${BIN_DIR}/caddy reload --config ${CADDY_CONFIG}
+Restart=on-failure
 [Install]
 WantedBy=multi-user.target
 EOF
-        systemctl daemon-reload
-    fi
-    log_ok "已通过官方静态二进制安装 Caddy (/usr/local/bin/caddy)"
+    systemctl enable "${SERVICE_DIR}/${CADDY_SERVICE}.service"
+    systemctl daemon-reload
 }
 
 cmd_domain() {
@@ -340,12 +307,12 @@ cmd_domain() {
     update_config_tls "127.0.0.1:${port}" "" ""
     write_meta "domain" "$domain"
 
-    install -d -m 0755 /etc/caddy
-    if [ -f /etc/caddy/Caddyfile ] && ! grep -q "reverse_proxy 127.0.0.1:" /etc/caddy/Caddyfile 2>/dev/null; then
-        cp -a /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak.$(date +%Y%m%d-%H%M%S)"
-        log_warn "已备份原有 /etc/caddy/Caddyfile"
+    install -d -m 0755 ${APP_DIR}/config
+    if [ -f ${CADDY_CONFIG} ] && ! grep -q "reverse_proxy 127.0.0.1:" ${CADDY_CONFIG} 2>/dev/null; then
+        cp -a ${CADDY_CONFIG} "${CADDY_CONFIG}.bak.$(date +%Y%m%d-%H%M%S)"
+        log_warn "已备份原有 ${CADDY_CONFIG}"
     fi
-    cat << EOF > /etc/caddy/Caddyfile
+    cat << EOF > ${CADDY_CONFIG}
 ${domain} {
     @root path /
     redir @root /console/ 302
@@ -356,8 +323,8 @@ EOF
     systemctl reset-failed "$SERVICE_NAME" 2>/dev/null || true
     systemctl restart "$SERVICE_NAME"
     verify_master_health "$port" "http"
-    systemctl enable caddy >/dev/null 2>&1 || true
-    systemctl reload-or-restart caddy
+    systemctl enable "$CADDY_SERVICE" >/dev/null 2>&1 || true
+    systemctl reload-or-restart "$CADDY_SERVICE"
     log_ok "已切换为域名自动 HTTPS: https://${domain}/console/（Caddy 自动申请并续签证书）"
 }
 
@@ -379,7 +346,8 @@ ensure_acme_sh() {
     fi
     if [ ! -x "$ACME_BIN" ]; then
         log_info "正在安装 acme.sh 客户端至 ${ACME_HOME}..."
-        curl -fsSL https://get.acme.sh | sh -s -- --nocron >/dev/null
+        install -d -m 0700 "$ACME_HOME" "$ACME_CONFIG_HOME" "$ACME_CERT_HOME"
+        curl -fsSL https://get.acme.sh | sh -s -- --nocron --noprofile --home "$ACME_HOME" --config-home "$ACME_CONFIG_HOME" --cert-home "$ACME_CERT_HOME" >/dev/null
     fi
 }
 
@@ -404,30 +372,30 @@ cmd_ip_acme() {
 
     # Free port 80 if Caddy was previously active
     local caddy_was_active=0
-    if systemctl is-active --quiet caddy 2>/dev/null; then
+    if systemctl is-active --quiet "$CADDY_SERVICE" 2>/dev/null; then
         caddy_was_active=1
-        systemctl stop caddy || true
-        systemctl disable caddy >/dev/null 2>&1 || true
+        systemctl stop "$CADDY_SERVICE" || true
+        systemctl disable "$CADDY_SERVICE" >/dev/null 2>&1 || true
     fi
 
     install -d -m 0755 "$TLS_DIR"
-    if ! "$ACME_BIN" --issue \
+    if ! "$ACME_BIN" --home "$ACME_HOME" --config-home "$ACME_CONFIG_HOME" --cert-home "$ACME_CERT_HOME" --issue \
         --server letsencrypt \
         --cert-profile shortlived \
         --days 3 \
         -d "$ip" \
         --standalone \
-        --keylength ec-256 \
+        --keylength ec-384 \
         --force; then
         if [ "$caddy_was_active" = "1" ]; then
-            systemctl start caddy >/dev/null 2>&1 || true
+            systemctl start "$CADDY_SERVICE" >/dev/null 2>&1 || true
         fi
         log_error "公网 IP 正式证书申请失败（常见原因：80 端口被防火墙拦截/占用，或当前 IP 非公网直达）。"
         log_warn "如 80 端口不可用，可改用带 IP SAN 自签证书: hyperrelay cert self-signed ${ip}"
         exit 1
     fi
 
-    "$ACME_BIN" --install-cert -d "$ip" --ecc \
+    "$ACME_BIN" --home "$ACME_HOME" --config-home "$ACME_CONFIG_HOME" --cert-home "$ACME_CERT_HOME" --install-cert -d "$ip" --ecc \
         --fullchain-file "$TLS_CERT" \
         --key-file "$TLS_KEY" \
         --reloadcmd "systemctl restart ${SERVICE_NAME}"
@@ -505,8 +473,8 @@ EOF
     chmod 0644 "${APP_DIR}/public/download/master-ca.crt"
 
     disable_acme_timer
-    if systemctl is-active --quiet caddy 2>/dev/null && grep -q "127.0.0.1:${port}" /etc/caddy/Caddyfile 2>/dev/null; then
-        systemctl stop caddy || true
+    if systemctl is-active --quiet "$CADDY_SERVICE" 2>/dev/null && grep -q "127.0.0.1:${port}" ${CADDY_CONFIG} 2>/dev/null; then
+        systemctl stop "$CADDY_SERVICE" || true
     fi
 
     update_config_tls "0.0.0.0:${port}" "$TLS_CERT" "$TLS_KEY"
@@ -520,11 +488,11 @@ EOF
     print_cert_info "$TLS_CERT"
     echo ""
     echo -e "${YELLOW}>>> 节点接入自签主控说明（确保节点严格校验 TLS 且不跳过校验）：${NC}"
-    echo "  1. 将主控的两个只读公钥/证书文件复制到节点机器 /etc/hyperrelay/ 目录："
-    echo "     - ${TLS_DIR}/release-signing.pub  (节点签名公钥)"
+    echo "  1. 将主控的两个只读公钥/证书文件复制到节点机器 /opt/hyperrelay/node/ 对应目录："
+    echo "     - ${APP_DIR}/keys/release-signing.pub  (节点签名公钥)"
     echo "     - ${MASTER_CA}          (主控自签根证书)"
-    echo "  2. 在节点机器执行一键安装命令时附加 --ca-cert /etc/hyperrelay/master-ca.crt（首次拉脚本也加 --cacert）："
-    echo -e "     ${CYAN}bash <(curl --cacert /etc/hyperrelay/master-ca.crt -fLSs 'https://${ip}:${port}/download/hyperrelay-install.sh') --ca-cert /etc/hyperrelay/master-ca.crt -t <TOKEN> -u 'https://${ip}:${port}'${NC}"
+    echo "  2. 在节点机器执行一键安装命令时附加 --ca-cert /opt/hyperrelay/node/certs/master-ca.crt（首次拉脚本也加 --cacert）："
+    echo -e "     ${CYAN}bash <(curl --cacert /opt/hyperrelay/node/certs/master-ca.crt -fLSs 'https://${ip}:${port}/download/hyperrelay-install.sh') --ca-cert /opt/hyperrelay/node/certs/master-ca.crt -t <TOKEN> -u 'https://${ip}:${port}'${NC}"
 }
 
 cmd_renew() {
@@ -542,12 +510,12 @@ cmd_renew() {
                 exit 1
             fi
             log_info "正在执行 acme.sh 强制续签检查..."
-            "$ACME_BIN" --cron --home "$ACME_HOME" --force
+            "$ACME_BIN" --cron --home "$ACME_HOME" --config-home "$ACME_CONFIG_HOME" --cert-home "$ACME_CERT_HOME" --force
             cmd_status
             ;;
         domain)
             log_info "Caddy 自动管理域名证书续签，正在重载 Caddy 并检查状态..."
-            systemctl reload-or-restart caddy
+            systemctl reload-or-restart "$CADDY_SERVICE"
             cmd_status
             ;;
         self-signed)
@@ -564,8 +532,8 @@ cmd_http() {
     require_root
     local port="${1:-$(get_current_port)}"
     disable_acme_timer
-    if systemctl is-active --quiet caddy 2>/dev/null && grep -q "127.0.0.1:${port}" /etc/caddy/Caddyfile 2>/dev/null; then
-        systemctl stop caddy || true
+    if systemctl is-active --quiet "$CADDY_SERVICE" 2>/dev/null && grep -q "127.0.0.1:${port}" ${CADDY_CONFIG} 2>/dev/null; then
+        systemctl stop "$CADDY_SERVICE" || true
     fi
     rm -f "$MASTER_CA" "${APP_DIR}/public/download/master-ca.crt"
     update_config_tls "0.0.0.0:${port}" "" ""
@@ -621,6 +589,7 @@ case "${1:-menu}" in
     ip-acme|ip) cmd_ip_acme "${2:-}" "${3:-}" ;;
     self-signed|selfsigned) cmd_self_signed "${2:-}" "${3:-}" "${4:-3650}" ;;
     renew) cmd_renew ;;
+    schedule) install_acme_timer ;;
     http) cmd_http "${2:-}" ;;
     *)
         echo "用法: hyperrelay cert [status|domain <域名>|ip-acme [IP]|self-signed [IP]|renew|http]"

@@ -11,7 +11,7 @@ async function main(){
  const mode=process.argv[2]||'pilot';assert(['pilot','full'].includes(mode));
  const duration=mode==='full'?3660:105,plan=mode==='full'?{udp_update:1200,tcp_update:1800,fault:2400}:{udp_update:15,tcp_update:25,fault:40};
  const stamp=Date.now(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const batch='soak-'+mode+'-'+stamp,base=path.join(root,'docs/benchmarks',date,'P02',batch),remote='/opt/nyanpass/review-tests/P02/'+batch;
+ const batch='soak-'+mode+'-'+stamp,base=path.join(root,'docs/benchmarks',date,'P02',batch),remote='/opt/hyperrelay/review-tests/P02/'+batch;
  fs.mkdirSync(base,{recursive:true});const prefix='P02-soak'+(mode==='pilot'?'-pilot':'');
  const write=(n,v)=>fs.writeFileSync(path.join(base,n+'.json'),JSON.stringify(v,null,2));
  const controlFile=path.join(base,'control.ndjson.gz');

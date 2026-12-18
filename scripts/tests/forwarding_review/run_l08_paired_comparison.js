@@ -3,10 +3,10 @@ const {root,hosts,upload,exec,save}=require('./infra'),{checked}=require('./depl
 const d=path.join(root,'docs/benchmarks/2026-10-27/forwarding-review'),read=n=>JSON.parse(fs.readFileSync(path.join(d,n+'.json'))),sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),median=a=>[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
 async function main(){
  const release=read('L08-release-package'),old=read('M03-release-package');assert(read('L08-full-validation').passed&&read('L08-full-validation').business_checks_passed);
- const stamp=Date.now(),remote='/opt/nyanpass/review-tests/L08/paired-'+stamp,local=path.join(root,'release/bin/review/L08/paired-'+stamp);fs.mkdirSync(local,{recursive:true});
+ const stamp=Date.now(),remote='/opt/hyperrelay/review-tests/L08/paired-'+stamp,local=path.join(root,'release/bin/review/L08/paired-'+stamp);fs.mkdirSync(local,{recursive:true});
  const candidate=path.join(local,'node-B');fs.copyFileSync(path.join(root,'release/bin/node_linux'),candidate);assert.equal(sha(candidate),release.node_sha256);
  const baseline=path.join(read('L08-before').backup,'release/bin/node_linux');assert.equal(sha(baseline),old.node_sha256);
- const roles=[['egress','/usr/local/bin/nyanpass-node','nyanpass-node'],['ingress','/opt/nyanpass/node','nyanpass-node'],['target','/usr/local/bin/nyanpass-node','nyanpass-backup']],guards=[],rows=[],order=['A1','B1','B2','A2','A3','B3'];let complete=false;
+ const roles=[['egress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['ingress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['target','/opt/hyperrelay/node/bin/node','nyanpass-backup']],guards=[],rows=[],order=['A1','B1','B2','A2','A3','B3'];let complete=false;
  const own=()=>save('L08-paired-ownership',{remote,local,order,guards,candidate,baseline,rows});
  await audit('L08');record('L08','待验收（正常四流性能交错复核）','故障恢复严格门限及计费/回收通过，初次顺序性能对照四流中位下降12.695%，单流-0.302%；发压器四流实际发送量同步下降且源CPU满载，尚不能归因代码。保留首次未通过记录，追加预先固定A1-B1-B2-A2-A3-B3六批，每批直连四流及QUIC四流各1次30秒，保持CPU1/1400B/四槽；每版本三次交错点，不删除初次结果、不改变10%调查门限。');
  try{

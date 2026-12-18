@@ -40,7 +40,7 @@ async function runStation14Test() {
   const authTestUser = testLoginRes.data;
 
   // Extract Test UID
-  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(json.dumps(c.execute('SELECT id, balance FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
+  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id, balance FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
   const [testUid, initialBal] = JSON.parse((await execRemote(testUserDbSql)).stdout.trim());
   console.log(`Setup Test User #${testUid} (${testUsername}), initial balance: ${initialBal}`);
 
@@ -66,7 +66,7 @@ async function runStation14Test() {
       headers: { 'Authorization': authAdmin }
     })).json();
 
-    const dbRedeemCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM redeem_codes').fetchone()[0])"`;
+    const dbRedeemCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM redeem_codes').fetchone()[0])"`;
     const dbRedeemCount = parseInt((await execRemote(dbRedeemCountSql)).stdout.trim(), 10);
 
     if (listRes.code === 0 && Array.isArray(listRes.data) && listRes.count === dbRedeemCount) {
@@ -109,7 +109,7 @@ async function runStation14Test() {
 
     const checkFreeDbSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT plan_id, count, discount_ratio FROM redeem_codes WHERE code=\\'${freeCode}\\'').fetchone()
 print(json.dumps(r))
 "`;
@@ -140,7 +140,7 @@ print(json.dumps(r))
 
     const checkDiscDbSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT plan_id, count, discount_ratio FROM redeem_codes WHERE code=\\'${discCode}\\'').fetchone()
 print(json.dumps(r))
 "`;
@@ -168,7 +168,7 @@ print(json.dumps(r))
 
     const checkUpdatedDbSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT count, discount_ratio FROM redeem_codes WHERE code=\\'${discCode}\\'').fetchone()
 print(json.dumps(r))
 "`;
@@ -208,14 +208,14 @@ print(json.dumps(r))
     // Verify User State in DB
     const checkUserAfterFreeSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 r = c.execute('SELECT plan_id, balance, traffic_enable, max_rules, expire FROM users WHERE id=${testUid}').fetchone()
 print(json.dumps(r))
 "`;
     const [uPlanId, uBal, uTrafEnable, uMaxRules, uExpire] = JSON.parse((await execRemote(checkUserAfterFreeSql)).stdout.trim());
 
     // Verify Remaining Count in redeem_codes (should decrement from 2 to 1)
-    const checkFreeRemainingSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count FROM redeem_codes WHERE code=\\'${freeCode}\\'').fetchone()[0])"`;
+    const checkFreeRemainingSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count FROM redeem_codes WHERE code=\\'${freeCode}\\'').fetchone()[0])"`;
     const remainingFreeCount = parseInt((await execRemote(checkFreeRemainingSql)).stdout.trim(), 10);
 
     // Fetch Plan 1 baseline metadata dynamically
@@ -266,11 +266,11 @@ print(json.dumps(r))
 
     // Check user balance after discount deduction (20.00 - (p1PriceVal * 0.40))
     const expectedBalAfterDisc = (20.00 - (p1PriceVal * 0.40)).toFixed(2);
-    const checkUserBalSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
+    const checkUserBalSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT balance FROM users WHERE id=${testUid}').fetchone()[0])"`;
     const userBalAfterDisc = parseFloat((await execRemote(checkUserBalSql)).stdout.trim());
 
     // Check code count (was 3, now should be 2)
-    const checkDiscCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count FROM redeem_codes WHERE code=\\'${discCode}\\'').fetchone()[0])"`;
+    const checkDiscCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count FROM redeem_codes WHERE code=\\'${discCode}\\'').fetchone()[0])"`;
     const discRemainingCount = parseInt((await execRemote(checkDiscCountSql)).stdout.trim(), 10);
 
     if (isBlocked && successDiscRedeemRes.code === 0 && Math.abs(userBalAfterDisc - parseFloat(expectedBalAfterDisc)) < 0.01 && discRemainingCount === 2) {
@@ -300,7 +300,7 @@ print(json.dumps(r))
     })).json();
 
     // Verify row is physically DELETED from redeem_codes
-    const checkBurnDbSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM redeem_codes WHERE code=\\'${burnCode}\\'').fetchone()[0])"`;
+    const checkBurnDbSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM redeem_codes WHERE code=\\'${burnCode}\\'').fetchone()[0])"`;
     const burnRowCount = parseInt((await execRemote(checkBurnDbSql)).stdout.trim(), 10);
 
     // Second redemption attempt must fail
@@ -322,7 +322,7 @@ print(json.dumps(r))
     // Get IDs of our created test codes
     const getCodeIdsSql = `python3 -c "
 import sqlite3, json
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 ids = [r[0] for r in c.execute('SELECT id FROM redeem_codes WHERE code IN (\\'${freeCode}\\', \\'${discCode}\\')').fetchall()]
 print(json.dumps(ids))
 "`;
@@ -335,7 +335,7 @@ print(json.dumps(ids))
       body: JSON.stringify(codeIdsToDelete)
     })).json();
 
-    const checkBatchDeletedSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM redeem_codes WHERE code IN (\\'${freeCode}\\', \\'${discCode}\\')').fetchone()[0])"`;
+    const checkBatchDeletedSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM redeem_codes WHERE code IN (\\'${freeCode}\\', \\'${discCode}\\')').fetchone()[0])"`;
     const batchRemainingCount = parseInt((await execRemote(checkBatchDeletedSql)).stdout.trim(), 10);
 
     if (deleteBatchRes.code === 0 && batchRemainingCount === 0) {
@@ -379,10 +379,10 @@ print(json.dumps(ids))
     // Cleanup any lingering test codes and user
     if (createdCodes.length > 0) {
       const placeholders = createdCodes.map(() => '?').join(',');
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM redeem_codes WHERE code IN (${placeholders})', ${JSON.stringify(createdCodes)}); c.commit()"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM redeem_codes WHERE code IN (${placeholders})', ${JSON.stringify(createdCodes)}); c.commit()"`);
     }
     console.log(`Cleaning up test user #${testUid}...`);
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM orders WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM orders WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
   }
 
   console.log('\n>>> STATION 14 ALL TESTS PASSED! <<<');

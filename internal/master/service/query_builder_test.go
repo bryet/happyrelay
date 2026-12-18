@@ -1,6 +1,7 @@
 package service
 
 import (
+	"hyperrelay/internal/master/config"
 	"path/filepath"
 	"testing"
 
@@ -11,6 +12,9 @@ import (
 )
 
 func setupQueryBuilderTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "query_builder_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {

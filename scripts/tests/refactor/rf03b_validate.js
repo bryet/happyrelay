@@ -11,7 +11,7 @@ async function main(){
  run.local('windows-tunnel','go',['test','./pkg/tunnel','-run','^(TestRF03QUIC|TestQUICReceiveBudget|TestQUICDatagramConcurrentCloseAndDelivery|TestSecurity)','-count=1','-timeout=45s']);
  run.write('windows-tests',{passed:true,scope:['complete pool/Agent','affected forwarder admission/packet/close tests','QUIC ownership/budget/concurrent close and authorization'],full_forwarder_passed:false,known_platform_limits:'Prior Windows full forwarder clock/ICMP assumptions remain; full package executes on original Linux VM'});
  const tests=await linuxTests(run,['./pkg/pool','./pkg/forwarder','./pkg/tunnel','./internal/node/agent'],'^Test');
- const remote='/opt/nyanpass/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-bench-'+crypto.randomBytes(5).toString('hex');
+ const remote='/opt/hyperrelay/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-bench-'+crypto.randomBytes(5).toString('hex');
  let result;try{result=await exec(hosts.ingress,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=90 ${remote}/_pkg_pool.test -test.run '^$' -test.bench '^BenchmarkRF03Packet$' -test.benchmem -test.benchtime=200ms -test.count=3 -test.timeout=75s`)}finally{await exec(hosts.ingress,'systemctl stop '+unit)}
  const raw=path.join(run.raw,'packet-benchmark.json');fs.writeFileSync(raw,JSON.stringify(result,null,2)+'\n');assert.equal(result.code,0,'Packet helper benchmark failed');
  const rows=[...(result.stdout||'').matchAll(/^(Benchmark\S+)\s+\d+\s+([\d.]+)\s+ns\/op.*?\s+(\d+)\s+B\/op\s+(\d+)\s+allocs\/op/gm)].map(m=>({name:m[1],ns_op:Number(m[2]),bytes_op:Number(m[3]),allocs_op:Number(m[4])}));assert.equal(rows.length,36,'Expected twelve short helper cases, three observations each');

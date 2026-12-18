@@ -37,18 +37,8 @@ func inferAuditResource(path string) string {
 		return "node_terminal"
 	case strings.Contains(path, "/node/"):
 		return "node"
-	case strings.Contains(path, "/shop/order"):
-		return "order"
-	case strings.Contains(path, "/shop/plan"):
-		return "plan"
-	case strings.Contains(path, "/shop/redeem"):
-		return "redeem"
-	case strings.Contains(path, "/aff/log"):
-		return "affiliate"
 	case strings.Contains(path, "/devicegroup"):
 		return "device_group"
-	case strings.Contains(path, "/usergroup"):
-		return "user_group"
 	case strings.Contains(path, "/forward"):
 		return "forward_rule"
 	case strings.Contains(path, "/user"):

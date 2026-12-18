@@ -1,5 +1,7 @@
 # HyperRelay 项目交接手册
 
+> 2026-12-18：当前代码已按去商业化计划修改。当前入口、配置、迁移与验证以 [执行报告](COMMERCIAL_FEATURE_REMOVAL_REPORT.md) 和 [现行手册](manual/README.md) 为准。下述 2026-11-27 交接资料为历史版本，涉及已退役页面、商业接口或旧 Station 的内容不再用于初始化或验收当前版本。
+
 > 更新日期：2026-11-27；仓库：`D:\nyanpass`
 > 当前基线：分支 `master`，最近提交 `ebd30d3`（后端、前端和验收工具更新）；前一提交 `be5693f`（测试说明与流量统计复测文档）。
 
@@ -51,7 +53,7 @@ flowchart LR
 - Go 版本以 `go.mod` 的 `go` 行和当前工具链为准；当前模块声明 Go `1.26.11`。仓库旧版 `README.md` 的“Go 1.22+”不是当前精确版本要求。
 - 前端要求见 `frontend/package.json`：Node.js `^20.19.0 || >=22.12.0`，依赖由 `frontend/package-lock.json` 锁定。
 - 测试浏览器和 Linux 端到端工具要求见 `docs/TESTING_DOCUMENTATION_GUIDE.md` 和对应测试脚本；完整验收需要 Linux、Chromium/Selenium、真实 Linux Node 或受控夹具。
-- Docker 构建的前端阶段使用 Node 22，运行镜像以 Redis Alpine 为基础，但容器入口运行的是 Master，并不启动 Redis 服务；Master 和 Node 是预先构建的 Linux 二进制。若配置启用 Redis，需单独提供 Redis 服务。
+- 发布物为原生 Master、Node 与维护工具。Linux 部署使用 systemd；若启用 Redis，需独立配置可访问的 Redis 服务。
 
 ## 4. 目录导航
 
@@ -63,7 +65,7 @@ flowchart LR
 | `pkg/` | 可复用的转发、隧道、协议、缓存、诊断和资源控制组件。 |
 | `frontend/` | 新版 SPA 源码、依赖锁定文件、构建配置和 Linux 浏览器测试。 |
 | `public/` | Master 提供的旧版静态资源、探针、终端及新版面板发布目录。`public/console/` 是构建输出，不直接编辑。 |
-| `release/docker/` | Dockerfile、Compose 和容器配置示例。 |
+| `install.sh`、`scripts/release/` | 原生安装、systemd 管理、证书与节点部署。 |
 | `release/scripts/` | Master/Node 构建、离线安装包制作、远程发布脚本。 |
 | `scripts/tests/full_system_suite/` | 18 个站点级业务回归编排与 Linux 隔离执行入口。 |
 | `frontend/tests/` | 新版浏览器回归、19 页功能补验、夹具、专项脚本和结果说明。 |
@@ -131,14 +133,14 @@ Node 的可选参数和资源上限在 `cmd/node/main.go` 中。远程终端、N
 
 ### Master 配置
 
-- 以 `config.example.yml` 和 `release/docker/config.example.yml` 为示例。常见项包括 `database-path`、`listen`、`listen-network`、`html-path`、`tls-cert`、`tls-key`、`trusted-proxies`、`allow-origins` 和可选 Redis 配置。
+- 以仓库根目录的 `config.example.yml` 为唯一模板。常见项包括 `database-path`、`listen`、`listen-network`、`html-path`、`tls-cert`、`tls-key`、`trusted-proxies`、`allow-origins` 和可选 Redis 配置。
 - `trusted-proxies` 只列出自己管理的反向代理；若没有受信任代理，保持空列表，避免伪造转发头改变客户端 IP。
-- 容器 Compose 只将 `18888` 发布到宿主机回环地址，预期由同机 HTTPS 反向代理对外提供服务。若改变绑定范围，必须同时检查防火墙、TLS 和管理入口访问控制。
+- 原生主控可直接提供 TLS，或绑定回环地址由同机 HTTPS 反向代理对外提供服务；监听范围以部署配置为准。
 - 配置中数据库连接串、Redis 密码、TLS 私钥、管理员密码、Bot Token 和签名私钥都属于秘密。生产值使用受限权限的外部配置或 Secret 管理，不提交到 Git。
 
 ### 数据库与备份
 
-- SQLite 示例路径为 `sqlite3://data.db`；Docker 配置使用容器内 `/app/data/data.db`，数据卷映射到 `release/docker/data/`。
+- SQLite 模板路径为 `sqlite3://data.db`；本机原生部署示例使用 `/opt/hyperrelay/master/data/data.db`。
 - 备份应与数据库类型和运行状态匹配。SQLite 优先使用 SQLite Online Backup API/`sqlite3 .backup`；如果只能复制文件，先停止写入服务并确认 WAL 检查点完成，再保留必要的数据库文件。不要只复制正在写入的 `.db` 而遗漏 WAL 状态。
 - 恢复前先复制现状，记录目标文件、服务和数据库完整性；恢复后运行 `PRAGMA quick_check`，再核对关键表和业务计数。
 - 清空/重置数据库只能对已确认的隔离测试库进行。共享测试面板 `192.168.0.194:18888` 的库承载测试数据，不可默认视为空库。
@@ -147,27 +149,20 @@ Node 的可选参数和资源上限在 `cmd/node/main.go` 中。远程终端、N
 
 `docs/TEST_ENVIRONMENT_INFRASTRUCTURE.md` 是内部拓扑说明，含测试环境敏感登录信息；仓库早期运维脚本也存在历史凭据处理方式。交接时通过安全渠道发放新凭据，并在对外分享或公开仓库前审查该文档及远程脚本、轮换已暴露凭据。不要把该文档的密码复制到本手册或报告。
 
-## 7. Docker 部署与升级
+## 7. 原生部署与升级
 
-当前 Compose 文件：`release/docker/docker-compose.yml`。Dockerfile 在构建阶段使用 `npm ci` 构建前端，因此需要可用的 npm 镜像/网络；运行镜像使用 `release/bin/master_linux` 和 `release/bin/node_linux`，构建镜像前需先生成这两个文件。
+使用 `install.sh` 安装原生发布包，或在构建后将 Master、Node、maintenance、控制台与手册部署到已配置的安装目录。主控和节点分别由 `hyperrelay-master.service`、`hyperrelay-node.service` 管理。
 
 ```bash
-docker compose -f release/docker/docker-compose.yml build
-docker compose -f release/docker/docker-compose.yml up -d
-docker compose -f release/docker/docker-compose.yml logs -f hyperrelay
+systemctl status hyperrelay-master hyperrelay-node
+systemctl restart hyperrelay-master
+systemctl restart hyperrelay-node
+journalctl -u hyperrelay-master -u hyperrelay-node -n 100 --no-pager
 ```
 
-Compose 通过 `HYPERRELAY_CONFIG` 指定配置文件、通过 `ADMIN`/`ADMIN_PASS` 设置首次初始化管理员，端口默认只映射到 `127.0.0.1:18888`。数据卷在 Compose 项目目录的 `data/`。首次上线前确认 config 文件路径、监听范围、持久化卷、TLS 终止位置和备份策略。
+升级前记录源码基线和二进制 SHA-256，备份数据库、配置、密钥引用与当前发布文件。确认数据库迁移、节点协议和 journal 的兼容性。升级后检查 TLS、登录、页面资源、节点回连、配置回执与真实转发；恢复时使用匹配的数据库、配置和二进制。不要通过删除 journal 或生产数据完成升级。
 
-升级前：
-
-1. 记录当前 Git SHA、镜像 digest、Master/Node SHA-256、静态资源文件名和数据库完整性。
-2. 备份数据库、Master 配置、签名公钥/证书引用、当前镜像和旧二进制；确认回滚镜像及数据迁移兼容性。
-3. 在隔离实例构建并验收完全相同的 Git SHA。不要把“本地源码通过”视为远程部署已验证。
-4. 升级 Master 前确认模型迁移和新旧 Node 控制协议的兼容性；按需要分批更新 Node。远程 Node 更新必须验证发行签名、SHA-256 和新进程回连结果。
-5. 发布后检查健康接口、登录、静态资源加载、在线节点、控制计划、流量记账和日志；保留发布记录与回退依据。
-
-恢复版本时同时匹配 Master、前端资源和 Node 兼容版本。仅回滚二进制不能自动回滚数据库迁移；需要根据迁移兼容性单独决定是否恢复备份。
+当前本机首次部署记录见 [LOCAL_HTTPS_DEPLOYMENT.md](LOCAL_HTTPS_DEPLOYMENT.md)。历史测试拓扑并不代表当前部署目标。
 
 ## 8. 测试与验收流程
 
@@ -211,7 +206,7 @@ node scripts/tests/full_system_suite/run_all_stations.js --legacy \
 
 | 地址 | 角色 | 说明 |
 | --- | --- | --- |
-| `192.168.0.194:18888` | Master 测试面板 | Docker 容器；SQLite 数据持久化。共享测试服务，不是隔离测试库。 |
+| `192.168.0.194:18888` | Master 测试面板 | 历史共享测试实例；SQLite 数据持久化，不是隔离测试库。 |
 | `192.168.0.235`（VM1） | 入口 Node | 用户连接进入，再按计划单端转发或送入隧道。 |
 | `192.168.0.206`（VM2） | 出口 Node | 接收隧道业务流并访问目标。 |
 | `192.168.0.107`（VM3） | 目标/回显服务 | HTTP、iperf3 和受控回显测试目标。 |
@@ -275,3 +270,7 @@ node scripts/tests/full_system_suite/run_all_stations.js --legacy \
 - 新版前端：[`../frontend/README.md`](../frontend/README.md)
 - 传输性能历史：[`LINUX_TRANSPORT_PERFORMANCE_2026-11-25.md`](LINUX_TRANSPORT_PERFORMANCE_2026-11-25.md)
 - 转发架构与代码流：[`FORWARDING_ARCHITECTURE_AND_CODE_LOGIC.md`](FORWARDING_ARCHITECTURE_AND_CODE_LOGIC.md)
+
+## 运行路径统一
+
+当前源码将主控和节点分别部署到 `/opt/hyperrelay/master` 与 `/opt/hyperrelay/node`，二进制位于各自的 `bin/`，配置位于 `config/`。详细目录及兼容迁移边界见 [RUNTIME_PATH_LAYOUT.md](RUNTIME_PATH_LAYOUT.md)。本次仅修改代码，早前本机部署记录为当时路径，不能作为已完成迁移的证据。

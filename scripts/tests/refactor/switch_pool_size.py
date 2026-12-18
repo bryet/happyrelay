@@ -2,14 +2,14 @@
 import hashlib,json,os,pathlib,re,shutil,subprocess,sys
 
 p=pathlib.Path(sys.argv[1]).resolve()
-assert p.parent.parent.parent==pathlib.Path('/opt/nyanpass/review-tests')
+assert p.parent.parent.parent==pathlib.Path('/opt/hyperrelay/review-tests')
 assert p.parent.parent.name=='HP06' and re.fullmatch(r'[0-9TZ-]+-[0-9a-f]{6}',p.parent.name)
 assert p.stat().st_mode&0o077==0
 c=json.loads(p.read_text());action=sys.argv[2];assert action in ('prepare','candidate','restore','status')
-assert c['service']=='nyanpass-node' and c['destination']=='/opt/nyanpass/node'
+assert c['service']=='nyanpass-node' and c['destination']=='/opt/hyperrelay/node/bin/node'
 drop=pathlib.Path('/etc/systemd/system/nyanpass-node.service.d')/('99-review-hp06-single-'+p.parent.name+'.conf')
 body=('# nyanpass-review-HP06-single: '+p.parent.name+'\n[Service]\nEnvironment="NYANPASS_TUNNEL_POOL_SIZE=1"\n').encode()
-backup=pathlib.Path('/opt/nyanpass/review-backups/HP06')/p.parent.name
+backup=pathlib.Path('/opt/hyperrelay/review-backups/HP06')/p.parent.name
 sha=lambda f:hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()
 def command(args):return subprocess.check_output(args,text=True,timeout=45).strip()
 def status():

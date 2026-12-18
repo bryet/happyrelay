@@ -1,257 +1,156 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const MANUAL_ROOT = path.resolve("d:\\nyanpass\\docs\\manual");
+const MANUAL_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.join(MANUAL_ROOT, "site");
 const SHOTS_SRC = path.join(MANUAL_ROOT, "assets", "screenshots");
 const SHOTS_DST = path.join(SITE_ROOT, "assets", "screenshots");
 const ASSETS_DST = path.join(SITE_ROOT, "assets");
 
 const DOC_PAGES = [
-  // Chinese (default /docs/)
   {
-    lang: "zh",
-    src: "README.md",
-    out: "index.html",
-    altOut: "en/index.html",
-    group: "overview",
-    groupLabel: "文档总览",
-    shortTitle: "说明书首页与全局架构",
-    order: 0,
+    "lang": "zh",
+    "src": "README.md",
+    "out": "index.html",
+    "altOut": "en/index.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "使用手册",
+    "order": 0
   },
   {
-    lang: "zh",
-    src: "user/README.md",
-    out: "user/index.html",
-    altOut: "en/user/index.html",
-    group: "user",
-    groupLabel: "普通用户使用手册",
-    shortTitle: "用户手册导读与 3 分钟上手",
-    order: 1,
+    "lang": "zh",
+    "src": "user/01-account-and-overview.md",
+    "out": "user/01-account-and-overview.html",
+    "altOut": "en/user/01-account-and-overview.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "账号、概览与个人资料",
+    "order": 2
   },
   {
-    lang: "zh",
-    src: "user/01-account-and-overview.md",
-    out: "user/01-account-and-overview.html",
-    altOut: "en/user/01-account-and-overview.html",
-    group: "user",
-    groupLabel: "普通用户使用手册",
-    shortTitle: "1. 登录注册、概览与个人资料",
-    order: 2,
+    "lang": "zh",
+    "src": "user/02-forward-rules.md",
+    "out": "user/02-forward-rules.html",
+    "altOut": "en/user/02-forward-rules.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "转发规则",
+    "order": 3
   },
   {
-    lang: "zh",
-    src: "user/02-forward-rules.md",
-    out: "user/02-forward-rules.html",
-    altOut: "en/user/02-forward-rules.html",
-    group: "user",
-    groupLabel: "普通用户使用手册",
-    shortTitle: "2. 转发规则全指南",
-    order: 3,
+    "lang": "zh",
+    "src": "user/03-single-tunnel-and-tools.md",
+    "out": "user/03-single-tunnel-and-tools.html",
+    "altOut": "en/user/03-single-tunnel-and-tools.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "单端隧道与探针",
+    "order": 4
   },
   {
-    lang: "zh",
-    src: "user/03-single-tunnel-and-tools.md",
-    out: "user/03-single-tunnel-and-tools.html",
-    altOut: "en/user/03-single-tunnel-and-tools.html",
-    group: "user",
-    groupLabel: "普通用户使用手册",
-    shortTitle: "3. 单端隧道、探针与拨测",
-    order: 4,
+    "lang": "zh",
+    "src": "admin/02-device-groups-and-json.md",
+    "out": "admin/02-device-groups-and-json.html",
+    "altOut": "en/admin/02-device-groups-and-json.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "节点管理与技术 ACL",
+    "order": 6
   },
   {
-    lang: "zh",
-    src: "user/04-shop-orders-affiliate.md",
-    out: "user/04-shop-orders-affiliate.html",
-    altOut: "en/user/04-shop-orders-affiliate.html",
-    group: "user",
-    groupLabel: "普通用户使用手册",
-    shortTitle: "4. 商城、订单与邀请返佣",
-    order: 5,
+    "lang": "zh",
+    "src": "admin/03-node-deployment-and-ops.md",
+    "out": "admin/03-node-deployment-and-ops.html",
+    "altOut": "en/admin/03-node-deployment-and-ops.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "节点部署与维护",
+    "order": 7
   },
   {
-    lang: "zh",
-    src: "admin/README.md",
-    out: "admin/index.html",
-    altOut: "en/admin/index.html",
-    group: "admin",
-    groupLabel: "管理员运维手册",
-    shortTitle: "管理手册导读与建站流程",
-    order: 6,
+    "lang": "zh",
+    "src": "admin/04-deployment-config.md",
+    "out": "admin/04-deployment-config.html",
+    "altOut": "en/admin/04-deployment-config.html",
+    "group": "manual",
+    "groupLabel": "使用手册",
+    "shortTitle": "部署配置与升级",
+    "order": 8
   },
   {
-    lang: "zh",
-    src: "admin/01-dashboard-users-groups.md",
-    out: "admin/01-dashboard-users-groups.html",
-    altOut: "en/admin/01-dashboard-users-groups.html",
-    group: "admin",
-    groupLabel: "管理员运维手册",
-    shortTitle: "1. 管理概览、用户与用户组",
-    order: 7,
+    "lang": "en",
+    "src": "en/README.md",
+    "out": "en/index.html",
+    "altOut": "index.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "User Guide",
+    "order": 0
   },
   {
-    lang: "zh",
-    src: "admin/02-device-groups-and-json.md",
-    out: "admin/02-device-groups-and-json.html",
-    altOut: "en/admin/02-device-groups-and-json.html",
-    group: "admin",
-    groupLabel: "管理员运维手册",
-    shortTitle: "2. 设备组管理与高级 JSON",
-    order: 8,
+    "lang": "en",
+    "src": "en/user/01-account-and-overview.md",
+    "out": "en/user/01-account-and-overview.html",
+    "altOut": "user/01-account-and-overview.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "Account and Overview",
+    "order": 2
   },
   {
-    lang: "zh",
-    src: "admin/03-node-deployment-and-ops.md",
-    out: "admin/03-node-deployment-and-ops.html",
-    altOut: "en/admin/03-node-deployment-and-ops.html",
-    group: "admin",
-    groupLabel: "管理员运维手册",
-    shortTitle: "3. 节点部署、探针与终端升级",
-    order: 9,
+    "lang": "en",
+    "src": "en/user/02-forward-rules.md",
+    "out": "en/user/02-forward-rules.html",
+    "altOut": "user/02-forward-rules.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "Forward Rules",
+    "order": 3
   },
   {
-    lang: "zh",
-    src: "admin/04-commerce-plans-redeem.md",
-    out: "admin/04-commerce-plans-redeem.html",
-    altOut: "en/admin/04-commerce-plans-redeem.html",
-    group: "admin",
-    groupLabel: "管理员运维手册",
-    shortTitle: "4. 套餐、订单、返佣与卡密",
-    order: 10,
+    "lang": "en",
+    "src": "en/user/03-single-tunnel-and-tools.md",
+    "out": "en/user/03-single-tunnel-and-tools.html",
+    "altOut": "user/03-single-tunnel-and-tools.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "Single Tunnels and Probes",
+    "order": 4
   },
   {
-    lang: "zh",
-    src: "admin/05-settings-push-and-linkage.md",
-    out: "admin/05-settings-push-and-linkage.html",
-    altOut: "en/admin/05-settings-push-and-linkage.html",
-    group: "admin",
-    groupLabel: "管理员运维手册",
-    shortTitle: "5. 系统设置、推送与联动表",
-    order: 11,
-  },
-  // English (/docs/en/)
-  {
-    lang: "en",
-    src: "en/README.md",
-    out: "en/index.html",
-    altOut: "index.html",
-    group: "overview",
-    groupLabel: "Documentation Overview",
-    shortTitle: "Manual Home & Architecture",
-    order: 0,
+    "lang": "en",
+    "src": "en/admin/02-device-groups-and-json.md",
+    "out": "en/admin/02-device-groups-and-json.html",
+    "altOut": "admin/02-device-groups-and-json.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "Node Management and Technical ACL",
+    "order": 6
   },
   {
-    lang: "en",
-    src: "en/user/README.md",
-    out: "en/user/index.html",
-    altOut: "user/index.html",
-    group: "user",
-    groupLabel: "User Manual",
-    shortTitle: "User Guide & 3-Min Quickstart",
-    order: 1,
+    "lang": "en",
+    "src": "en/admin/03-node-deployment-and-ops.md",
+    "out": "en/admin/03-node-deployment-and-ops.html",
+    "altOut": "admin/03-node-deployment-and-ops.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "Node Deployment and Operations",
+    "order": 7
   },
   {
-    lang: "en",
-    src: "en/user/01-account-and-overview.md",
-    out: "en/user/01-account-and-overview.html",
-    altOut: "user/01-account-and-overview.html",
-    group: "user",
-    groupLabel: "User Manual",
-    shortTitle: "1. Account, Overview & Profile",
-    order: 2,
-  },
-  {
-    lang: "en",
-    src: "en/user/02-forward-rules.md",
-    out: "en/user/02-forward-rules.html",
-    altOut: "user/02-forward-rules.html",
-    group: "user",
-    groupLabel: "User Manual",
-    shortTitle: "2. Forwarding Rules Guide",
-    order: 3,
-  },
-  {
-    lang: "en",
-    src: "en/user/03-single-tunnel-and-tools.md",
-    out: "en/user/03-single-tunnel-and-tools.html",
-    altOut: "user/03-single-tunnel-and-tools.html",
-    group: "user",
-    groupLabel: "User Manual",
-    shortTitle: "3. Single-End Tunnels & Tools",
-    order: 4,
-  },
-  {
-    lang: "en",
-    src: "en/user/04-shop-orders-affiliate.md",
-    out: "en/user/04-shop-orders-affiliate.html",
-    altOut: "user/04-shop-orders-affiliate.html",
-    group: "user",
-    groupLabel: "User Manual",
-    shortTitle: "4. Shop, Orders & Affiliate",
-    order: 5,
-  },
-  {
-    lang: "en",
-    src: "en/admin/README.md",
-    out: "en/admin/index.html",
-    altOut: "admin/index.html",
-    group: "admin",
-    groupLabel: "Admin Manual",
-    shortTitle: "Admin Guide & Launch Checklist",
-    order: 6,
-  },
-  {
-    lang: "en",
-    src: "en/admin/01-dashboard-users-groups.md",
-    out: "en/admin/01-dashboard-users-groups.html",
-    altOut: "admin/01-dashboard-users-groups.html",
-    group: "admin",
-    groupLabel: "Admin Manual",
-    shortTitle: "1. Dashboard, Users & Groups",
-    order: 7,
-  },
-  {
-    lang: "en",
-    src: "en/admin/02-device-groups-and-json.md",
-    out: "en/admin/02-device-groups-and-json.html",
-    altOut: "admin/02-device-groups-and-json.html",
-    group: "admin",
-    groupLabel: "Admin Manual",
-    shortTitle: "2. Device Groups & Advanced JSON",
-    order: 8,
-  },
-  {
-    lang: "en",
-    src: "en/admin/03-node-deployment-and-ops.md",
-    out: "en/admin/03-node-deployment-and-ops.html",
-    altOut: "admin/03-node-deployment-and-ops.html",
-    group: "admin",
-    groupLabel: "Admin Manual",
-    shortTitle: "3. Node Deployment & Operations",
-    order: 9,
-  },
-  {
-    lang: "en",
-    src: "en/admin/04-commerce-plans-redeem.md",
-    out: "en/admin/04-commerce-plans-redeem.html",
-    altOut: "admin/04-commerce-plans-redeem.html",
-    group: "admin",
-    groupLabel: "Admin Manual",
-    shortTitle: "4. Plans, Orders & Redeem Codes",
-    order: 10,
-  },
-  {
-    lang: "en",
-    src: "en/admin/05-settings-push-and-linkage.md",
-    out: "en/admin/05-settings-push-and-linkage.html",
-    altOut: "admin/05-settings-push-and-linkage.html",
-    group: "admin",
-    groupLabel: "Admin Manual",
-    shortTitle: "5. Settings, Push & Linkage Matrix",
-    order: 11,
-  },
+    "lang": "en",
+    "src": "en/admin/04-deployment-config.md",
+    "out": "en/admin/04-deployment-config.html",
+    "altOut": "admin/04-deployment-config.html",
+    "group": "manual",
+    "groupLabel": "User Guide",
+    "shortTitle": "Deployment Configuration and Upgrades",
+    "order": 8
+  }
 ];
 
 const SRC_TO_OUT = new Map(
@@ -759,7 +658,7 @@ async function preRenderMermaid(diagrams) {
   if (diagrams.length === 0) return result;
   let puppeteer;
   try {
-    puppeteer = require("d:\\nyanpass\\frontend\\node_modules\\puppeteer-core");
+    puppeteer = require(path.resolve(MANUAL_ROOT,"../../frontend/node_modules/puppeteer-core"));
   } catch {
     console.log("puppeteer-core not found; skipping Mermaid pre-render.");
     return result;
@@ -833,16 +732,8 @@ async function preRenderMermaid(diagrams) {
 function buildSidebar(currentOut, lang = "zh") {
   const isEn = lang === "en";
   const groups = isEn
-    ? [
-        { key: "overview", label: "Overview", badge: "INDEX" },
-        { key: "user", label: "User Manual", badge: "USER" },
-        { key: "admin", label: "Admin Manual", badge: "ADMIN" },
-      ]
-    : [
-        { key: "overview", label: "总览", badge: "INDEX" },
-        { key: "user", label: "普通用户使用手册", badge: "USER" },
-        { key: "admin", label: "管理员运维手册", badge: "ADMIN" },
-      ];
+    ? [{ key: "manual", label: "User Guide", badge: "GUIDE" }]
+    : [{ key: "manual", label: "使用手册", badge: "GUIDE" }];
   return groups
     .map((g) => {
       const items = DOC_PAGES.filter((p) => p.lang === lang && p.group === g.key)
@@ -886,10 +777,6 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         menuAria: "Toggle navigation",
         brandSub: "Online Documentation",
         searchTrigger: "Search features, fields, CLI flags or troubleshooting…",
-        roleAria: "Filter by role",
-        roleAll: "All",
-        roleUser: "User Manual",
-        roleAdmin: "Admin Manual",
         langSwitchLabel: "中文",
         langSwitchTitle: "切换到中文手册",
         themeTitle: "Toggle light/dark theme",
@@ -901,8 +788,8 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         footerRight: "Press <kbd>Ctrl K</kbd> to search docs anytime",
         tocTitle: "On This Page",
         searchDialogAria: "Search documentation",
-        searchPlaceholder: "Search keywords, e.g. fallback_group, --allow-targets, ratio, Telegram…",
-        searchEmpty: "Type 1 or more keywords to search across all User Manual and Admin Manual chapters.",
+        searchPlaceholder: "Search keywords, e.g. fallback_group, --allow-targets, access_mode, Telegram…",
+        searchEmpty: "Type 1 or more keywords to search across all User Guide chapters.",
         lightboxCloseAria: "Close image preview",
       }
     : {
@@ -911,10 +798,6 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         menuAria: "展开导航",
         brandSub: "在线帮助文档",
         searchTrigger: "搜索功能、字段名、CLI 参数或排障关键词…",
-        roleAria: "角色筛选",
-        roleAll: "全部",
-        roleUser: "用户手册",
-        roleAdmin: "管理员手册",
         langSwitchLabel: "EN",
         langSwitchTitle: "Switch to English Manual",
         themeTitle: "切换深浅色主题",
@@ -926,8 +809,8 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         footerRight: "按 <kbd>Ctrl K</kbd> 随时检索全站内容",
         tocTitle: "本页目录",
         searchDialogAria: "全站搜索",
-        searchPlaceholder: "输入关键字，如 备用设备组、--allow-targets、计费倍率、TG 推送…",
-        searchEmpty: "输入 1 个以上关键词开始全文检索（支持用户手册与管理员手册所有章节及字段）。",
+        searchPlaceholder: "输入关键字，如 备用设备组、--allow-targets、访问模式、TG 推送…",
+        searchEmpty: "输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。",
         lightboxCloseAria: "关闭大图",
       };
 
@@ -1001,11 +884,6 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
       </button>
     </div>
     <div class="topbar-right">
-      <div class="role-tabs" role="tablist" aria-label="${escapeHtml(ui.roleAria)}">
-        <button type="button" class="role-tab is-active" data-role="all">${escapeHtml(ui.roleAll)}</button>
-        <button type="button" class="role-tab" data-role="user">${escapeHtml(ui.roleUser)}</button>
-        <button type="button" class="role-tab" data-role="admin">${escapeHtml(ui.roleAdmin)}</button>
-      </div>
       <a class="lang-switch" href="${escapeHtml(altHref)}" title="${escapeHtml(ui.langSwitchTitle)}">${escapeHtml(ui.langSwitchLabel)}</a>
       <button type="button" class="theme-toggle" id="themeToggle" title="${escapeHtml(ui.themeTitle)}">☀ / 🌙</button>
     </div>
@@ -1196,28 +1074,6 @@ body {
   color: var(--text-muted);
 }
 
-.role-tabs {
-  display: flex;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 2px;
-}
-.role-tab {
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12.5px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.role-tab.is-active {
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
 .lang-switch,
 .theme-toggle {
   background: var(--bg-card);
@@ -1259,7 +1115,6 @@ body {
 }
 
 .nav-group { margin-bottom: 22px; }
-.nav-group.is-hidden { display: none; }
 .nav-group-title {
   display: flex;
   align-items: center;
@@ -1679,7 +1534,6 @@ html[data-theme="light"] .doc-article code { color: #1d4ed8; }
 }
 @media (max-width: 860px) {
   .menu-toggle { display: inline-flex; }
-  .role-tabs { display: none; }
   .brand-sub { display: none; }
   .layout { grid-template-columns: 1fr; padding: 0 14px; }
   .sidebar {
@@ -1722,21 +1576,6 @@ const APP_JS = `(function () {
       a.addEventListener("click", function () { sidebar.classList.remove("is-open"); });
     });
   }
-
-  // Role filter tabs
-  var roleTabs = document.querySelectorAll(".role-tab");
-  var navGroups = document.querySelectorAll(".nav-group");
-  roleTabs.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var role = btn.getAttribute("data-role");
-      roleTabs.forEach(function (b) { b.classList.toggle("is-active", b === btn); });
-      navGroups.forEach(function (grp) {
-        var g = grp.getAttribute("data-group");
-        var show = role === "all" || g === "overview" || g === role;
-        grp.classList.toggle("is-hidden", !show);
-      });
-    });
-  });
 
   // Copy buttons
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
@@ -1805,8 +1644,8 @@ const APP_JS = `(function () {
     var query = (q || "").trim();
     if (!query) {
       searchResults.innerHTML = isEn
-        ? '<div class="search-empty">Type 1 or more keywords to search across all User Manual and Admin Manual chapters.</div>'
-        : '<div class="search-empty">输入 1 个以上关键词开始全文检索（支持用户手册与管理员手册所有章节及字段）。</div>';
+        ? '<div class="search-empty">Type 1 or more keywords to search across all User Guide chapters.</div>'
+        : '<div class="search-empty">输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。</div>';
       return;
     }
     var data = window.__HYPERRELAY_SEARCH__ || [];
@@ -1881,8 +1720,15 @@ async function main() {
   fs.mkdirSync(path.join(SITE_ROOT, "en", "user"), { recursive: true });
   fs.mkdirSync(path.join(SITE_ROOT, "en", "admin"), { recursive: true });
 
+  // Keep previous handbook bookmarks pointing at the unified guide.
+  for (const directory of ["user", "admin", "en/user", "en/admin"]) {
+    const title = directory.startsWith("en/") ? "User Guide" : "使用手册";
+    fs.writeFileSync(path.join(SITE_ROOT, directory, "index.html"),
+      `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../"><title>${title}</title></head><body><a href="../">${title}</a></body></html>`, "utf8");
+  }
+
   // Copy screenshots
-  for (const file of fs.readdirSync(SHOTS_SRC)) {
+  for (const file of fs.existsSync(SHOTS_SRC) ? fs.readdirSync(SHOTS_SRC) : []) {
     if (file.endsWith(".png") || file.endsWith(".jpg")) {
       fs.copyFileSync(path.join(SHOTS_SRC, file), path.join(SHOTS_DST, file));
     }

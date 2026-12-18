@@ -108,7 +108,7 @@ async function runStation9Test() {
   }
 
   // Check in DB
-  const dbCheck = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT telegram_id FROM users WHERE id=${uid}').fetchone()[0])"`);
+  const dbCheck = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT telegram_id FROM users WHERE id=${uid}').fetchone()[0])"`);
   if (dbCheck.stdout.includes(String(testTgId))) {
     record('Telegram DB Integrity', 'Webhook Binding Processor', 'DB users.telegram_id', 'PASS', `User #${uid} telegram_id updated to ${testTgId}`);
   } else {
@@ -136,7 +136,7 @@ async function runStation9Test() {
     headers: { 'Authorization': authAdmin },
     body: JSON.stringify({})
   });
-  const dbCheckUnbind = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT telegram_id FROM users WHERE id=${uid}').fetchone()[0])"`);
+  const dbCheckUnbind = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT telegram_id FROM users WHERE id=${uid}').fetchone()[0])"`);
   if (dbCheckUnbind.stdout.trim() === '0') {
     record('Telegram Unbind', 'User Unbind Action', 'DB users.telegram_id Reset', 'PASS', 'User telegram_id reset to 0');
   } else {

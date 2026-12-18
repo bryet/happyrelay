@@ -1,5 +1,7 @@
 # HyperRelay 旧前端功能与全量用例逐项对照
 
+> 历史版本证据。已退役功能及旧页面/Station 数量不代表当前版本通过；当前验证见 [去商业化报告](COMMERCIAL_FEATURE_REMOVAL_REPORT.md)。
+
 以[旧前端功能与业务关联说明](LEGACY_FRONTEND_FUNCTIONAL_SPEC.md)为依据。每行列出要验证的操作及数据结果，右栏指向现有或补充的可执行用例。`stationN` 是 Linux 站点集。用例引用代表静态对照，实际执行状态以本次运行留下的 JSON 为准。
 
 ## 逐项对照

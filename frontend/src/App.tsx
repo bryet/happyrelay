@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, ArrowUpRight, BookMarked, BookOpen, Eye, EyeOff, LogOut, Menu, Radio, Waypoints } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Eye, EyeOff, LogOut, Menu, Radio, UserRound, Waypoints } from 'lucide-react'
 import { account, authenticate, errorText, logout, rememberPassword, request, SessionExpired, TOTPRequiredError, type Account } from './api'
 import { LocaleButton, LocaleProvider, useI18n } from './i18n'
 import { adminRoutes, pageFor, userRoutes } from './routes'
@@ -11,6 +11,71 @@ const sessionKey = 'hyperrelay.console.session'
 
 function Brand() {
   return <span className="brand"><span className="brand-mark"><Waypoints size={22} /></span>HyperRelay</span>
+}
+
+function AccountMenu({ user, path, leaving, onSignOut }: {
+  user: Account; path: string; leaving: boolean; onSignOut: () => Promise<void>
+}) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+
+  useEffect(() => { setOpen(false) }, [path])
+
+  useEffect(() => {
+    if (!open) return
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false)
+    }
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])
+    if (!items.length) return
+    event.preventDefault()
+    const index = items.indexOf(document.activeElement as HTMLElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[next].focus()
+  }
+
+  return <div className="account-menu" ref={container}>
+    <button className="account account-trigger" type="button" ref={trigger} disabled={leaving}
+      aria-label={t('账户菜单')} aria-haspopup="menu" aria-expanded={open} aria-controls="account-actions"
+      onClick={() => setOpen(value => !value)} onKeyDown={event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }
+      }}>
+      <span className="avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>
+      <span className="account-details"><strong>{user.username}</strong><small>{user.admin ? t('管理员') : t('用户')}</small></span>
+      <ChevronDown size={15} aria-hidden="true" />
+    </button>
+    {open && <div className="account-dropdown" id="account-actions" role="menu" aria-label={t('账户菜单')}
+      ref={menu} onKeyDown={moveFocus}>
+      <a className="account-menu-item" href="#/userinfo" role="menuitem" aria-current={path === '/userinfo' ? 'page' : undefined}
+        onClick={() => { setOpen(false); trigger.current?.focus() }}><UserRound size={17} />{t('个人资料')}</a>
+      <button className="account-menu-item" type="button" role="menuitem" disabled={leaving}
+        onClick={() => { setOpen(false); void onSignOut() }}><LogOut size={17} />{t('退出登录')}</button>
+    </div>}
+  </div>
 }
 
 function ForgotPassword() {
@@ -104,8 +169,8 @@ function ForgotPassword() {
   </div>
 }
 
-function Login({ message, onLogin, inviter, forgot, site, allowRegistration, siteStyle }: {
-  message: string; onLogin: (token: string) => void; inviter: string | null; forgot: boolean
+function Login({ message, onLogin, register, forgot, site, allowRegistration, siteStyle }: {
+  message: string; onLogin: (token: string) => void; register: boolean; forgot: boolean
   site: ReturnType<typeof useResource<string>>; allowRegistration: boolean; siteStyle: UiStyle
 }) {
   const { t } = useI18n()
@@ -157,8 +222,8 @@ function Login({ message, onLogin, inviter, forgot, site, allowRegistration, sit
             <div className="diagram-node diagram-node-alt"><ArrowUpRight size={21} /></div>
           </div>
         </section>
-        <section className="login-panel" aria-label={forgot ? t('通过 Telegram 找回密码') : inviter === null ? t('登录控制台') : t('注册账号')}>
-          {forgot ? <ForgotPassword /> : inviter !== null ? <Register key={inviter} inviter={inviter} onLogin={onLogin} site={site} /> : <div className="login-card">
+        <section className="login-panel" aria-label={forgot ? t('通过 Telegram 找回密码') : !register ? t('登录控制台') : t('注册账号')}>
+          {forgot ? <ForgotPassword /> : register ? <Register onLogin={onLogin} site={site} /> : <div className="login-card">
             <h2 id="login-title">{t('登录控制台')}</h2>
             <p className="muted login-description">{t('使用现有 HyperRelay 账号登录。')}</p>
             <form className="login-form" method="post" action="#/" autoComplete="on" onSubmit={submit}>
@@ -265,9 +330,9 @@ function AppShell() {
     }
   }
 
-  const registration = /^\/register(?:\/([^/]+))?$/.exec(path)
+  const registration = path === "/register"
   const forgot = path === '/forgot-password'
-  if (!token) return <Login message={message} onLogin={beginSession} inviter={registration ? registration[1] ?? '' : null}
+  if (!token) return <Login message={message} onLogin={beginSession} register={registration}
     forgot={forgot} site={site} allowRegistration={siteInfo.allow_register === true} siteStyle={siteStyle} />
   if (!user) {
     return (
@@ -304,18 +369,12 @@ function AppShell() {
             onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button></div>
         <nav aria-label={t('控制台')} id="console-nav" className={menuOpen ? 'open' : ''}>
           <div className="nav-section">
-            {nav(userRoutes.filter(item => {
-              if (item.route === '/looking_glass') return siteInfo.allow_looking_glass === true
+            {nav([...userRoutes, ...(user.admin ? adminRoutes : [])].filter(item => {
               if (item.route === '/device_group') return !!user.admin || user.allow_device === true || siteInfo.allow_single_tunnel === true
               return true
             }))}
-            <a className="nav-item" href={locale === 'en-US' ? '/docs/en/user/' : '/docs/user/'} target="_blank" rel="noopener noreferrer"><BookOpen size={17} />{t('用户手册')}</a>
+            <a className="nav-item" href={locale === 'en-US' ? '/docs/en/' : '/docs/'} target="_blank" rel="noopener noreferrer"><BookOpen size={17} />{t('使用手册')}</a>
           </div>
-          {user.admin && <div className="nav-section">
-            <p className="nav-caption">{t('管理')}</p>
-            {nav(adminRoutes)}
-            <a className="nav-item" href={locale === 'en-US' ? '/docs/en/admin/' : '/docs/admin/'} target="_blank" rel="noopener noreferrer"><BookMarked size={17} />{t('管理员手册')}</a>
-          </div>}
         </nav>
       </aside>
       <div className="workspace-main">
@@ -326,13 +385,7 @@ function AppShell() {
             <ThemeButton siteStyle={siteStyle} />
             {background.control}
             <span className="top-divider" aria-hidden="true" />
-            <div className="account">
-              <span className="avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>
-              <div><strong>{user.username}</strong><small>{user.admin ? t('管理员') : t('用户')}</small></div>
-            </div>
-            <button className="icon-button" type="button" aria-label={t('退出登录')} data-tooltip={t('退出登录')} onClick={signOut} disabled={leaving}>
-              <LogOut size={18} />
-            </button>
+            <AccountMenu user={user} path={currentPath} leaving={leaving} onSignOut={signOut} />
           </div>
         </header>
         <main className="workspace-content">

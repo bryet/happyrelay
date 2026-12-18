@@ -1,5 +1,7 @@
 # HyperRelay P0 加固验收
 
+> 历史版本/测试环境证据。本文描述的容器部署不属于当前项目功能；当前仅交付原生二进制与 systemd 部署，见 `LOCAL_HTTPS_DEPLOYMENT.md`。
+
 验收日期为 2026 年 11 月 13 日。部署并检查了现有 Linux 测试 Master 与 VM1 至 VM4。部署前对 SQLite 做了一致性备份，`PRAGMA quick_check` 通过，备份包含原有 6 个用户和 8 条规则。
 
 | 项目 | Linux 实测结果 |

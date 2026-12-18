@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hyperrelay/pkg/apppath"
+	"hyperrelay/pkg/diagnostics"
+	"hyperrelay/pkg/protocol"
 	"io"
 	"math"
 	"net"
-	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
 	"os"
-	"os/user"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -323,30 +323,7 @@ func trafficBaseDirectory(config NodeConfig) (string, error) {
 		}
 		return config.StateDir, nil
 	}
-	var base string
-	if runtime.GOOS != "windows" && os.Geteuid() == 0 {
-		base = "/var/lib/hyperrelay/state"
-	} else if runtime.GOOS == "windows" {
-		cache, e := os.UserCacheDir()
-		if e != nil {
-			return "", e
-		}
-		base = filepath.Join(cache, "hyperrelay", "state")
-	} else {
-		base = os.Getenv("XDG_STATE_HOME")
-		if base == "" {
-			home, e := os.UserHomeDir()
-			if e != nil {
-				current, lookup := user.Current()
-				if lookup != nil {
-					return "", lookup
-				}
-				home = current.HomeDir
-			}
-			base = filepath.Join(home, ".local", "state")
-		}
-		base = filepath.Join(base, "hyperrelay")
-	}
+	base := apppath.NodeStateDirectory()
 	if !filepath.IsAbs(base) {
 		return "", fmt.Errorf("state directory must be absolute")
 	}

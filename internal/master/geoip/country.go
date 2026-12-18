@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	_ "embed"
+	"github.com/oschwald/maxminddb-golang/v2"
 	"io"
 	"net/netip"
 	"sync"
 
-	"github.com/oschwald/maxminddb-golang/v2"
 	"github.com/sirupsen/logrus"
 )
 

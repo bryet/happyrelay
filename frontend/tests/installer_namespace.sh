@@ -32,7 +32,7 @@ case "$1" in
   restart)
     exec_start=$(sed -n 's/^ExecStart=//p' /etc/systemd/system/hyperrelay-node.service)
     read -r -a args <<< "$exec_start"
-    [[ ${args[0]} == /opt/hyperrelay/node ]]
+    [[ ${args[0]} == /opt/hyperrelay/node/bin/node ]]
     "${args[@]}" -ws-port "$QA_NODE_PORT" -state-dir "$QA_INSTALL_ROOT/state" > "$QA_INSTALL_ROOT/agent.log" 2>&1 &
     echo "$!" > "$QA_INSTALL_ROOT/agent.pid"
     ;;

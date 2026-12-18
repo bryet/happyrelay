@@ -115,7 +115,7 @@ async function runStation8Test() {
     const regPol1OkData = await regPol1OkRes.json();
     if (regPol1OkData.code === 0) {
       record('register_policy=1 Allow', 'Station 8 Registration Policy', 'Auth Register Endpoint Gate', 'PASS', 'Successfully registered without invite code under policy 1');
-      const dbU = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT id FROM users WHERE username=\\\"${pol1GoodUser}\\\"').fetchone()[0])"`);
+      const dbU = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT id FROM users WHERE username=\\\"${pol1GoodUser}\\\"').fetchone()[0])"`);
       if (dbU.stdout.trim()) createdUserIds.push(parseInt(dbU.stdout.trim(), 10));
     } else {
       record('register_policy=1 Allow', 'Station 8 Registration Policy', 'Auth Register Endpoint Gate', 'FAIL', `Registration failed: ${JSON.stringify(regPol1OkData)}`);
@@ -251,7 +251,7 @@ async function runStation8Test() {
     console.log(`Inviter aff_balance after purchase: ${inviterInfoAfter.aff_balance} (Expected: ${expectedCommission})`);
 
     // Verify affiliate_logs in DB
-    const dbCheckAffLog = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT type, amount, message FROM affiliate_logs WHERE uid=${inviterId} ORDER BY id DESC LIMIT 1').fetchone())"`);
+    const dbCheckAffLog = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT type, amount, message FROM affiliate_logs WHERE uid=${inviterId} ORDER BY id DESC LIMIT 1').fetchone())"`);
     console.log('Affiliate Log in DB:', dbCheckAffLog.stdout.trim());
 
     if (inviterInfoAfter.aff_balance === expectedCommission && dbCheckAffLog.stdout.includes('AffiliateLogType_Commission')) {

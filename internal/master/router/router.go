@@ -26,7 +26,7 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		_ = r.SetTrustedProxies(nil)
 		logrus.Warn("Invalid trusted proxies; using the direct peer address")
 	}
-	r.Use(middleware.SafeAccessLog(nil), middleware.SafeRecovery(nil), middleware.BrowserPolicy(cfg.AllowOrigins), middleware.ConfigBodyLimit())
+	r.Use(middleware.SafeAccessLog(nil), middleware.SafeRecovery(nil), middleware.BrowserPolicy(cfg.AllowOrigins), middleware.ConfigBodyLimit(), retiredAPIs())
 
 	loginSource := middleware.NewAuthRateLimit(30, 15)
 	loginAccount := middleware.NewAuthRateLimit(8, 15)
@@ -87,31 +87,16 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		v1.GET("/client/config_v2", api.HandleClientConfigV2)
 		v1.GET("/client/config", api.HandleClientConfigV2)
 
-		// 支付与收银台通道
-		v1.GET("/payment/cashier", api.HandleRetiredPayment)
-		v1.GET("/payment/simulate", api.HandleRetiredPayment)
-		v1.GET("/payment/epay/notify", api.HandleEpayNotify)
-		v1.POST("/payment/epay/notify", api.HandleEpayNotify)
-		v1.POST("/payment/epusdt/notify", api.HandleEpusdtNotify)
-		v1.GET("/payment/epay/return", func(c *gin.Context) {
-			c.Redirect(http.StatusFound, "/#/orders")
-		})
-
 		// 用户鉴权路由
 		userAuthed := v1.Group("/user")
 		userAuthed.Use(middleware.AuthRequired())
 		{
 			userAuthed.GET("/info", api.HandleGetUserInfo)
-			userAuthed.POST("/renew", api.HandleUserRenew)
 			userAuthed.POST("/reset_password", api.HandleResetPassword)
-			userAuthed.POST("/update_column", api.HandleUpdateColumn)
 			userAuthed.GET("/statistic", api.HandleUserStatistic)
 			userAuthed.GET("/kv/:key", api.HandleUserKV)
 			userAuthed.GET("/notification/settings", api.HandleNotificationSettingsGet)
 			userAuthed.PUT("/notification/settings", api.HandleNotificationSettingsPut)
-			userAuthed.GET("/aff/config", api.HandleUserAffConfig)
-			userAuthed.GET("/aff/log", api.HandleUserAffLog)
-			userAuthed.POST("/aff/deposit", api.HandleUserAffDeposit)
 			userAuthed.POST("/telegram/bind", api.HandleUserTelegramBind)
 			userAuthed.POST("/2fa/setup", api.HandleTOTPSetup)
 			userAuthed.POST("/2fa/enable", api.HandleTOTPEnable)
@@ -144,40 +129,16 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 			userAuthed.POST("/devicegroup/:id/reset_token", api.HandleDeviceGroupResetToken)
 			userAuthed.POST("/devicegroup/reset_traffic", api.HandleDeviceGroupResetTraffic)
 			userAuthed.POST("/devicegroup/reorder", api.HandleAdminReorder("devicegroup"))
-			userAuthed.POST("/devicegroup/looking_glass", api.HandleLookingGlass)
 
-			// 商城与订单
-			userAuthed.GET("/shop/plan", api.HandleGetPlans)
-			userAuthed.POST("/shop/purchase", api.HandlePurchasePlan)
-			userAuthed.GET("/shop/redeem", api.HandleRedeemCode)
-			userAuthed.POST("/shop/redeem", api.HandleRedeemCode)
-			userAuthed.GET("/shop/order", api.HandleUserOrders)
-			userAuthed.GET("/shop/payment_info", api.HandleGetPaymentInfo)
-			userAuthed.POST("/shop/deposit", api.HandleUserShopDeposit)
-			userAuthed.GET("/shop/get_deposit/:order_no", api.HandleUserShopGetDeposit)
-			userAuthed.POST("/shop/order/:order_no/cancel", api.HandleUserOrderCancel)
 		}
 
 		// 管理员鉴权路由
 		adminAuthed := v1.Group("/admin")
 		adminAuthed.Use(middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware())
 		{
-			adminAuthed.GET("/kv/:key", api.HandleGetKV)
-			adminAuthed.PUT("/kv/:key", api.HandlePutKV)
 			adminAuthed.GET("/audit_logs", api.HandleAdminAuditLogs)
 			adminAuthed.GET("/backup/list", api.HandleAdminBackupList)
 			adminAuthed.POST("/backup/now", api.HandleAdminBackupNow)
-			adminAuthed.GET("/user", api.HandleAdminUserList)
-			adminAuthed.PUT("/user", api.HandleAdminUserCreate)
-			adminAuthed.POST("/user/:id", api.HandleAdminUserUpdate)
-			adminAuthed.DELETE("/user", api.HandleAdminUserDelete)
-			adminAuthed.POST("/user/:id/reset_password", api.HandleResetPassword)
-			adminAuthed.POST("/user/:id/reset_2fa", api.HandleAdminResetTOTP)
-			adminAuthed.GET("/usergroup", api.HandleAdminUserGroupList)
-			adminAuthed.PUT("/usergroup", api.HandleAdminUserGroupCreate)
-			adminAuthed.POST("/usergroup/:id", api.HandleAdminUserGroupUpdate)
-			adminAuthed.DELETE("/usergroup", api.HandleAdminUserGroupDelete)
-			adminAuthed.DELETE("/usergroup/:id", api.HandleAdminUserGroupDelete)
 
 			adminAuthed.GET("/devicegroup", api.HandleDeviceGroupList)
 			adminAuthed.GET("/devicegroup/:id/rule_status", api.HandleNodeRuleStatus)
@@ -187,52 +148,6 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 			adminAuthed.POST("/devicegroup/:id/reset_token", api.HandleDeviceGroupResetToken)
 			adminAuthed.POST("/devicegroup/reset_traffic", api.HandleDeviceGroupResetTraffic)
 			adminAuthed.POST("/devicegroup/reorder", api.HandleAdminReorder("devicegroup"))
-
-			adminAuthed.GET("/shop/plan", api.HandleAdminShopPlanList)
-			adminAuthed.PUT("/shop/plan", api.HandleAdminShopPlanCreate)
-			adminAuthed.POST("/shop/plan/:id", api.HandleAdminShopPlanUpdate)
-			adminAuthed.POST("/shop/plan/:id/push", api.HandleAdminShopPlanPush)
-			adminAuthed.POST("/shop/plan/reorder", api.HandleAdminReorder("plan"))
-			adminAuthed.DELETE("/shop/plan", api.HandleAdminShopPlanDelete)
-
-			adminAuthed.POST("/usergroup/reorder", api.HandleAdminReorder("usergroup"))
-
-			adminAuthed.GET("/shop/order", api.HandleAdminShopOrderList)
-			adminAuthed.POST("/shop/order/accounting", api.HandleAdminShopOrderAccounting)
-			adminAuthed.POST("/shop/order/:id/manual_callback", api.HandleAdminShopOrderManualCallback)
-			adminAuthed.DELETE("/shop/order", api.HandleAdminShopOrderDelete)
-
-			adminAuthed.GET("/shop/redeem", api.HandleAdminShopRedeemList)
-			adminAuthed.POST("/shop/redeem/import", api.HandleAdminShopRedeemImport)
-			adminAuthed.DELETE("/shop/redeem", api.HandleAdminShopRedeemDelete)
-			adminAuthed.GET("/statistic", api.HandleAdminStatistic)
-			adminAuthed.GET("/aff/log", api.HandleAdminAffLogList)
-			adminAuthed.POST("/aff/log/accounting", api.HandleAdminAffLogAccounting)
-			adminAuthed.DELETE("/aff/log", api.HandleAdminAffLogDelete)
-
-			adminAuthed.GET("/user/delete_unused", api.HandleAdminUserDeleteUnused)
-			adminAuthed.DELETE("/user/delete_unused", api.HandleAdminUserDeleteUnused)
-			adminAuthed.GET("/user/delete_unused_rules", api.HandleAdminUserDeleteUnusedRules)
-			adminAuthed.DELETE("/user/delete_unused_rules", api.HandleAdminUserDeleteUnusedRules)
-			adminAuthed.POST("/forward/batch_update", api.HandleAdminBatchUpdateForwardRules)
-			adminAuthed.DELETE("/forward", api.HandleDeleteForwardRule)
-			adminAuthed.POST("/user/:id/forward/search_rules", api.HandleSearchForwardRules)
-			adminAuthed.POST("/user/:id/forward/batch_update", api.HandleBatchUpdateForwardRules)
-			adminAuthed.POST("/user/:id/forward/batch_change", api.HandleBatchChangeForwardRules)
-			adminAuthed.GET("/user/:id/forward", api.HandleGetForwardRules)
-			adminAuthed.PUT("/user/:id/forward", api.HandleCreateForwardRule)
-			adminAuthed.POST("/user/:id/forward", api.HandleCreateForwardRule)
-			adminAuthed.POST("/user/:id/forward/:rule_id", api.HandleUpdateForwardRule)
-			adminAuthed.DELETE("/user/:id/forward", api.HandleDeleteForwardRule)
-			adminAuthed.DELETE("/user/:id/forward/:rule_id", api.HandleDeleteForwardRule)
-			adminAuthed.POST("/user/:id/forward/batch_create", api.HandleBatchCreateForwardRules)
-			adminAuthed.POST("/user/:id/forward/reset_traffic", api.HandleForwardResetTraffic)
-			adminAuthed.GET("/user/:id/forward/:rule_id/diagnose", api.HandleForwardDiagnose)
-			adminAuthed.POST("/user/:id/forward/:rule_id/diagnose", api.HandleForwardDiagnose)
-			adminAuthed.GET("/user/:id/forward/folder", api.HandleForwardFolderList)
-			adminAuthed.PUT("/user/:id/forward/folder", api.HandleForwardFolderSave)
-			adminAuthed.DELETE("/user/:id/forward/folder", api.HandleForwardFolderDelete)
-			adminAuthed.POST("/user/:id/forward/folder/bind", api.HandleForwardFolderBind)
 
 			adminAuthed.GET("/devicegroup/folder", api.HandleDeviceGroupFolderList)
 			adminAuthed.PUT("/devicegroup/folder", api.HandleDeviceGroupFolderSave)
@@ -269,7 +184,7 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		// 默认入口与 SPA 回退
 		r.NoRoute(func(c *gin.Context) {
 			if strings.HasPrefix(c.Request.URL.Path, "/api/") {
-				c.JSON(http.StatusOK, gin.H{"code": 404, "msg": "API route not found"})
+				c.JSON(http.StatusNotFound, gin.H{"code": 404, "msg": "API route not found"})
 				return
 			}
 			if strings.HasPrefix(c.Request.URL.Path, "/console/") || strings.HasPrefix(c.Request.URL.Path, "/docs/") {

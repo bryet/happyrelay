@@ -3,10 +3,10 @@ package api
 import (
 	"encoding/json"
 	"github.com/gin-gonic/gin"
-	"net/http"
-	"net/http/httptest"
 	"hyperrelay/internal/master/middleware"
 	"hyperrelay/internal/master/model"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,13 +19,13 @@ func TestPlanBatchAdmissionReportsRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { model.DB = old; p, _ := db.DB(); p.Close() })
-	if err := db.AutoMigrate(&model.User{}, &model.DeviceGroup{}, &model.ForwardRule{}, &model.ChainOutbound{}); err != nil {
+	if err := db.AutoMigrate(&model.User{}, &model.DeviceGroup{AccessMode: "shared"}, &model.ForwardRule{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := model.InstallPlanAdmission(db); err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []any{&model.User{ID: 1, Admin: true}, &model.DeviceGroup{ID: 10, Type: "in"}, &model.ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 10, ListenPort: 19181, Paused: true, Config: `{"dest":["127.0.0.1:53"]}`}} {
+	for _, row := range []any{&model.User{ID: 1, Admin: true}, &model.DeviceGroup{ID: 10, Type: "in", AccessMode: "shared"}, &model.ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 10, ListenPort: 19181, Paused: true, Config: `{"dest":["127.0.0.1:53"]}`}} {
 		if err := db.Create(row).Error; err != nil {
 			t.Fatal(err)
 		}

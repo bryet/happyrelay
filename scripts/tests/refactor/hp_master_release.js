@@ -12,13 +12,13 @@ async function main(){
  const pages=authRepair||profileRepair||forwardRepair?['index.html','assets/index-DkqF5UhK.js']:['index.html','terminal.html','tz.html','tz2.html','assets/tz2-Bq8IiKgL.js'];
  const before=await snapshotLab(),network=await nic.capture(),base=before.find(h=>h.role==='master'),db=base.database;
  assert.equal(db.review_users+db.review_rules+db.pending_inbox,0);for(const h of before.filter(h=>['ingress','egress','target'].includes(h.role)))assert(h.active&&h.sha256===nodeSummary.node_sha256);
- const remote='/opt/nyanpass/review-tests/'+task+'/'+run.id,backup='/opt/nyanpass/review-backups/'+task+'/'+run.id,localBackup=path.join(run.raw,'before');fs.mkdirSync(localBackup);
+ const remote='/opt/hyperrelay/review-tests/'+task+'/'+run.id,backup='/opt/hyperrelay/review-backups/'+task+'/'+run.id,localBackup=path.join(run.raw,'before');fs.mkdirSync(localBackup);
  for(const n of ['master_linux','master.exe'])fs.copyFileSync(path.join(root,'release/bin',n),path.join(localBackup,n));
  const unit='nyanpass-review-'+task.toLowerCase()+'-restore-'+crypto.randomBytes(6).toString('hex'),guards=[{role:'master',unit}];let staged=false,accepted=false,token,candidate;
  const checked=async(cmd,input)=>{const r=await exec(hosts.master,cmd,input);if(r.code!==0)throw Error('Master switch command failed');return r};
  async function schema(){
   const r=await checked('python3 -',`import sqlite3,json
-c=sqlite3.connect('/opt/nyanpass/data/data.db',timeout=10)
+c=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10)
 print(json.dumps({'objects':c.execute("select type,name,sql from sqlite_master where name!='orders' and name not like 'sqlite_%' order by type,name").fetchall(),'orders':c.execute('pragma table_info(orders)').fetchall()}))`);
   return JSON.parse(r.stdout);
  }
@@ -27,12 +27,12 @@ print(json.dumps({'objects':c.execute("select type,name,sql from sqlite_master w
   const originalSchema=pageRepair?await schema():null;
   run.local('build-master',process.execPath,['release/scripts/build_master.js']);candidate=sha(path.join(root,'release/bin/master_linux'));
   run.write('release',{before_master_sha256:base.sha256,master_sha256:candidate,windows_master_sha256:sha(path.join(root,'release/bin/master.exe')),node_sha256:nodeSummary.node_sha256,node_release:nodeRun,tests_run:active.evidence,sources:manifest.sources,backup,rollback_local:run.relative(localBackup)});
-  await checked(`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup} && docker cp nyanpass-master:/app/master ${backup}/master && chmod 700 ${backup}/master`);
-  await checked('python3 -',`import sqlite3,pathlib,hashlib,json\nb=pathlib.Path('${backup}/master');assert hashlib.sha256(b.read_bytes()).hexdigest()=='${base.sha256}'\ns=sqlite3.connect('/opt/nyanpass/data/data.db',timeout=10);d=sqlite3.connect('${backup}/data.db');s.backup(d);d.close();s.close();pathlib.Path('${backup}/data.db').chmod(0o600)\np=pathlib.Path('${remote}/master-config.json');p.write_text(json.dumps({'task':'${task}','before_sha256':'${base.sha256}','candidate_sha256':'${candidate}'}));p.chmod(0o600)\n`);
+  await checked(`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup} && cp -a /opt/hyperrelay/master/bin/master ${backup}/master && chmod 700 ${backup}/master`);
+  await checked('python3 -',`import sqlite3,pathlib,hashlib,json\nb=pathlib.Path('${backup}/master');assert hashlib.sha256(b.read_bytes()).hexdigest()=='${base.sha256}'\ns=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10);d=sqlite3.connect('${backup}/data.db');s.backup(d);d.close();s.close();pathlib.Path('${backup}/data.db').chmod(0o600)\np=pathlib.Path('${remote}/master-config.json');p.write_text(json.dumps({'task':'${task}','before_sha256':'${base.sha256}','candidate_sha256':'${candidate}'}));p.chmod(0o600)\n`);
   if(pageRepair||authRepair||profileRepair||forwardRepair){
    const archive=path.join(run.raw,'public.tar');
    run.local('pack-public','tar',['-cf',archive,'-C',path.join(root,'public'),...pages,...(pageRepair?['assets/vendor']:[])]);
-   await checked([`mkdir -p ${backup}/assets`,...pages.map(p=>`docker cp nyanpass-master:/app/public/${p} ${backup}/${p}`)].join(' && '));
+   await checked([`mkdir -p ${backup}/assets`,...pages.map(p=>`cp -a /opt/hyperrelay/master/public/${p} ${backup}/${p}`)].join(' && '));
    await upload(hosts.master,archive,remote+'/public.tar');
    await checked('python3 -',`import pathlib,json\np=pathlib.Path('${remote}/master-config.json');c=json.loads(p.read_text());c['public_sha256']='${sha(archive)}';c['public_files']=${JSON.stringify(pages)};p.write_text(json.dumps(c))`);
    run.write('public-release',{files:pages.map(p=>({path:p,sha256:sha(path.join(root,'public',p))})),archive_sha256:sha(archive)});

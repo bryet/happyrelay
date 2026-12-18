@@ -9,7 +9,7 @@ async function releaseNode(task){
  assert.equal(nic.changes(network,network).length,0);assert.equal(baseline.review_users+baseline.review_rules+baseline.pending_inbox,0);
  const saved=path.join(run.raw,'before');fs.mkdirSync(saved);const files=[['release/bin/node_linux','node_linux'],['release/bin/node.exe','node.exe'],['release/dist/deploy_pkg.tar.gz','deploy_pkg.tar.gz']];for(const [src,name]of files)fs.copyFileSync(path.join(root,src),path.join(saved,name));
  const prior=sha(path.join(saved,'node_linux'));for(const h of before.filter(h=>['ingress','egress','target'].includes(h.role)))assert(h.active&&h.sha256===prior&&!h.running_review_units.length&&!h.review_firewall_tables.length);
- const roles=[['egress','/usr/local/bin/nyanpass-node','nyanpass-node'],['ingress','/opt/nyanpass/node','nyanpass-node'],['target','/usr/local/bin/nyanpass-node','nyanpass-backup']],guards=[],staged=[];let accepted=false,token,candidate;
+ const roles=[['egress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['ingress','/opt/hyperrelay/node/bin/node','nyanpass-node'],['target','/opt/hyperrelay/node/bin/node','nyanpass-backup']],guards=[],staged=[];let accepted=false,token,candidate;
  async function checked(role,cmd,input){const r=await exec(hosts[role],cmd,input);if(r.code!==0)throw Error(role+' command failed');return r}
  async function ready(){if(!token)token=await login();const end=Date.now()+45000;while(Date.now()<end){let good=true;for(const id of [10,20,30]){try{const s=await request(token,'GET','/admin/devicegroup/'+id+'/rule_status');if(s.pending||s.applied_version!==s.desired_version||!s.diagnostics?.enabled)good=false}catch(e){if(!e.message.includes('404'))throw e;good=false}}if(good)return;await delay(500)}throw Error('Original groups did not converge')}
  try{
@@ -18,7 +18,7 @@ async function releaseNode(task){
   run.local('package-node',process.execPath,['release/scripts/package_offline.js']);candidate=sha(path.join(root,'release/bin/node_linux'));
   const archive=path.join(root,'release/dist/deploy_pkg.tar.gz'),members=cp.execFileSync('tar',['-tf',archive],{encoding:'utf8'}).split(/\r?\n/).filter(n=>n==='rel_nodeclient'||n==='./rel_nodeclient');assert.equal(members.length,1);const embedded=cp.execFileSync('tar',['-xOf',archive,members[0]],{maxBuffer:128*1024*1024});assert.equal(crypto.createHash('sha256').update(embedded).digest('hex'),candidate);
   run.write('release',{before_node_sha256:prior,node_sha256:candidate,windows_node_sha256:sha(path.join(root,'release/bin/node.exe')),package_sha256:sha(archive),embedded_node_matches:true,master_sha256:before.find(x=>x.role==='master').sha256,master_windows_sha256:sha(path.join(root,'release/bin/master.exe')),tests_run:tests.evidence,sources:testManifest.sources,rollback_local:run.relative(saved)});
-  const remote='/opt/nyanpass/review-tests/'+task+'/'+run.id,backup='/opt/nyanpass/review-backups/'+task+'/'+run.id;
+  const remote='/opt/hyperrelay/review-tests/'+task+'/'+run.id,backup='/opt/hyperrelay/review-backups/'+task+'/'+run.id;
   for(const [role,destination,service]of roles){
    await checked(role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);await upload(hosts[role],path.join(root,'release/bin/node_linux'),remote+'/node.next');await upload(hosts[role],path.join(__dirname,'switch_node.py'),remote+'/switch.py');
    const cfg={task,role,destination,service,backup:backup+'/node',before_sha256:prior,candidate_sha256:candidate};

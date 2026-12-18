@@ -2,7 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/json"
+	"hyperrelay/internal/master/config"
+
 	"math"
 	"strings"
 	"sync"
@@ -17,6 +18,9 @@ import (
 )
 
 func setupP0P1TestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open("file:p0p1_"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
@@ -29,21 +33,16 @@ func setupP0P1TestDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	if err := db.AutoMigrate(
 		&model.User{},
-		&model.UserGroup{},
-		&model.DeviceGroup{},
+		&model.DeviceGroup{AccessMode: "shared"},
 		&model.DeviceGroupFolder{},
 		&model.DeviceGroupFolderRel{},
 		&model.ForwardRule{},
 		&model.ForwardRuleFolder{},
 		&model.ForwardRuleFolderRel{},
-		&model.ChainOutbound{},
-		&model.Plan{},
-		&model.Order{},
 		&model.KV{},
 		&model.TrafficStream{},
 		&model.TrafficInbox{},
 		&model.Statistic{},
-		&model.AffiliateLog{},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -60,18 +59,18 @@ func TestP0_SelfServiceFallbackGroupIsolation(t *testing.T) {
 	db := setupP0P1TestDB(t)
 	ctx := context.Background()
 
-	owner := model.User{ID: 10, Username: "owner", GroupID: 1, AllowDevice: true, MaxRules: 10}
-	victim := model.User{ID: 20, Username: "victim", GroupID: 1, AllowDevice: true, MaxRules: 10}
+	owner := model.User{ID: 10, Username: "owner", AllowDevice: true, MaxRules: 10}
+	victim := model.User{ID: 20, Username: "victim", AllowDevice: true, MaxRules: 10}
 	db.Create(&owner)
 	db.Create(&victim)
 	db.Create(&model.KV{Key: "site_info", Value: `{"title":"Test","allow_single_tunnel":true}`})
 	DefaultConfigService.InvalidateCache()
 
-	siteIn := model.DeviceGroup{ID: 1, Name: "entry", Type: model.DGTypeInbound, Token: "tok-in", PortRange: "20000-20100"}
-	vipOut := model.DeviceGroup{ID: 2, Name: "vip-out", Type: model.DGTypeOutboundBySite, Token: "tok-vip", EnableForGID: "99", Ratio: "5.0"}
-	victimTunnel := model.DeviceGroup{ID: 3, Name: "victim-tun", Type: model.DGTypeOutboundByUser, UID: int64(victim.ID), Token: "tok-vic"}
-	ownerBackup := model.DeviceGroup{ID: 4, Name: "owner-bak", Type: model.DGTypeOutboundByUser, UID: int64(owner.ID), Token: "tok-bak"}
-	publicOut := model.DeviceGroup{ID: 5, Name: "public-out", Type: model.DGTypeOutboundBySite, Token: "tok-pub", EnableForGID: ""}
+	siteIn := model.DeviceGroup{ID: 1, Name: "entry", Type: model.DGTypeInbound, Token: "tok-in", PortRange: "20000-20100", AccessMode: "shared"}
+	vipOut := model.DeviceGroup{ID: 2, Name: "vip-out", Type: model.DGTypeOutboundBySite, Token: "tok-vip", AccessMode: "restricted", AllowedUserIDs: "20"}
+	victimTunnel := model.DeviceGroup{ID: 3, Name: "victim-tun", Type: model.DGTypeOutboundByUser, UID: int64(victim.ID), Token: "tok-vic", AccessMode: "shared"}
+	ownerBackup := model.DeviceGroup{ID: 4, Name: "owner-bak", Type: model.DGTypeOutboundByUser, UID: int64(owner.ID), Token: "tok-bak", AccessMode: "shared"}
+	publicOut := model.DeviceGroup{ID: 5, Name: "public-out", Type: model.DGTypeOutboundBySite, Token: "tok-pub", AccessMode: "shared"}
 	db.Create(&siteIn)
 	db.Create(&vipOut)
 	db.Create(&victimTunnel)
@@ -80,14 +79,14 @@ func TestP0_SelfServiceFallbackGroupIsolation(t *testing.T) {
 
 	// 1. Self-service create cannot point fallback_group to VIP site outbound or victim's tunnel.
 	for _, badFB := range []int64{int64(vipOut.ID), int64(victimTunnel.ID)} {
-		g := &model.DeviceGroup{Name: "bad", FallbackGroup: badFB}
+		g := &model.DeviceGroup{Name: "bad", FallbackGroup: badFB, AccessMode: "shared"}
 		if _, err := DefaultDeviceGroupService.CreateDeviceGroup(ctx, &owner, g, 0, true); err == nil {
 			t.Fatalf("expected fallback_group=%d to be rejected for non-admin", badFB)
 		}
 	}
 
 	// 2. Self-service create CAN point fallback_group to owner's own second personal tunnel or an authorized public site outbound.
-	good := &model.DeviceGroup{Name: "owner-primary", FallbackGroup: int64(ownerBackup.ID)}
+	good := &model.DeviceGroup{Name: "owner-primary", FallbackGroup: int64(ownerBackup.ID), AccessMode: "shared"}
 	created, err := DefaultDeviceGroupService.CreateDeviceGroup(ctx, &owner, good, 0, true)
 	if err != nil {
 		t.Fatalf("expected same-user personal fallback to succeed, got: %v", err)
@@ -104,7 +103,7 @@ func TestP0_SelfServiceFallbackGroupIsolation(t *testing.T) {
 	}
 
 	// 4. Even if DB row is directly tampered to point fallback_group to VIP outbound, plan compilation & tunnel policy block it.
-	db.Model(&model.DeviceGroup{}).Where("id = ?", created.ID).Update("fallback_group", vipOut.ID)
+	db.Model(&model.DeviceGroup{AccessMode: "shared"}).Where("id = ?", created.ID).Update("fallback_group", vipOut.ID)
 	rule := model.ForwardRule{
 		ID: 100, Name: "hijack-attempt", UID: int64(owner.ID), ListenPort: 20010,
 		DeviceGroupIn: int64(siteIn.ID), DeviceGroupOut: int64(created.ID),
@@ -160,8 +159,8 @@ func TestP0_BootstrapDefaultTokensAreRandom(t *testing.T) {
 
 func TestP0_LegacyTrafficOverflowDoesNotWedgeFlush(t *testing.T) {
 	db := setupP0P1TestDB(t)
-	user := model.User{ID: 1, Username: "u1", TrafficEnable: 100 << 20}
-	dg := model.DeviceGroup{ID: 1, Name: "in", Type: model.DGTypeInbound, Ratio: "1.0"}
+	user := model.User{ID: 1, Username: "u1"}
+	dg := model.DeviceGroup{ID: 1, Name: "in", Type: model.DGTypeInbound, AccessMode: "shared"}
 	rule := model.ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 1, ListenPort: 20001}
 	db.Create(&user)
 	db.Create(&dg)
@@ -186,17 +185,10 @@ func TestP1_HiddenPlanPurchaseAndFolderReorderAuth(t *testing.T) {
 	db := setupP0P1TestDB(t)
 	ctx := context.Background()
 
-	user := model.User{ID: 5, Username: "buyer", Balance: "100.00", GroupID: 1}
+	user := model.User{ID: 5, Username: "buyer"}
 	admin := model.User{ID: 1, Username: "admin", Admin: true}
-	hiddenPlan := model.Plan{ID: 9, Name: "secret-plan", Price: "1.00", Traffic: 10 << 20, Type: "PlanType_Month", GroupID: 1, Hide: true}
 	db.Create(&user)
 	db.Create(&admin)
-	db.Create(&hiddenPlan)
-
-	if _, err := DefaultSubscriptionService.PurchaseOrRenew(ctx, user.ID, int64(hiddenPlan.ID)); err == nil {
-		t.Fatal("expected hidden plan purchase to be rejected")
-	}
-
 	// Non-admin must not reorder device groups inside admin folders.
 	rel := model.DeviceGroupFolderRel{FolderID: 1, DGID: 2, ShowOrder: 1}
 	db.Create(&rel)
@@ -242,9 +234,10 @@ func TestP1_ForwardRulePortUpperBoundAndConcurrentUniqueness(t *testing.T) {
 	db := setupP0P1TestDB(t)
 	ctx := context.Background()
 
-	u1 := model.User{ID: 1, Username: "u1", GroupID: 1, MaxRules: 5}
-	u2 := model.User{ID: 2, Username: "u2", GroupID: 1, MaxRules: 5}
-	dg := model.DeviceGroup{ID: 1, Name: "in", Type: model.DGTypeInbound, Token: "t1", Config: `{"direct_policy":1}`} // empty PortRange
+	u1 := model.User{ID: 1, Username: "u1", MaxRules: 5}
+	u2 := model.User{ID: 2, Username: "u2", MaxRules: 5}
+	dg := model.DeviceGroup{ID: 1, Name: "in", Type: model.DGTypeInbound, Token: "t1", Config: `{"direct_policy":1}`, AccessMode: // empty PortRange
+	"shared"}
 	db.Create(&u1)
 	db.Create(&u2)
 	db.Create(&dg)
@@ -284,83 +277,5 @@ func TestP1_ForwardRulePortUpperBoundAndConcurrentUniqueness(t *testing.T) {
 	}
 	if succeeded != 1 || conflicts != 1 {
 		t.Fatalf("expected 1 success and 1 ErrPortInUse, got succeeded=%d conflicts=%d", succeeded, conflicts)
-	}
-}
-
-func TestP2_AffiliateManualAccountingConcurrentAndNaN(t *testing.T) {
-	db := setupP0P1TestDB(t)
-	ctx := context.Background()
-
-	user := model.User{ID: 30, Username: "affuser", AffBalance: ""}
-	db.Create(&user)
-
-	if err := DefaultAffiliateService.ManualAccounting(ctx, int64(user.ID), math.NaN(), "nan"); err != ErrInvalidAccounting {
-		t.Fatalf("expected NaN rejected, got %v", err)
-	}
-	if err := DefaultAffiliateService.ManualAccounting(ctx, int64(user.ID), math.Inf(1), "inf"); err != ErrInvalidAccounting {
-		t.Fatalf("expected Inf rejected, got %v", err)
-	}
-
-	var wg sync.WaitGroup
-	errs := make(chan error, 2)
-	for _, delta := range []float64{10.00, 5.50} {
-		wg.Add(1)
-		go func(amt float64) {
-			defer wg.Done()
-			errs <- DefaultAffiliateService.ManualAccounting(ctx, int64(user.ID), amt, "manual")
-		}(delta)
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Fatalf("unexpected accounting error: %v", err)
-		}
-	}
-	var updated model.User
-	db.First(&updated, user.ID)
-	if updated.AffBalance != "15.50" {
-		t.Fatalf("expected atomic AffBalance 15.50, got %q", updated.AffBalance)
-	}
-	var logCount int64
-	db.Model(&model.AffiliateLog{}).Where("uid = ?", user.ID).Count(&logCount)
-	if logCount != 2 {
-		t.Fatalf("expected 2 affiliate logs, got %d", logCount)
-	}
-}
-
-func TestP2_DepositOrderNoUniqueWithinSameSecond(t *testing.T) {
-	db := setupP0P1TestDB(t)
-	ctx := context.Background()
-
-	user := model.User{ID: 31, Username: "payer", Balance: "0.00"}
-	db.Create(&user)
-	cfgBytes, _ := json.Marshal(PaymentInfo{
-		MinDeposit: 1,
-		Gateways: []PaymentGateway{{
-			Name:         "testpay",
-			Type:         "epay",
-			Enable:       true,
-			URL:          "https://pay.example.com",
-			PID:          "1001",
-			Secret:       "secret",
-			CallbackHost: "https://hr.example.com",
-		}},
-	})
-	db.Create(&model.KV{Key: "payment_info", Value: string(cfgBytes)})
-	DefaultConfigService.InvalidateCache()
-
-	url1, err := DefaultPaymentService.CreateDepositOrder(ctx, user.ID, "testpay", "10.00", true)
-	if err != nil || url1 == "" {
-		t.Fatalf("first deposit failed: %v", err)
-	}
-	url2, err := DefaultPaymentService.CreateDepositOrder(ctx, user.ID, "testpay", "10.00", true)
-	if err != nil || url2 == "" {
-		t.Fatalf("second deposit within same second failed: %v", err)
-	}
-	var orders []model.Order
-	db.Where("uid = ?", user.ID).Find(&orders)
-	if len(orders) != 2 || orders[0].OrderNo == orders[1].OrderNo {
-		t.Fatalf("expected 2 distinct DEP_ orders, got %+v", orders)
 	}
 }

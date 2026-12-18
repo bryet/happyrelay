@@ -102,7 +102,7 @@ func TestPlanSnapshotUsesOneReadTransaction(t *testing.T) {
 }
 
 func TestPlanReadFailureKeepsDesiredGeneration(t *testing.T) {
-	for _, table := range []string{"forward_rules", "users", "device_groups", "chain_outbounds"} {
+	for _, table := range []string{"forward_rules", "users", "device_groups"} {
 		t.Run(table, func(t *testing.T) {
 			db := trafficTestDB(t)
 			if err := db.Exec("ALTER TABLE " + table + " RENAME TO unavailable_table").Error; err != nil {
@@ -153,16 +153,16 @@ func TestPlanSnapshotTextBudgetBeforeMaterialization(t *testing.T) {
 	}
 }
 
-func TestPlanExpiryAndFallbackUseCompilationClock(t *testing.T) {
+func TestPlanBanAndFallbackUseCompilationClock(t *testing.T) {
 	now := time.Unix(1700000000, 0)
-	input := indexPlanSnapshot([]model.ForwardRule{{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"]}`}}, []model.DeviceGroup{{ID: 10, Type: "in", Token: "in"}, {ID: 20, Type: "out", Token: "out", FallbackGroup: 30}, {ID: 30, Type: "out", Token: "backup"}}, []model.User{{ID: 1, Expire: now.Unix()}}, nil)
+	input := indexPlanSnapshot([]model.ForwardRule{{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"]}`}}, []model.DeviceGroup{model.DeviceGroup{ID: 10, Type: "in", Token: "in", AccessMode: "shared"}, model.DeviceGroup{ID: 20, Type: "out", Token: "out", FallbackGroup: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 30, Type: "out", Token: "backup", AccessMode: "shared"}}, []model.User{model.User{ID: 1, Banned: true}})
 	nodes := map[string]routeNode{"in": {Online: true, SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey()}, "out": {Online: true, LastSeen: now.Add(-time.Minute), SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey()}, "backup": {Online: true, LastSeen: now, SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey(), BootID: "backup"}}
 	p, err := compileRulePlan(input, 10, nodes, now.Add(-time.Hour), now)
-	if err != nil || !p.rules[0].Paused || p.rules[0].TunnelEpoch != "backup" {
+	if err != nil || !p.rules[0].Paused {
 		t.Fatal("expiry/fallback clock mismatch", err)
 	}
 	if grants := compileTunnelPolicy(input, input.groups[30], nodes, now.Add(-time.Hour), now).Grants; len(grants) != 0 {
-		t.Fatal("expired owner still authorized")
+		t.Fatal("banned owner still authorized")
 	}
 }
 
@@ -196,33 +196,30 @@ func TestPlanCompatibilityCannotMutateOrWeakenDesiredRules(t *testing.T) {
 func TestPlanSnapshotIndexesFollowDeletionAndVersionChurn(t *testing.T) {
 	db := trafficTestDB(t)
 	for i := uint(1000); i < 1020; i++ {
-		for _, value := range []any{&model.User{ID: i}, &model.DeviceGroup{ID: i}, &model.ForwardRule{ID: i, UID: int64(i), DeviceGroupIn: int64(i), Paused: true}, &model.ChainOutbound{GroupID: i, Seq: 1, ThisHop: int(i), NextHop: 901}} {
+		for _, value := range []any{&model.User{ID: i}, &model.DeviceGroup{ID: i, Type: "in", AccessMode: "shared"}, &model.ForwardRule{ID: i, UID: int64(i), DeviceGroupIn: int64(i), Paused: true}} {
 			if err := db.Create(value).Error; err != nil {
 				t.Fatal(err)
 			}
 		}
 		input, err := loadPlanSnapshot(db)
-		if err != nil || len(input.rules) != 2 || len(input.users) != 2 || len(input.groups) != 3 || len(input.relays[i]) != 1 {
+		if err != nil || len(input.rules) != 2 || len(input.users) != 2 || len(input.groups) != 3 {
 			t.Fatal("unexpected current snapshot indexes", err)
 		}
-		for _, value := range []any{&model.User{}, &model.DeviceGroup{}, &model.ForwardRule{}} {
+		for _, value := range []any{&model.User{}, &model.DeviceGroup{AccessMode: "shared"}, &model.ForwardRule{}} {
 			if err := db.Where("id = ?", i).Delete(value).Error; err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := db.Where("group_id = ?", i).Delete(&model.ChainOutbound{}).Error; err != nil {
-			t.Fatal(err)
-		}
 		next, err := loadPlanSnapshot(db)
-		if err != nil || len(next.rules) != 1 || len(next.users) != 1 || len(next.groups) != 2 || len(next.relays) != 0 || len(next.chains) != 0 {
+		if err != nil || len(next.rules) != 1 || len(next.users) != 1 || len(next.groups) != 2 {
 			t.Fatal("deleted indexes retained in next snapshot", err)
 		}
 	}
 }
 
-func TestPlanSnapshotRetainsImplicitUserOutboundType(t *testing.T) {
+func TestPlanSnapshotRetainsExplicitSingleTunnelType(t *testing.T) {
 	db := trafficTestDB(t)
-	if err := db.Model(&model.DeviceGroup{}).Where("id = ?", 901).Updates(map[string]any{"type": "", "uid": 900, "config": "{\"outbound_type\":\"direct\"}"}).Error; err != nil {
+	if err := db.Model(&model.DeviceGroup{AccessMode: "shared"}).Where("id = ?", 901).Updates(map[string]any{"type": "tunnel", "uid": 900, "config": "{\"outbound_type\":\"direct\"}"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	input, err := loadPlanSnapshot(db)
@@ -231,9 +228,9 @@ func TestPlanSnapshotRetainsImplicitUserOutboundType(t *testing.T) {
 	}
 	group := input.groups[901]
 	if !group.IsSingleTunnel() || serverOutboundPolicy(group) == nil {
-		t.Fatal("projection lost implicit user outbound identity")
+		t.Fatal("projection lost single tunnel identity")
 	}
-	if input.users[900].Username != "" || group.Ratio != "" {
+	if input.users[900].Username != "" {
 		t.Fatal("snapshot included unused account metadata")
 	}
 }
@@ -242,7 +239,7 @@ func TestPlanRevokesExistingRouteAndTunnelGrantOnGroupChange(t *testing.T) {
 	db := trafficTestDB(t)
 	for _, statement := range []string{
 		`UPDATE device_groups SET type='in' WHERE id=900`,
-		`UPDATE device_groups SET type='out', enable_for_gid='7' WHERE id=901`,
+		`UPDATE device_groups SET type='out', access_mode='restricted', allowed_user_ids='900' WHERE id=901`,
 		`UPDATE forward_rules SET config='{"targets":["127.0.0.1:53533"],"protocol":"all"}' WHERE id=900`,
 	} {
 		if err := db.Exec(statement).Error; err != nil {
@@ -251,7 +248,7 @@ func TestPlanRevokesExistingRouteAndTunnelGrantOnGroupChange(t *testing.T) {
 	}
 	now, nodes := time.Now(), planTestNodes()
 	for _, gid := range []int{7, 8, 7} {
-		if err := db.Model(&model.User{}).Where("id = ?", 900).Update("group_id", gid).Error; err != nil {
+		if err := db.Model(&model.DeviceGroup{AccessMode: "shared"}).Where("id = ?", 901).Update("allowed_user_ids", map[int]string{7: "900", 8: "901"}[gid]).Error; err != nil {
 			t.Fatal(err)
 		}
 		snapshot, err := loadPlanSnapshot(db)
@@ -272,13 +269,9 @@ func TestPlanRevokesExistingRouteAndTunnelGrantOnGroupChange(t *testing.T) {
 
 func TestPlanWeightZeroUsesBackupOrPauses(t *testing.T) {
 	now := time.Now()
-	groups := []model.DeviceGroup{
-		{ID: 10, Type: "in", Token: "traffic-in"},
-		{ID: 20, Type: "out", Token: "traffic-out", FallbackGroup: 30},
-		{ID: 30, Type: "out", Token: "backup"},
-	}
+	groups := []model.DeviceGroup{model.DeviceGroup{ID: 10, Type: "in", Token: "traffic-in", AccessMode: "shared"}, model.DeviceGroup{ID: 20, Type: "out", Token: "traffic-out", FallbackGroup: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 30, Type: "out", Token: "backup", AccessMode: "shared"}}
 	rules := []model.ForwardRule{{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"],"protocol":"all"}`}}
-	snapshot := indexPlanSnapshot(rules, groups, []model.User{{ID: 1}}, nil)
+	snapshot := indexPlanSnapshot(rules, groups, []model.User{model.User{ID: 1}})
 	nodes := planTestNodes()
 	primary := nodes["traffic-out"]
 	primary.Disabled = true
@@ -303,8 +296,8 @@ func TestPlanWeightZeroUsesBackupOrPauses(t *testing.T) {
 func TestPlanAppliesUpdatedDevicePolicyToExistingRules(t *testing.T) {
 	direct := model.ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 10, ListenPort: 19436}
 	relayed := model.ForwardRule{ID: 2, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, ListenPort: 19437}
-	inlet := model.DeviceGroup{ID: 10, Type: "in", Token: "ingress", PortRange: "19436-19437"}
-	outlet := model.DeviceGroup{ID: 20, Type: "out", AllowedIn: "10"}
+	inlet := model.DeviceGroup{ID: 10, Type: "in", Token: "ingress", PortRange: "19436-19437", AccessMode: "shared"}
+	outlet := model.DeviceGroup{ID: 20, Type: "out", AllowedIn: "10", AccessMode: "shared"}
 	now := time.Now()
 	for _, test := range []struct {
 		name, config, allowedOut, allowedIn, ports string
@@ -321,7 +314,7 @@ func TestPlanAppliesUpdatedDevicePolicyToExistingRules(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			inlet.Config, inlet.AllowedOut, inlet.PortRange = test.config, test.allowedOut, test.ports
 			outlet.AllowedIn = test.allowedIn
-			input := indexPlanSnapshot([]model.ForwardRule{direct, relayed}, []model.DeviceGroup{inlet, outlet}, []model.User{{ID: 1}}, nil)
+			input := indexPlanSnapshot([]model.ForwardRule{direct, relayed}, []model.DeviceGroup{inlet, outlet}, []model.User{model.User{ID: 1}})
 			for _, rule := range []struct {
 				model.ForwardRule
 				allowed bool

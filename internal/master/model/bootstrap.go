@@ -35,12 +35,6 @@ func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
 		return err
 	}
 
-	// 确保默认用户组存在
-	var defaultGroup UserGroup
-	if db.First(&defaultGroup, 1).Error != nil {
-		db.Create(&UserGroup{ID: 1, Name: "默认用户组", ShowOrder: 1})
-	}
-
 	// 确保默认设备组与节点存在
 	var dgCount int64
 	db.Model(&DeviceGroup{}).Count(&dgCount)
@@ -71,32 +65,6 @@ func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
 		})
 	}
 
-	// 确保默认商业套餐存在
-	var planCount int64
-	db.Model(&Plan{}).Count(&planCount)
-	if planCount == 0 {
-		db.Create(&Plan{
-			ID:       1,
-			Name:     "QA-500G 专线套餐",
-			Price:    "10.00",
-			Traffic:  500 * 1024 * 1024 * 1024,
-			Type:     "PlanType_Month",
-			GroupID:  1,
-			MaxRules: 20,
-		})
-	}
-
-	// 确保站点设置与公告存在
-	var siteInfoKV KV
-	if db.Where("`key` = ?", "site_info").First(&siteInfoKV).Error != nil {
-		defaultSiteInfo := `{"title":"HyperRelay","allow_register":true,"allow_single_tunnel":true,"allow_looking_glass":true,"register_policy":0,"register_captcha_policy":0,"diagnose_hide_ip":0,"theme_policy":0,"transparent_theme_bg_desktop":"","transparent_theme_bg_mobile":""}`
-		db.Create(&KV{Key: "site_info", Value: defaultSiteInfo})
-	}
-	var siteNoticeKV KV
-	if db.Where("`key` = ?", "site_notice").First(&siteNoticeKV).Error != nil {
-		defaultNotice := "## 🎉 欢迎使用 HyperRelay 专线转发系统\n- 系统已就绪，节点与网络状态正常\n- 支持多端专线、单端隧道与智能流量监控"
-		db.Create(&KV{Key: "site_notice", Value: defaultNotice})
-	}
 	return nil
 }
 
@@ -135,14 +103,9 @@ func bootstrapAdmin(db *gorm.DB, username, resetPassword, initialPassword string
 		return err
 	}
 	admin = User{
-		Username:      username,
-		Password:      hashed,
-		Admin:         true,
-		Balance:       "0.00",
-		AffBalance:    "0.00",
-		GroupID:       1,
-		TrafficEnable: 10 * 1024 * 1024 * 1024 * 1024,
-		Expire:        2099999999,
+		Username: username,
+		Password: hashed,
+		Admin:    true,
 	}
 	if err := db.Create(&admin).Error; err != nil {
 		return err

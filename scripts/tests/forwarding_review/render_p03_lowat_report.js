@@ -9,7 +9,7 @@ for(const suffix of ['payload','halfclose']){const x=read('P03-lowat-after-'+suf
 const payload=JSON.parse(read('P03-lowat-after-payload').stdout),half=JSON.parse(read('P03-lowat-after-halfclose').stdout),bill=read('P03-lowat-after-billing');
 assert.equal(payload.results.reduce((n,x)=>n+x.results.length,0),420);assert.equal(half.results.length,12);assert(bill.passed&&bill.cases.length===8&&bill.user.actual===bill.user.expected&&read('P03-lowat-after-cleanup').removed);
 assert(fs.statSync(path.join(d,'P03-tcp-trace-lowat-release-final-audit.json')).mtimeMs>=fs.statSync(path.join(d,'P03-lowat-after-cleanup.json')).mtimeMs);
-assert(!fs.readFileSync(path.join(root,'release/bin/node_linux')).includes(Buffer.from('/opt/nyanpass/review-tests/P03-stage-')),'Temporary instrumentation leaked into release');
+assert(!fs.readFileSync(path.join(root,'release/bin/node_linux')).includes(Buffer.from('/opt/hyperrelay/review-tests/P03-stage-')),'Temporary instrumentation leaked into release');
 assert(!fs.readFileSync(path.join(root,'pkg/forwarder/tcp.go'),'utf8').includes('ReviewContext'));
 assert.equal(release.package_embedded_node_sha256,release.node_sha256);const baseline=r.rows.find(x=>x.profile==='baseline'),delay=r.rows.find(x=>x.profile==='delay');
 for(const row of r.rows){assert(!row.measured.corrupt&&row.measured.bulk.code===0&&row.measured.tcp_results.every(x=>x.passed));assert.equal(row.measured.summary.load.udp_not_echoed,0)}
@@ -45,7 +45,7 @@ for(const row of r.rows)lines.push(`| ${row.profile==='delay'?'各方向40ms':'�
 lines.push('', '- RSS未触及测试保护线；不把新进程与历史负载后的旧进程RSS直接比较成优化收益。RSS不包含全部内核socket内存，短轮次不能证明长期无泄漏。当前短测CPU进程/cgroup口径相符；P02-C历史CPU总账差异仍保留，不据此推算最大容量。',
 `- Node SHA256：${release.node_sha256}；Windows Node：${release.windows_node_sha256}；离线包：${release.package_sha256}，包内Node与发布文件一致。VM2→VM1及原VM3备用Node均更新，Master仍为${release.master_sha256}。`,
 '- 首次发布工具误用了原来无返回值的backupNode函数，触发入口/出口回滚后核对发现备用Node仍为新版本；已将备用Node恢复并审计三机统一旧版本，再修正函数返回与提前登记回滚对象，重新发布及核对全部新版本。该失败保留为发布工具问题，没有作为项目转发缺陷或成功验收。',
-'- 本机旧Node/离线包在release/bin/review/P03-4/before，三机窗口版回滚点为/opt/nyanpass/review-backups/P03-lowat/node。正常回滚不回滚业务DB。源码变更与旧文件快照见下；旧TLS文件与此前窗口修复独立哈希核对一致。',
+'- 本机旧Node/离线包在release/bin/review/P03-4/before，三机窗口版回滚点为/opt/hyperrelay/review-backups/P03-lowat/node。正常回滚不回滚业务DB。源码变更与旧文件快照见下；旧TLS文件与此前窗口修复独立哈希核对一致。',
 '- 所有检查完成后再审计原13规则、二进制/配置/计量状态、五机NIC、路由/qdisc/过滤器及自有规则/身份/进程/timer/token清理，最终通过。原13规则配置保留；诊断换版和正式发布均曾重启入口，未声称切换期间业务无中断。','',
 '## 结果、余项与证据','',
 '- P03-4在上述条件下闭环：确认同槽及等待阶段，候选比较后选择64KiB，正式修改/发布与正确性、资源和环境回收验收完成。保留TCP有序传输与拥塞的固有限制，不承诺任意链路和任意并发下无超时。',

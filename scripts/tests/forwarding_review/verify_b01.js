@@ -18,8 +18,8 @@ async function main(){
  ];
  try{
   token=await login();user=await request(token,'PUT','/admin/user',{username:'review_'+task+'_billing_'+Date.now()});
-  await upload(hosts.target,path.join(__dirname,'billing_fixture.py'),'/opt/nyanpass/review-tests/billing_fixture.py');
-  await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-b01-fixture --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/nyanpass/review-tests/billing_fixture.py');
+  await upload(hosts.target,path.join(__dirname,'billing_fixture.py'),'/opt/hyperrelay/review-tests/billing_fixture.py');
+  await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-b01-fixture --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/hyperrelay/review-tests/billing_fixture.py');
   for(const [index,item] of cases.entries()){
    item.port=19181+index;
    const rule=await request(token,'POST','/admin/user/'+user.id+'/forward',{name:'review_'+task+'_billing_'+item.protocol+'_'+item.mode+'_'+item.port,device_group_in:10,device_group_out:item.out||20,listen_port:item.port,target_host:hosts.target,target_port:item.target,protocol:item.protocol,tunnel_type:'tls_simple'});
@@ -31,7 +31,7 @@ async function main(){
   stage='settlement';
   const runtime=await request(token,'GET','/admin/devicegroup/10/rule_status');if(runtime.traffic_version>=1)await require('./settle_traffic').settleTraffic(rules);else await delay(11000);
   stage='database-read';
-  const stored=await checked(hosts.master,'python3 -',`import sqlite3,json\nc=sqlite3.connect('/opt/nyanpass/data/data.db')\nprint(json.dumps({'rules':c.execute('select id,traffic_used from forward_rules where uid=?',(${user.id},)).fetchall(),'user':c.execute('select traffic_used from users where id=?',(${user.id},)).fetchone()[0],'ratios':c.execute('select id,ratio from device_groups where id in (10,20,44)').fetchall()}))\n`);
+  const stored=await checked(hosts.master,'python3 -',`import sqlite3,json\nc=sqlite3.connect('/opt/hyperrelay/master/data/data.db')\nprint(json.dumps({'rules':c.execute('select id,traffic_used from forward_rules where uid=?',(${user.id},)).fetchall(),'user':c.execute('select traffic_used from users where id=?',(${user.id},)).fetchone()[0],'ratios':c.execute('select id,ratio from device_groups where id in (10,20,44)').fetchall()}))\n`);
   const data=JSON.parse(stored.stdout);const actual=new Map(data.rules);const ratios=new Map(data.ratios.map(([id,value])=>[id,Number(value||1)]));
   const comparisons=cases.map(item=>({...item,actual:actual.get(item.id),passed:actual.get(item.id)===item.expected}));
   const expectedUser=cases.reduce((sum,item)=>sum+Math.floor(item.expected*(ratios.get(10)+ratios.get(item.out||20))),0);

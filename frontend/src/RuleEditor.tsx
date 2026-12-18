@@ -37,7 +37,7 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
   const template = rule ?? copy
   const initial = template ? ruleConfig(template) : { protocol: 'tcp', targets: [] }
   const inbounds = groups.filter(group => group.type === 'DeviceGroupType_Inbound')
-  const outbounds = groups.filter(group => group.type.startsWith('DeviceGroupType_Outbound') || group.type === 'DeviceGroupType_ChainOutbound')
+  const outbounds = groups.filter(group => group.type.startsWith('DeviceGroupType_Outbound'))
   const [ingress, setIngress] = useState(() => template?.device_group_in || 0)
   const [egress, setEgress] = useState(() => template ? String(template.device_group_out) : '')
   const [busy, setBusy] = useState(false)

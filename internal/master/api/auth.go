@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -28,7 +27,6 @@ type LoginReq struct {
 type RegisterReq struct {
 	Username   string `json:"username" binding:"required"`
 	Password   string `json:"password" binding:"required"`
-	InviteCode string `json:"invite_code"`
 	CaptchaKey string `json:"captcha_key"`
 }
 
@@ -66,8 +64,7 @@ func HandleLogin(accountLimit *middleware.AuthRateLimit) gin.HandlerFunc {
 // HandleRegister 用户注册
 func HandleRegister(c *gin.Context) {
 	var req RegisterReq
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.Username) > 255 || len(req.Password) > 72 ||
-		len(req.InviteCode) > 255 || len(req.CaptchaKey) > 128 {
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.Username) > 255 || len(req.Password) > 72 || len(req.CaptchaKey) > 128 {
 		Fail(c, "注册参数格式无效")
 		return
 	}
@@ -75,7 +72,6 @@ func HandleRegister(c *gin.Context) {
 	svcReq := &service.RegisterRequest{
 		Username:   req.Username,
 		Password:   req.Password,
-		InviteCode: req.InviteCode,
 		CaptchaKey: req.CaptchaKey,
 	}
 
@@ -124,32 +120,6 @@ func HandleGetUserInfo(c *gin.Context) {
 	Success(c, user)
 }
 
-// HandleUpdateColumn 更新用户单列字段
-func HandleUpdateColumn(c *gin.Context) {
-	uVal, exists := c.Get(middleware.ContextUserKey)
-	if !exists {
-		Unauthorized(c)
-		return
-	}
-	user := uVal.(*model.User)
-
-	var req struct {
-		Column string      `json:"column"`
-		Value  interface{} `json:"value"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		Fail(c, "参数错误")
-		return
-	}
-
-	if err := service.DefaultUserService.UpdateUserColumn(c.Request.Context(), user.ID, req.Column, req.Value); err != nil {
-		Fail(c, err.Error())
-		return
-	}
-
-	SuccessMsg(c, "更新成功")
-}
-
 // HandleResetPassword 重置密码 (支持普通用户自改密码与管理员为指定用户重置密码)
 func HandleResetPassword(c *gin.Context) {
 	uVal, exists := c.Get(middleware.ContextUserKey)
@@ -165,37 +135,6 @@ func HandleResetPassword(c *gin.Context) {
 		NewPassword     string `json:"new_password"`
 	}
 	_ = c.ShouldBindJSON(&req)
-
-	// 1. 管理员为指定用户重置密码: POST /api/v1/admin/user/:id/reset_password
-	if targetIDStr := c.Param("id"); targetIDStr != "" {
-		targetID, err := strconv.Atoi(targetIDStr)
-		if err != nil || targetID <= 0 {
-			Fail(c, "目标用户 ID 无效")
-			return
-		}
-
-		newPwd, err := service.DefaultUserService.AdminResetPassword(c.Request.Context(), currentUser, uint(targetID), req.NewPassword)
-		if err != nil {
-			Fail(c, err.Error())
-			return
-		}
-
-		c.Header("Cache-Control", "no-store")
-		if c.Query("return_to") == "console" {
-			if req.NewPassword == "" {
-				SuccessMsg(c, "密码重置成功", gin.H{"password": newPwd})
-			} else {
-				SuccessMsg(c, "密码重置成功")
-			}
-			return
-		}
-		username := ""
-		if targetUser, err := service.DefaultUserService.GetUserInfo(c.Request.Context(), uint(targetID)); err == nil && targetUser != nil {
-			username = targetUser.Username
-		}
-		SuccessMsg(c, fmt.Sprintf("用户 %s 密码已重置为: %s", username, newPwd))
-		return
-	}
 
 	// 2. 普通用户自行修改密码: POST /api/v1/user/reset_password
 	if req.OldPassword == "" && req.CurrentPassword != "" {

@@ -11,7 +11,6 @@ export type Rule = {
   status: string
   display_traffic?: string
   display_updated_at?: string
-  quota_blocked?: boolean
 }
 
 export type DeviceGroup = {
@@ -155,8 +154,8 @@ export async function listRules(
   return { items: result.data ?? [], total: result.count ?? 0 }
 }
 
-export async function listGroups(token: string, signal: AbortSignal, owner?: number) {
-  const { data } = await request<DeviceGroup[]>(owner ? `/admin/devicegroup?uid=${owner}` : '/user/devicegroup', { token, signal })
+export async function listGroups(token: string, signal: AbortSignal) {
+  const { data } = await request<DeviceGroup[]>('/user/devicegroup', { token, signal })
   return data ?? []
 }
 

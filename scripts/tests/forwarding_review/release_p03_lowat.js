@@ -19,7 +19,7 @@ async function main(){
  try{
   const x=await deploy.nodes('P03','lowat');installed.push(...x.installed.map(x=>({...x,service:'nyanpass-node'})));
   // Register before dispatch: deployment may succeed before result validation.
-  installed.push({host:hosts.target,destination:'/usr/local/bin/nyanpass-node',backup:'/opt/nyanpass/review-backups/P03-lowat',service:'nyanpass-backup'});
+  installed.push({host:hosts.target,destination:'/opt/hyperrelay/node/bin/node',backup:'/opt/hyperrelay/review-backups/P03-lowat',service:'nyanpass-backup'});
   await deploy.backupNode('P03','lowat');
   const proof=await audit('P03');assert(proof.actual_hashes.every(x=>x.sha256===(x.host===hosts.master?old.master_sha256:node)));save('P03-lowat-post-deploy-audit',proof);
  }catch(e){

@@ -7,8 +7,8 @@ async function main(){
  try{
   token=await login();group=await request(token,'PUT','/admin/devicegroup',{name:'review_S02_control_'+Date.now(),type:'agent',config:'{}'});
   const binary=path.join(root,'release/bin/review/S02/s02-control-probe');fs.mkdirSync(path.dirname(binary),{recursive:true});cp.execFileSync('go',['build','-o',binary,path.join(__dirname,'s02_control_probe.go')],{cwd:root,env:{...process.env,GOOS:'linux',GOARCH:'amd64',CGO_ENABLED:'0'},stdio:'inherit'});
-  await checked(hosts.client,'mkdir -p /opt/nyanpass/review-tests/S02');await upload(hosts.client,binary,'/opt/nyanpass/review-tests/S02/s02-control-probe');await checked(hosts.client,'chmod +x /opt/nyanpass/review-tests/S02/s02-control-probe');
-  const r=await exec(hosts.client,'/opt/nyanpass/review-tests/S02/s02-control-probe',JSON.stringify({Master:'http://'+hosts.master+':18888',Admin:token,Token:group.token,Group:group.id}));
+  await checked(hosts.client,'mkdir -p /opt/hyperrelay/review-tests/S02');await upload(hosts.client,binary,'/opt/hyperrelay/review-tests/S02/s02-control-probe');await checked(hosts.client,'chmod +x /opt/hyperrelay/review-tests/S02/s02-control-probe');
+  const r=await exec(hosts.client,'/opt/hyperrelay/review-tests/S02/s02-control-probe',JSON.stringify({Master:'http://'+hosts.master+':18888',Admin:token,Token:group.token,Group:group.id}));
   save('S02-control-token-revocation',r);console.log(r.stdout);if(r.code!==0)throw new Error('Control credential reset did not revoke existing session');
  }finally{
   const errors=[];if(group)try{await request(token,'DELETE','/admin/devicegroup',{ids:[group.id]})}catch(e){errors.push(e.message)}

@@ -4,7 +4,7 @@ const {root,hosts,exec,upload,save}=require('./infra'),{checked}=require('./depl
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 async function main(){
  const done=JSON.parse(fs.readFileSync(path.join(root,'docs/benchmarks/2026-10-27/forwarding-review/M01-campaign-complete.json')));assert(done.measurements_complete&&done.phases.length===4);
- const before=await audit('M01'),stamp=Date.now(),base=path.join(root,'docs/benchmarks/2026-10-29/M01','pidfd-probe-'+stamp),remote='/opt/nyanpass/review-tests/M01/pidfd-probe-'+stamp,unit='nyanpass-review-m01-pidfd-'+stamp,binary=path.join(root,'release/bin/review/M01/pidfd_probe_linux');
+ const before=await audit('M01'),stamp=Date.now(),base=path.join(root,'docs/benchmarks/2026-10-29/M01','pidfd-probe-'+stamp),remote='/opt/hyperrelay/review-tests/M01/pidfd-probe-'+stamp,unit='nyanpass-review-m01-pidfd-'+stamp,binary=path.join(root,'release/bin/review/M01/pidfd_probe_linux');
  fs.mkdirSync(base,{recursive:true});const write=(f,v)=>fs.writeFileSync(path.join(base,f+'.json'),JSON.stringify(v,null,2));let result,cleaned=false;
  write('ownership',{host:hosts.client,remote,unit});write('manifest',{before,binary_sha256:sha(binary),source_sha256:sha(path.join(__dirname,'pidfd_probe/main_linux.go')),scope:'Dedicated short-lived probe on original VM4 only; no Node settings or handlers changed.'});
  try{

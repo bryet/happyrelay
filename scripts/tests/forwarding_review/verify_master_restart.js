@@ -9,14 +9,14 @@ async function main(){
   let token,rule;
   try{
     token=await login();
-    await upload(hosts.target,path.join(__dirname,'tcp_echo_server.py'),'/opt/nyanpass/review-tests/tcp_echo_server.py');
-    await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-tcp-echo --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/nyanpass/review-tests/tcp_echo_server.py');
-    await upload(hosts.client,path.join(__dirname,'tcp_control_survival_client.py'),'/opt/nyanpass/review-tests/tcp_control_survival_client.py');
+    await upload(hosts.target,path.join(__dirname,'tcp_echo_server.py'),'/opt/hyperrelay/review-tests/tcp_echo_server.py');
+    await checked(hosts.target,'systemd-run --quiet --collect --unit=nyanpass-review-tcp-echo --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/hyperrelay/review-tests/tcp_echo_server.py');
+    await upload(hosts.client,path.join(__dirname,'tcp_control_survival_client.py'),'/opt/hyperrelay/review-tests/tcp_control_survival_client.py');
     rule=await request(token,'POST','/user/forward',{name:'review_'+task+'_master_restart',device_group_in:10,device_group_out:20,listen_port:19185,target_host:hosts.target,target_port:53533,protocol:'tcp',tunnel_type:'tls_simple'});
     await delay(2000);
-    const probe=exec(hosts.client,'python3 /opt/nyanpass/review-tests/tcp_control_survival_client.py',JSON.stringify({port:rule.listen_port}));
+    const probe=exec(hosts.client,'python3 /opt/hyperrelay/review-tests/tcp_control_survival_client.py',JSON.stringify({port:rule.listen_port}));
     await delay(3000);
-    const restarted=await checked(hosts.master,'docker restart nyanpass-master');
+    const restarted=await checked(hosts.master,'systemctl restart hyperrelay-master.service');
     save(task+'-master-restart-injection',{...restarted,at:new Date().toISOString()});
     const result=await probe;
     save(task+'-master-restart-survival',result);

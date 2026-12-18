@@ -15,7 +15,7 @@ func TestDiagnosticsPipelineFailureAndBounds(t *testing.T) {
 	if _, e := AcceptTrafficBatch(900, testTrafficStream, trafficReport(1, 10)); e != nil {
 		t.Fatal(e)
 	}
-	db.Exec("CREATE TRIGGER diagnostic_fault BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+	db.Exec("CREATE TRIGGER diagnostic_fault BEFORE UPDATE ON forward_rules BEGIN SELECT RAISE(ABORT, 'test failure'); END")
 	NewTrafficAggregator(time.Second).Flush()
 	s := collectMasterTrafficDiagnostics(context.Background(), db)
 	if !s.QueryOK || s.PendingBatches != 1 || s.ApplyErrors != before.ApplyErrors+1 || s.AppliedBatches != before.AppliedBatches {

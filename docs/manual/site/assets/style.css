@@ -121,28 +121,6 @@ body {
   color: var(--text-muted);
 }
 
-.role-tabs {
-  display: flex;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 2px;
-}
-.role-tab {
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12.5px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.role-tab.is-active {
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
 .lang-switch,
 .theme-toggle {
   background: var(--bg-card);
@@ -184,7 +162,6 @@ body {
 }
 
 .nav-group { margin-bottom: 22px; }
-.nav-group.is-hidden { display: none; }
 .nav-group-title {
   display: flex;
   align-items: center;
@@ -604,7 +581,6 @@ html[data-theme="light"] .doc-article code { color: #1d4ed8; }
 }
 @media (max-width: 860px) {
   .menu-toggle { display: inline-flex; }
-  .role-tabs { display: none; }
   .brand-sub { display: none; }
   .layout { grid-template-columns: 1fr; padding: 0 14px; }
   .sidebar {

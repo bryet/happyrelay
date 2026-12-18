@@ -57,7 +57,7 @@ async function queryDB(sql) {
   const py = `python3 -c "
 import sqlite3, json, base64
 sql = base64.b64decode('${b64Sql}').decode('utf-8')
-c = sqlite3.connect('/opt/hyperrelay/data/data.db')
+c = sqlite3.connect('/opt/hyperrelay/master/data/data.db')
 c.row_factory = sqlite3.Row
 if sql.strip().upper().startswith(('INSERT', 'UPDATE', 'DELETE')):
     c.execute(sql)
@@ -95,7 +95,7 @@ async function run() {
   // ============================================================================
   console.log('--- >>> STEP 0: 确保 Master 与节点状态清洁对齐 <<< ---');
   await queryDB('DELETE FROM traffic_streams;');
-  await execRemote('docker restart hyperrelay-master 2>/dev/null || docker restart nyanpass-master');
+  await execRemote('systemctl restart hyperrelay-master.service');
   await sleep(4000);
 
   // ============================================================================
@@ -118,7 +118,7 @@ async function run() {
 
   // 1.3 重启 Master 与节点 Agent，建立健全长连接
   console.log('重启 Master 与 VM1/VM2 节点 Agent 以建立长连接信道 ...');
-  await execRemote('docker restart hyperrelay-master 2>/dev/null || docker restart nyanpass-master');
+  await execRemote('systemctl restart hyperrelay-master.service');
   await sleep(4000);
   await execVM(VMS.VM1, 'systemctl restart hyperrelay-node 2>/dev/null || systemctl restart nyanpass-node');
   await execVM(VMS.VM2, 'systemctl restart hyperrelay-node 2>/dev/null || systemctl restart nyanpass-node');

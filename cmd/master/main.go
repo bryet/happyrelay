@@ -13,6 +13,7 @@ import (
 	"hyperrelay/internal/master/model"
 	"hyperrelay/internal/master/router"
 	"hyperrelay/internal/master/service"
+	"hyperrelay/pkg/apppath"
 	"hyperrelay/pkg/cache"
 	"hyperrelay/pkg/diagnostics"
 
@@ -20,7 +21,7 @@ import (
 )
 
 func main() {
-	configPath := flag.String("config", "config.yml", "Path to config.yml")
+	configPath := flag.String("config", apppath.MasterConfigFile(), "Path to config.yml")
 	versionFlag := flag.Bool("version", false, "Print version")
 	adminPassFlag := flag.String("admin-pass", "", "Set or reset admin password")
 	flag.Parse()
@@ -71,7 +72,6 @@ func main() {
 	observationCtx, cancelObservations := context.WithCancel(context.Background())
 	defer cancelObservations()
 	service.StartMasterObservations(observationCtx)
-	service.StartAutoRenewal(observationCtx)
 	service.StartAutoBackup(observationCtx)
 	service.StartTelegramNotifications(observationCtx)
 	service.GlobalTrafficAggregator.Start()

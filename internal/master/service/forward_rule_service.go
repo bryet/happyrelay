@@ -129,7 +129,6 @@ type RuleDTO struct {
 	DisplayName      string `json:"display_name"`
 	DisplayTraffic   string `json:"display_traffic"`
 	DisplayUpdatedAt string `json:"display_updated_at"`
-	QuotaBlocked     bool   `json:"quota_blocked,omitempty"`
 }
 
 // ForwardRuleSaveRequest 转发规则创建与更新强类型请求体 (Station 6)
@@ -224,15 +223,13 @@ type ForwardRuleService interface {
 	SaveRuleFolder(ctx context.Context, user *model.User, targetUID int64, id uint, name string) error
 	DeleteRuleFolders(ctx context.Context, user *model.User, targetUID int64, ids []uint) error
 	BindRulesToFolder(ctx context.Context, user *model.User, targetUID int64, folderID uint, itemIDs []uint) error
-	AdminGetOrphanedRules(ctx context.Context) ([]model.ForwardRule, error)
-	AdminCleanOrphanedRules(ctx context.Context) (int64, error)
 }
 
 type forwardRuleService struct{}
 
 var DefaultForwardRuleService ForwardRuleService = &forwardRuleService{}
 
-// CheckRuleQuota 校验用户创建转发规则数量是否超过套餐配额限制
+// CheckRuleQuota 校验用户创建转发规则数量是否超过技术限制
 func (s *forwardRuleService) CheckRuleQuota(ctx context.Context, targetUID int64, additionalCount int) error {
 	return checkRuleQuotaTx(model.DB.WithContext(ctx), targetUID, additionalCount)
 }
@@ -250,7 +247,7 @@ func checkRuleQuotaTx(tx *gorm.DB, targetUID int64, additionalCount int) error {
 		return err
 	}
 	if currentCount+int64(additionalCount) > targetUser.MaxRules {
-		return fmt.Errorf("已达到最大规则数限制 (%d/%d)，请升级套餐或删除无用规则", currentCount, targetUser.MaxRules)
+		return fmt.Errorf("已达到最大规则数限制 (%d/%d)，请删除无用规则或调整技术策略", currentCount, targetUser.MaxRules)
 	}
 	return nil
 }
@@ -324,7 +321,7 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, t
 		return nil, err
 	}
 
-	// 3. 用户组等级权限白名单校验 (enable_for_gid)
+	// 3. 直接 UID 技术 ACL 校验
 	if err := CheckUserGroupPermission(user, deviceGroupIn, "入口"); err != nil {
 		return nil, err
 	}
@@ -426,7 +423,7 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 		return nil, ErrRuleNotFound
 	}
 
-	if user != nil && !user.Admin && rule.UID != int64(user.ID) {
+	if user != nil && rule.UID != int64(user.ID) {
 		return nil, ErrRuleUnauthorized
 	}
 
@@ -537,7 +534,7 @@ func (s *forwardRuleService) DeleteRules(ctx context.Context, user *model.User, 
 	var removed []model.ForwardRule
 	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		query := tx.Model(&model.ForwardRule{}).Where("id IN ?", ruleIDs)
-		if user != nil && !user.Admin {
+		if user != nil {
 			query = query.Where("uid = ?", user.ID)
 		} else if ownerID != 0 {
 			query = query.Where("uid = ?", ownerID)
@@ -600,7 +597,7 @@ func (s *forwardRuleService) DiagnoseRule(ctx context.Context, user *model.User,
 		return nil, ErrRuleNotFound
 	}
 
-	if user != nil && !user.Admin && rule.UID != int64(user.ID) {
+	if user != nil && rule.UID != int64(user.ID) {
 		return nil, ErrRuleUnauthorized
 	}
 	site, err := DefaultConfigService.GetSiteInfo(ctx)
@@ -909,10 +906,6 @@ func (s *forwardRuleService) ListRules(ctx context.Context, user *model.User, ta
 		}
 	}
 
-	dueOwners, err := quotaBlockedOwners(ctx, rules)
-	if err != nil {
-		return nil, 0, err
-	}
 	dtoList := make([]RuleDTO, 0, len(rules))
 	for _, r := range rules {
 		if _, ok := failed[r.ID]; ok || r.Status == "failed" {
@@ -920,7 +913,6 @@ func (s *forwardRuleService) ListRules(ctx context.Context, user *model.User, ta
 		}
 		dtoList = append(dtoList, RuleDTO{
 			ForwardRule:      r,
-			QuotaBlocked:     dueOwners[r.UID],
 			DisplayName:      fmt.Sprintf("%s (#%d)", r.Name, r.ID),
 			DisplayTraffic:   fmt.Sprintf("%.2f GiB", float64(r.TrafficUsed)/(1024*1024*1024)),
 			DisplayUpdatedAt: r.UpdatedAt.Format("2006-01-02 15:04:05"),
@@ -956,65 +948,4 @@ func listRulesMatchingDestination(query *gorm.DB, dest string, page, size int) (
 		}
 	}
 	return rules, total, rows.Err()
-}
-
-func quotaBlockedOwners(ctx context.Context, rules []model.ForwardRule) (map[int64]bool, error) {
-	dueOwners := make(map[int64]bool)
-	ownerIDs := make(map[int64]bool)
-	for _, rule := range rules {
-		if rule.UID > 0 {
-			ownerIDs[rule.UID] = true
-		}
-	}
-	ids := make([]int64, 0, len(ownerIDs))
-	for id := range ownerIDs {
-		ids = append(ids, id)
-	}
-	for start := 0; start < len(ids); start += 500 {
-		var due []int64
-		if err := model.DB.WithContext(ctx).Model(&model.User{}).
-			Where("id IN ?", ids[start:min(start+500, len(ids))]).
-			Where(renewalDueSQL, time.Now().Unix()).Pluck("id", &due).Error; err != nil {
-			return nil, err
-		}
-		for _, id := range due {
-			dueOwners[id] = true
-		}
-	}
-	return dueOwners, nil
-}
-
-// AdminGetOrphanedRules 获取所有孤立规则 (Station 6 / Station 10)
-func (s *forwardRuleService) AdminGetOrphanedRules(ctx context.Context) ([]model.ForwardRule, error) {
-	var userIDs []uint
-	model.DB.WithContext(ctx).Model(&model.User{}).Pluck("id", &userIDs)
-
-	var dgIDs []uint
-	model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).Pluck("id", &dgIDs)
-
-	var orphaned []model.ForwardRule
-	var err error
-	if len(userIDs) > 0 && len(dgIDs) > 0 {
-		err = model.DB.WithContext(ctx).Where("uid NOT IN ? OR device_group_in NOT IN ? OR (device_group_out > 0 AND device_group_out NOT IN ?)", userIDs, dgIDs, dgIDs).Find(&orphaned).Error
-	} else if len(userIDs) > 0 {
-		err = model.DB.WithContext(ctx).Where("uid NOT IN ?", userIDs).Find(&orphaned).Error
-	}
-	return orphaned, err
-}
-
-// AdminCleanOrphanedRules 清理孤立规则 (Station 6 / Station 10)
-func (s *forwardRuleService) AdminCleanOrphanedRules(ctx context.Context) (int64, error) {
-	orphaned, err := s.AdminGetOrphanedRules(ctx)
-	if err != nil || len(orphaned) == 0 {
-		return 0, err
-	}
-
-	ids := make([]int, 0, len(orphaned))
-	for _, r := range orphaned {
-		ids = append(ids, int(r.ID))
-	}
-	if err := s.DeleteRules(ctx, nil, 0, ids); err != nil {
-		return 0, err
-	}
-	return int64(len(ids)), nil
 }

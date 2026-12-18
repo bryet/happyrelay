@@ -20,10 +20,10 @@ func TestSecurityDebugSQLDoesNotLogCredentialValues(t *testing.T) {
 	}
 	sql, _ := db.DB()
 	defer sql.Close()
-	if e = db.AutoMigrate(&DeviceGroup{}); e != nil {
+	if e = db.AutoMigrate(&DeviceGroup{AccessMode: "shared"}); e != nil {
 		t.Fatal(e)
 	}
-	group := DeviceGroup{Name: "test", Token: "secret-node-credential"}
+	group := DeviceGroup{Name: "test", Token: "secret-node-credential", AccessMode: "shared"}
 	if e = db.Create(&group).Error; e != nil {
 		t.Fatal(e)
 	}

@@ -22,21 +22,6 @@
     });
   }
 
-  // Role filter tabs
-  var roleTabs = document.querySelectorAll(".role-tab");
-  var navGroups = document.querySelectorAll(".nav-group");
-  roleTabs.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var role = btn.getAttribute("data-role");
-      roleTabs.forEach(function (b) { b.classList.toggle("is-active", b === btn); });
-      navGroups.forEach(function (grp) {
-        var g = grp.getAttribute("data-group");
-        var show = role === "all" || g === "overview" || g === role;
-        grp.classList.toggle("is-hidden", !show);
-      });
-    });
-  });
-
   // Copy buttons
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -104,8 +89,8 @@
     var query = (q || "").trim();
     if (!query) {
       searchResults.innerHTML = isEn
-        ? '<div class="search-empty">Type 1 or more keywords to search across all User Manual and Admin Manual chapters.</div>'
-        : '<div class="search-empty">输入 1 个以上关键词开始全文检索（支持用户手册与管理员手册所有章节及字段）。</div>';
+        ? '<div class="search-empty">Type 1 or more keywords to search across all User Guide chapters.</div>'
+        : '<div class="search-empty">输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。</div>';
       return;
     }
     var data = window.__HYPERRELAY_SEARCH__ || [];

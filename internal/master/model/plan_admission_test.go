@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -19,13 +18,13 @@ func planAdmissionDB(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { DB = previous; p, _ := db.DB(); _ = p.Close() })
-	if err := db.AutoMigrate(&User{}, &DeviceGroup{}, &ForwardRule{}, &ChainOutbound{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &DeviceGroup{AccessMode: "shared"}, &ForwardRule{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := InstallPlanAdmission(db); err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []any{&User{ID: 1, Username: "admission"}, &DeviceGroup{ID: 10, Type: "in"}, &DeviceGroup{ID: 20, Type: "out"}, &DeviceGroup{ID: 30, Type: "out"}, &ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, ListenPort: 19181, Paused: true, Config: `{"dest":["127.0.0.1:53"]}`}} {
+	for _, row := range []any{&User{ID: 1, Username: "admission"}, &DeviceGroup{ID: 10, Type: "in", AccessMode: "shared"}, &DeviceGroup{ID: 20, Type: "out", AccessMode: "shared"}, &DeviceGroup{ID: 30, Type: "out", AccessMode: "shared"}, &ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, ListenPort: 19181, Paused: true, Config: `{"dest":["127.0.0.1:53"]}`}} {
 		if err := db.Create(row).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -109,64 +108,22 @@ func TestPlanAdmissionPausedRowsAndUserCountAreAtomic(t *testing.T) {
 
 func TestPlanAdmissionBillingDoesNotScanConfiguration(t *testing.T) {
 	db := planAdmissionDB(t)
-	if err := db.Exec(`ALTER TABLE chain_outbounds RENAME TO unavailable_chain`).Error; err != nil {
+	if err := db.Exec(`ALTER TABLE device_groups RENAME TO unavailable_groups`).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Model(&ForwardRule{}).Where("id = ?", 1).Updates(map[string]interface{}{"traffic_used": gorm.Expr("traffic_used + ?", 17), "billing_remainder": "0"}).Error; err != nil {
+	if err := db.Model(&ForwardRule{}).Where("id = ?", 1).Updates(map[string]interface{}{"traffic_used": gorm.Expr("traffic_used + ?", 17)}).Error; err != nil {
 		t.Fatal("billing acquired configuration dependency", err)
-	}
-	if err := db.Model(&User{}).Where("id = ?", 1).Update("traffic_used", 17).Error; err != nil {
-		t.Fatal(err)
 	}
 	if err := db.Model(&ForwardRule{}).Where("id = ?", 1).Update("name", "must fail").Error; err == nil {
 		t.Fatal("unreadable configuration committed")
 	}
-	if err := db.Exec(`ALTER TABLE unavailable_chain RENAME TO chain_outbounds`).Error; err != nil {
+	if err := db.Exec(`ALTER TABLE unavailable_groups RENAME TO device_groups`).Error; err != nil {
 		t.Fatal(err)
 	}
 	var rule ForwardRule
 	db.First(&rule, 1)
 	if rule.TrafficUsed != 17 || rule.Name != "" {
 		t.Fatal("accounting or rollback changed")
-	}
-}
-
-func TestPlanAdmissionChainConfigurationAndDerivedRowsCommitTogether(t *testing.T) {
-	db := planAdmissionDB(t)
-	chain := DeviceGroup{ID: 44, Type: "chain", Config: `{"chain":[{"gid":20},{"gid":30}]}`}
-	if err := CreateDeviceGroupWithPlan(db, &chain); err != nil {
-		t.Fatal(err)
-	}
-	var before []ChainOutbound
-	db.Where("group_id = ?", 44).Order("seq ASC").Find(&before)
-	if len(before) != 2 || before[0].NextHop != 30 {
-		t.Fatal("chain rows not derived")
-	}
-	if err := db.Exec(`CREATE TRIGGER reject_chain_insert BEFORE INSERT ON chain_outbounds WHEN NEW.seq=2 BEGIN SELECT RAISE(ABORT,'controlled failure'); END`).Error; err != nil {
-		t.Fatal(err)
-	}
-	old := chain.Config
-	if err := UpdateDeviceGroupWithPlan(db, &chain, map[string]interface{}{"config": `{"chain":[{"gid":30},{"gid":20}]}`}); err == nil {
-		t.Fatal("partial chain insertion accepted")
-	}
-	var saved DeviceGroup
-	db.First(&saved, 44)
-	var after []ChainOutbound
-	db.Where("group_id = ?", 44).Order("seq ASC").Find(&after)
-	if saved.Config != old || !reflect.DeepEqual(before, after) {
-		t.Fatal("failed topology update committed partial configuration/index")
-	}
-	db.Exec(`DROP TRIGGER reject_chain_insert`)
-	if err := UpdateDeviceGroupWithPlan(db, &saved, map[string]interface{}{"config": `{"chain":[{"gid":20},{"gid":20}]}`}); err == nil {
-		t.Fatal("cycle/duplicate hop accepted")
-	}
-	if err := UpdateDeviceGroupWithPlan(db, &saved, map[string]interface{}{"type": "out"}); err != nil {
-		t.Fatal(err)
-	}
-	var count int64
-	db.Model(&ChainOutbound{}).Where("group_id = ?", 44).Count(&count)
-	if count != 0 {
-		t.Fatal("retired chain index survived type change")
 	}
 }
 
@@ -198,25 +155,25 @@ func TestPlanAdmissionGeneratedExpansionBeforeResume(t *testing.T) {
 	}
 }
 
-func TestPlanAdmissionDeletedGroupsDropDerivedReferences(t *testing.T) {
+func TestPlanAdmissionUnsupportedNodesRollback(t *testing.T) {
 	db := planAdmissionDB(t)
-	chain := DeviceGroup{ID: 44, Type: "chain", Config: `{"chain":[{"gid":20},{"gid":30}]}`}
-	if err := CreateDeviceGroupWithPlan(db, &chain); err != nil {
+	for _, kind := range []string{"chain", "agent", "DeviceGroupType_ChainOutbound", "DeviceGroupType_AgentOnly"} {
+		group := DeviceGroup{Name: "must not persist", Type: kind, AccessMode: "shared"}
+		if err := CreateDeviceGroupWithPlan(db, &group); err == nil {
+			t.Fatal("unsupported type committed", kind)
+		}
+	}
+	var group DeviceGroup
+	if err := db.First(&group, 20).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Delete(&DeviceGroup{}, 20).Error; err != nil {
-		t.Fatal(err)
-	}
-	var count int64
-	db.Model(&ChainOutbound{}).Where("this_hop = ? OR next_hop = ?", 20, 20).Count(&count)
-	if count != 0 {
-		t.Fatal("deleted physical hop retained derived references")
-	}
-	if err := db.Delete(&DeviceGroup{}, 44).Error; err != nil {
-		t.Fatal(err)
-	}
-	db.Model(&ChainOutbound{}).Count(&count)
-	if count != 0 {
-		t.Fatal("deleted chain retained its index")
+	for _, updates := range []map[string]interface{}{{"type": "agent", "name": "partial"}, {"config": `{"chain":[]}`, "name": "partial"}} {
+		if err := UpdateDeviceGroupWithPlan(db, &group, updates); err == nil {
+			t.Fatal("unsupported configuration update committed")
+		}
+		var saved DeviceGroup
+		if err := db.First(&saved, 20).Error; err != nil || saved.Type != DGTypeOutboundBySite || saved.Name != "" || saved.Config != "" {
+			t.Fatal("rejected update left partial configuration", err, saved)
+		}
 	}
 }

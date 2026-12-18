@@ -25,7 +25,7 @@ func l08TraceClose(id uint) func() {
   select { case <-done:return; case <-timer.C: }
   for {
    if l08ProfileCount.Add(1)>256 { return }
-   dir := "/opt/nyanpass/review-tests/L08/profiles"
+   dir := "/opt/hyperrelay/review-tests/L08/profiles"
    info,err:=os.Stat(dir)
    if err!=nil || !info.IsDir() || info.Mode().Perm()&0077!=0 {return}
    name:=filepath.Join(dir,fmt.Sprintf("pid-%d-rule-%d-%d.stack",os.Getpid(),id,time.Now().UnixNano()))

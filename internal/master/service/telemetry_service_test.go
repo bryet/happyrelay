@@ -2,18 +2,21 @@ package service
 
 import (
 	"context"
-	"errors"
+	"hyperrelay/internal/master/config"
+
 	"path/filepath"
 	"testing"
 
 	"hyperrelay/internal/master/model"
-	"hyperrelay/pkg/forwarder"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
 
 func setupTelemetryTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "telemetry_service_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
@@ -38,30 +41,6 @@ func TestTelemetryService_LookingGlassAndSystemInfo(t *testing.T) {
 	ctx := context.Background()
 	svc := DefaultTelemetryService
 
-	// 1. 目标地址格式验证
-	if !IsValidProbeTarget("127.0.0.1") {
-		t.Fatalf("expected 127.0.0.1 valid")
-	}
-	if !IsValidProbeTarget("google.com") {
-		t.Fatalf("expected google.com valid")
-	}
-	if IsValidProbeTarget("127.0.0.1; rm -rf /") {
-		t.Fatalf("expected injection command invalid")
-	}
-	if IsValidProbeTarget("invalid space host") {
-		t.Fatalf("expected space host invalid")
-	}
-
-	user := &model.User{ID: 1}
-	if _, err := svc.ExecuteLookingGlass(ctx, user, "", "ping", "127.0.0.1"); !errors.Is(err, forwarder.ErrDestinationDenied) {
-		t.Fatalf("expected loopback denial, got %v", err)
-	}
-
-	// 3. 非法目标拦截
-	if _, err := svc.ExecuteLookingGlass(ctx, user, "", "ping", "bad;cmd"); err != ErrInvalidTarget {
-		t.Fatalf("expected ErrInvalidTarget, got %v", err)
-	}
-
 	// 4. 系统信息
 	info := svc.GetSystemInfo(ctx)
 	if info["version"] != "20261022-open" || info["name"] != "HyperRelay" {
@@ -78,7 +57,7 @@ func TestTelemetryService_NodeOperations(t *testing.T) {
 	dg := model.DeviceGroup{
 		Name:  "Probe Node 1",
 		Token: "probe-tok-12345",
-		Type:  model.DGTypeInbound,
+		Type:  model.DGTypeInbound, AccessMode: "shared",
 	}
 	db.Create(&dg)
 
@@ -120,15 +99,13 @@ func TestDeviceGroupService_ClientDebugConfigAndOrder(t *testing.T) {
 	db := setupTelemetryTestDB(t)
 	ctx := context.Background()
 	dgSvc := DefaultDeviceGroupService
-	planSvc := DefaultPlanService
-	ugSvc := DefaultUserGroupService
 
 	// 1. 创建测试节点
 	dg := model.DeviceGroup{
 		Name:   "Client Debug Node",
 		Token:  "client-dbg-tok",
 		Type:   model.DGTypeInbound,
-		Config: `{"tls":true}`,
+		Config: `{"tls":true}`, AccessMode: "shared",
 	}
 	db.Create(&dg)
 
@@ -154,26 +131,4 @@ func TestDeviceGroupService_ClientDebugConfigAndOrder(t *testing.T) {
 		t.Fatalf("expected show_order 99, got %d", checkDG.ShowOrder)
 	}
 
-	// 4. Plan 与 UserGroup 顺序更新
-	plan := model.Plan{Name: "Order Plan", Price: "10.00"}
-	db.Create(&plan)
-	if err := planSvc.UpdatePlanOrder(ctx, plan.ID, 42); err != nil {
-		t.Fatalf("UpdatePlanOrder failed: %v", err)
-	}
-	var checkPlan model.Plan
-	db.First(&checkPlan, plan.ID)
-	if checkPlan.ShowOrder != 42 {
-		t.Fatalf("expected plan show_order 42, got %d", checkPlan.ShowOrder)
-	}
-
-	ug := model.UserGroup{Name: "Order UG"}
-	db.Create(&ug)
-	if err := ugSvc.UpdateGroupOrder(ctx, ug.ID, 77); err != nil {
-		t.Fatalf("UpdateGroupOrder failed: %v", err)
-	}
-	var checkUG model.UserGroup
-	db.First(&checkUG, ug.ID)
-	if checkUG.ShowOrder != 77 {
-		t.Fatalf("expected ug show_order 77, got %d", checkUG.ShowOrder)
-	}
 }

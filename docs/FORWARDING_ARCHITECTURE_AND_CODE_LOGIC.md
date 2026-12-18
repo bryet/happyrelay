@@ -10,7 +10,7 @@ RF03已完成资源租约、应用报文凭据和预算映射。TCP默认进程1
 
 RF03最终补齐主动出站配置槽进程1,024/端点64（每池1..16，冷池也预留）和转发物理监听1,024；共享引用/交接不重复扣，迟到拨号、开流、关闭及仍持有的工作保留原额度。三Node原环境发布、211项、70个CLI用例及四协议20轮循环通过，见[最终验收](refactor/RF03/FINAL_RESULTS.md)。完整分类、结构大小及原生协议/内核/运行时边界见[内存映射和移交门限](refactor/RF03/MEMORY_ACCOUNTING_AND_HANDOFF.md)；统一严格RSS、provider/磁盘/完整观测及新版峰值/长稳仍归后续阶段，不计成通过。
 
-RF06已把Master配置快照、路径/授权编译和发布分开；计算/编码/摘要不持状态锁，也不在数据库事务等待网络。schema/必需能力/授权版本、连接nonce/boot和摘要经身份绑定协商；预检和实际应用回执分开，旧连接/内容冲突拒绝，RF05档0兼容保留。配置写入/展开/Node输入有界，链式配置和派生跳点原子提交，后台按组去重调度、删除旧索引并拒绝断裂链缩短授权。109项Linux及最终Node/Master滚动、实际换路/删除验收见[RF06最终结果](refactor/RF06/FINAL_RESULTS.md)；门限不是RSS或生产容量承诺，后续RF07～RF10继续推进。
+RF06已把Master配置快照、路径/授权编译和发布分开；计算/编码/摘要不持状态锁，也不在数据库事务等待网络。schema/必需能力/授权版本、连接nonce/boot和摘要经身份绑定协商；预检和实际应用回执分开，旧连接/内容冲突拒绝，RF05档0兼容保留。配置写入/展开/Node输入有界，节点配置原子提交，后台按节点去重调度并删除旧索引。109项Linux及最终Node/Master滚动、实际换路/删除验收见[RF06最终结果](refactor/RF06/FINAL_RESULTS.md)；门限不是RSS或生产容量承诺，后续RF07～RF10继续推进。
 
 RF07已为本地journal增加有界读取、批次形状与原子存储健康视图。空间/只读/探测或写入异常、归属冲突和观察到ACK积压时，新计费TCP/UDP源会话由RulePolicy读快照保护；既有业务和纯中继保持原处理。同步不确定不重复恢复已进入journal的增量。Master明确received/applied，永久保留去重水位，限制新增stream/pending并安全压缩连续历史；本地SQLite空间不足时拒绝新接收，已有持久批次仍可确认/应用。Node/Master增量用meter.Counters安全退休空索引。版本2认证绑定主控账本归属/设备组/stream与应用水位；独立sidecar及离线traffic-migrate命令保护目录/token迁移，保持原四字段journal。旧组件未确认接管、原环境旧新Node/Master组合和211项Linux通过，见[RF07结果及保证边界](refactor/RF07/FINAL_RESULTS.md)。磁盘保护不等于逐字节崩溃零损失或精确文件配额。
 
@@ -31,7 +31,7 @@ flowchart LR
     Policy --> Direct[本机直连或指定代理]
     Policy --> Pool[共享物理隧道池]
     Pool --> Egress[出口 VM2 认证与目标授权]
-    Egress --> Out[直连 / 链式出口 / 指定代理]
+    Egress --> Out[直连 / 隧道出口 / 指定代理]
     Direct --> Target[目标 VM3]
     Out --> Target
 ```
@@ -154,7 +154,7 @@ Datagram接收另有每通道128项、4 MiB和全局64 MiB预算。入口forward
 
 ## 6. 规则、出站、计量与观测
 
-PortManager对期望规则与实例做差异处理，报告desired/applied/pending和实际状态。修改/暂停/删除按生命周期回收，旧连接可能终止；热更新不是无损迁移。链式出口保持最终目标语义；目标、代理和授权失败不能用未配置的直连绕过策略。
+PortManager对期望规则与实例做差异处理，报告desired/applied/pending和实际状态。修改/暂停/删除按生命周期回收，旧连接可能终止；热更新不是无损迁移。隧道出口保持最终目标语义；目标、代理和授权失败不能用未配置的直连绕过策略。
 
 多目标支持轮询、最少负载、IP哈希、随机和主备策略，失败重试在请求/预算内进行，不保证任意故障无感恢复。出站URI支持HTTP(S)、SOCKS5、SS、Trojan、TUIC等，TCP/UDP能力与失败处理依具体路径，不一概称“全部无缝支持”。
 

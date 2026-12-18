@@ -28,10 +28,10 @@ async function main(){
   token=await login();user=await call('PUT','/admin/user',{username:'review_P02_resources_'+Date.now()});await call('POST','/admin/user/'+user.id,{traffic_enable:0});
   rule=await call('POST','/admin/user/'+user.id+'/forward',{name:'review_P02_resources',device_group_in:10,device_group_out:20,listen_port:19181,target_host:hosts.target,target_port:53531,protocol:'udp',tunnel_type:'tls_simple',speed_limit:1000});
   write('ownership',{user_id:user.id,rule_id:rule.id,units:[]});
-  const uploaded=await Promise.allSettled(Object.entries(hosts).map(async([role,host])=>{await checked(host,'mkdir -p /opt/nyanpass/review-tests/P02');await upload(host,path.join(__dirname,'perf_sampler.py'),'/opt/nyanpass/review-tests/P02/perf_sampler.py')}));for(const r of uploaded)if(r.status!=='fulfilled')throw r.reason;
-  await upload(hosts.target,path.join(__dirname,'udp_echo.py'),'/opt/nyanpass/review-tests/P02/udp_echo.py');
-  await upload(hosts.client,path.join(__dirname,'p02_resource_load.py'),'/opt/nyanpass/review-tests/P02/p02_resource_load.py');
-  await startUnit(hosts.target,'nyanpass-review-p02-resource-target',600,'/usr/bin/python3 /opt/nyanpass/review-tests/P02/udp_echo.py 590');
+  const uploaded=await Promise.allSettled(Object.entries(hosts).map(async([role,host])=>{await checked(host,'mkdir -p /opt/hyperrelay/review-tests/P02');await upload(host,path.join(__dirname,'perf_sampler.py'),'/opt/hyperrelay/review-tests/P02/perf_sampler.py')}));for(const r of uploaded)if(r.status!=='fulfilled')throw r.reason;
+  await upload(hosts.target,path.join(__dirname,'udp_echo.py'),'/opt/hyperrelay/review-tests/P02/udp_echo.py');
+  await upload(hosts.client,path.join(__dirname,'p02_resource_load.py'),'/opt/hyperrelay/review-tests/P02/p02_resource_load.py');
+  await startUnit(hosts.target,'nyanpass-review-p02-resource-target',600,'/usr/bin/python3 /opt/hyperrelay/review-tests/P02/udp_echo.py 590');
   await fresh(Date.now());await pause();
   for(const [index,mode]of ['burst','burst','burst','sustained','sessions'].entries()){
    if(stop||fs.existsSync(path.join(base,'CANCEL')))throw Error('P02 resource run cancelled');
@@ -40,11 +40,11 @@ async function main(){
    const before=await until(async()=>{const s=await fresh(activatedAt);return s.results?.some(r=>r.rule_id===rule.id&&r.state==='running')&&s.diagnostics.rules.some(r=>r.rule_id===rule.id&&r.udp)&&s},'Resource rule not running');
    const folder=path.join(base,String(index+1)+'-'+mode);fs.mkdirSync(folder,{recursive:true});
    const key=Date.now(),duration=mode==='sustained'?55:mode==='sessions'?30:20;
-   const samplers=await Promise.all(Object.entries(hosts).map(async([role,host])=>{const unit='nyanpass-review-p02-r-'+key+'-'+role,remote='/opt/nyanpass/review-tests/P02/resource-'+key+'-'+role+'.jsonl';await startUnit(host,unit,duration+5,`/usr/bin/python3 /opt/nyanpass/review-tests/P02/perf_sampler.py ${remote} ${duration} ${role}`);return {role,host,unit,remote}}));
+   const samplers=await Promise.all(Object.entries(hosts).map(async([role,host])=>{const unit='nyanpass-review-p02-r-'+key+'-'+role,remote='/opt/hyperrelay/review-tests/P02/resource-'+key+'-'+role+'.jsonl';await startUnit(host,unit,duration+5,`/usr/bin/python3 /opt/hyperrelay/review-tests/P02/perf_sampler.py ${remote} ${duration} ${role}`);return {role,host,unit,remote}}));
    const unit='nyanpass-review-p02-rc-'+key;units.set(hosts.client+'|'+unit,{host:hosts.client,unit});write('ownership',{user_id:user.id,rule_id:rule.id,units:[...units.values()]});
    const control=[],boot=before.diagnostics.boot_id,instance=before.diagnostics.rules.find(r=>r.rule_id===rule.id).instance;
    let finished=false,result;
-   const running=exec(hosts.client,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=${duration} --property=LimitNOFILE=8192 --property=MemoryMax=268435456 /usr/bin/taskset -c 1 /usr/bin/python3 /opt/nyanpass/review-tests/P02/p02_resource_load.py ${hosts.ingress} 19181 ${mode}`).then(r=>{result=r;finished=true},e=>{result={code:null,stdout:'',stderr:e.message};finished=true});
+   const running=exec(hosts.client,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=${duration} --property=LimitNOFILE=8192 --property=MemoryMax=268435456 /usr/bin/taskset -c 1 /usr/bin/python3 /opt/hyperrelay/review-tests/P02/p02_resource_load.py ${hosts.ingress} 19181 ${mode}`).then(r=>{result=r;finished=true},e=>{result={code:null,stdout:'',stderr:e.message};finished=true});
    let observationError;
    try{while(!finished){const s=await status();control.push(s);const d=s.diagnostics,u=d?.rules.find(r=>r.rule_id===rule.id);
     if(!d||d.boot_id!==boot||u?.instance!==instance)throw Error('Node or rule changed during resource sample');

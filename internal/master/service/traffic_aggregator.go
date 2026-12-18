@@ -10,7 +10,6 @@ import (
 
 	"hyperrelay/internal/master/model"
 	"hyperrelay/pkg/diagnostics"
-	"hyperrelay/pkg/protocol"
 
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
@@ -184,50 +183,5 @@ func (a *TrafficAggregator) Flush() {
 	committed = true
 	if diagnostics.Enabled.Load() {
 		masterTrafficObservations.appliedBatches.Add(uint64(appliedBatches))
-	}
-	a.enforceQuotas()
-}
-
-func (a *TrafficAggregator) enforceQuotas() {
-	dueUsers := model.DB.Model(&model.User{}).Select("id").Where(renewalDueSQL, time.Now().Unix())
-	var rules []model.ForwardRule
-	if err := model.DB.Select("id", "device_group_in", "device_group_out").
-		Where("uid IN (?) AND (paused = ? OR paused IS NULL)", dueUsers, false).Find(&rules).Error; err != nil {
-		logrus.Error("配额检查读取失败，下一周期重试")
-		return
-	}
-	pushed := make(map[[2]int64]bool)
-	for _, r := range rules {
-		route := [2]int64{r.DeviceGroupIn, r.DeviceGroupOut}
-		if pushed[route] {
-			continue
-		}
-		status, online := GlobalNodeManager.GetRuleSyncStatus(uint(r.DeviceGroupIn))
-		if !online {
-			continue
-		}
-		rulePausedIn := func(results []protocol.RuleApplyResult) bool {
-			for _, result := range results {
-				if result.RuleID == r.ID {
-					return result.State == "paused"
-				}
-			}
-			return false
-		}
-		needsPush := false
-		if len(status.Instances) > 0 {
-			for _, inst := range status.Instances {
-				if !rulePausedIn(inst.Results) {
-					needsPush = true
-					break
-				}
-			}
-		} else {
-			needsPush = !rulePausedIn(status.Results)
-		}
-		if needsPush {
-			GlobalNodeManager.PushRulesForForwardRule(&r)
-			pushed[route] = true
-		}
 	}
 }

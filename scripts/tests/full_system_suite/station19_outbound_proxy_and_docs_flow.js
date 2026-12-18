@@ -17,7 +17,7 @@ async function req(path, method = 'GET', body, token) {
 
 async function runStation19Test() {
   console.log('================================================================');
-  console.log('>>> [STATION 19] Outbound Proxy, Fallback/Chain & Docs Flow  <<<');
+  console.log('>>> [STATION 19] Outbound Proxy, Fallback & Docs Flow  <<<');
   console.log('================================================================');
 
   const results = [];
@@ -98,7 +98,7 @@ async function runStation19Test() {
       Boolean(outSock?.id) && !seenByUser.includes('s19-secret-password') && outSock.config.includes('server_ips'),
       `redacted=${!seenByUser.includes('s19-secret-password')}`);
 
-    // 4. fallback_group outbound-only auto-clear + ChainOutbound 17-hop limit
+    // 4. fallback_group outbound-only auto-clear and unsupported node type rejection
     await req(`/api/v1/admin/devicegroup/${outSock.id}`, 'POST', {
       name: `${tag}-out-s5`,
       type: 'DeviceGroupType_Inbound',
@@ -116,13 +116,11 @@ async function runStation19Test() {
       config: { protocol: 'tls_simple', outbound_type: 'socks5', outbound_config: 'socks5://s19u:s19-secret-password@203.0.113.20:1080' },
     }, adminToken);
 
-    const hop17 = Array.from({ length: 17 }, () => ({ gid: outBackup.id, mux: false }));
-    const chainReject = await req('/api/v1/admin/devicegroup', 'PUT', {
-      name: `${tag}-chain17`,
-      type: 'DeviceGroupType_ChainOutbound',
-      config: { chain: hop17 },
-    }, adminToken);
-    check('Chain 16-Hop Limit Guard', 'PUT /admin/devicegroup (17 hops)', 'Rejected', chainReject.json?.code !== 0, `code=${chainReject.json?.code}`);
+    for (const type of ['chain', 'agent']) {
+      const rejected = await req('/api/v1/admin/devicegroup', 'PUT', { name: `${tag}-unsupported-${type}`, type }, adminToken);
+      if (rejected.json?.data?.id) cleanup.dgIds.push(rejected.json.data.id);
+      check('Unsupported Node Type', `PUT /admin/devicegroup (${type})`, 'Rejected', rejected.json?.code !== 0, `code=${rejected.json?.code}`);
+    }
 
     // 5. Grant quota -> test HTTP rejecting UDP, SSRF target denial, StackPack & Ban eviction
     const monthPlan = (await req('/api/v1/admin/shop/plan', 'PUT', {

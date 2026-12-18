@@ -28,7 +28,7 @@ import (
 	"github.com/wenlng/go-captcha/captcha"
 )
 
-func TestCaptchaCheckAndInviteRegistration(t *testing.T) {
+func TestCaptchaCheckAndBasicRegistration(t *testing.T) {
 	previousDB, previousCache := model.DB, cache.GlobalCache
 	db, err := model.InitDB(filepath.Join(t.TempDir(), "registration.db"), false)
 	if err != nil {
@@ -46,12 +46,12 @@ func TestCaptchaCheckAndInviteRegistration(t *testing.T) {
 	if err := model.AutoMigrate(db); err != nil {
 		t.Fatal(err)
 	}
-	inviter := model.User{Username: "inviter-fixture", InviteCode: "fixture-invite"}
+	inviter := model.User{Username: "inviter-fixture"}
 	if err := db.Create(&inviter).Error; err != nil {
 		t.Fatal(err)
 	}
 	policy := model.KV{Key: "site_info", Value: `{"allow_register":true,"register_policy":2,"register_captcha_policy":1}`}
-	if err := db.Save(&policy).Error; err != nil {
+	if err := setDeploymentConfig(context.Background(), "site_info", []byte(policy.Value)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,13 +94,13 @@ func TestCaptchaCheckAndInviteRegistration(t *testing.T) {
 	if post("/captcha/check", map[string]string{"key": "known-points", "dots": "60,44,134,129"}) != 0 {
 		t.Fatal("ordered fixture points rejected")
 	}
-	account := RegisterReq{Username: "registered-fixture", Password: "fixture-password", InviteCode: inviter.InviteCode, CaptchaKey: "known-points"}
+	account := RegisterReq{Username: "registered-fixture", Password: "fixture-password", CaptchaKey: "known-points"}
 	if post("/register", account) != 0 {
 		t.Fatal("registration with correct captcha and invite was rejected")
 	}
 	var created model.User
-	if err := db.Where("username = ?", account.Username).First(&created).Error; err != nil || created.Inviter != int64(inviter.ID) {
-		t.Fatalf("registered user has wrong inviter: %d, %v", created.Inviter, err)
+	if err := db.Where("username = ?", account.Username).First(&created).Error; err != nil {
+		t.Fatalf("registered user has wrong inviter: %d, %v", created.ID, err)
 	}
 	account.Username = "replayed-fixture"
 	if post("/register", account) == 0 {
@@ -149,13 +149,13 @@ func verifyCaptchaInBrowser(t *testing.T, seed func(string), assets, runner stri
 	t.Cleanup(server.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, "python3", runner, server.URL, inviter.InviteCode).CombinedOutput()
+	output, err := exec.CommandContext(ctx, "python3", runner, server.URL, "").CombinedOutput()
 	if err != nil {
 		t.Fatalf("Chromium captcha registration: %v\n%s", err, output)
 	}
 	var created model.User
-	if err := model.DB.Where("username = ?", "captcha-browser-fixture").First(&created).Error; err != nil || created.Inviter != int64(inviter.ID) {
-		t.Fatalf("Chromium registration has wrong inviter: %d, %v", created.Inviter, err)
+	if err := model.DB.Where("username = ?", "captcha-browser-fixture").First(&created).Error; err != nil {
+		t.Fatalf("Chromium registration has wrong inviter: %d, %v", created.ID, err)
 	}
 	if challenges.Load() < 4 {
 		t.Fatalf("Chromium requested only %d challenges", challenges.Load())

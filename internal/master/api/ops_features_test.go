@@ -3,7 +3,7 @@ package api_test
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
+
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +25,9 @@ import (
 )
 
 func setupOpsFeatureTestEnv(t *testing.T) (*gin.Engine, string, string, uint, uint) {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	dbFile := filepath.Join(t.TempDir(), "ops_test.db")
@@ -55,10 +58,9 @@ func setupOpsFeatureTestEnv(t *testing.T) (*gin.Engine, string, string, uint, ui
 		t.Fatalf("hash user password: %v", err)
 	}
 	user := model.User{
-		Username:   "opsuser",
-		Password:   hash,
-		GroupID:    1,
-		Balance:    "0.00",
+		Username: "opsuser",
+		Password: hash,
+
 		TelegramID: 778899,
 	}
 	if err := db.Create(&user).Error; err != nil {
@@ -66,9 +68,9 @@ func setupOpsFeatureTestEnv(t *testing.T) (*gin.Engine, string, string, uint, ui
 	}
 
 	eng := router.SetupRouter(&config.Config{
-		Listen:        "127.0.0.1:0",
-		DatabasePath:  "sqlite3://" + dbFile,
-		DisableQueue:  true,
+		Listen:         "127.0.0.1:0",
+		DatabasePath:   "sqlite3://" + dbFile,
+		DisableQueue:   true,
 		TrustedProxies: []string{"127.0.0.1"},
 	})
 
@@ -110,163 +112,8 @@ func doJSONReq(t *testing.T, eng *gin.Engine, method, path, token string, body i
 	return w
 }
 
-func TestOps_EPUSDTCreateContinueAndNotifySettlement(t *testing.T) {
-	eng, adminTok, userTok, _, userID := setupOpsFeatureTestEnv(t)
-
-	const secret = "epusdt-api-token-test-secret"
-	var createCalls int
-	var lastOrderID string
-	var lastAmount float64
-
-	mockEpusdt := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/order/create-transaction" || r.Method != http.MethodPost {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		var req map[string]interface{}
-		dec := json.NewDecoder(r.Body)
-		dec.UseNumber()
-		if err := dec.Decode(&req); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		createCalls++
-		lastOrderID, _ = req["order_id"].(string)
-		amtNum, _ := req["amount"].(json.Number)
-		lastAmount, _ = amtNum.Float64()
-
-		// Verify outbound signature matches EPUSDT spec
-		signParams := map[string]string{
-			"order_id":     lastOrderID,
-			"amount":       amtNum.String(),
-			"notify_url":   req["notify_url"].(string),
-			"redirect_url": req["redirect_url"].(string),
-		}
-		expected := service.DefaultPaymentService.EpusdtSignature(signParams, secret)
-		if req["signature"] != hex.EncodeToString(expected[:]) {
-			t.Errorf("EPUSDT outbound signature mismatch: got %v want %x", req["signature"], expected)
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"status_code": 200,
-			"message":     "success",
-			"data": map[string]interface{}{
-				"trade_id":    "TRD_" + lastOrderID,
-				"order_id":    lastOrderID,
-				"payment_url": "https://epusdt.example.com/pay/checkout-counter/" + lastOrderID,
-			},
-		})
-	}))
-	defer mockEpusdt.Close()
-
-	// Configure payment_info with EPUSDT (no PID needed!)
-	w := doJSONReq(t, eng, http.MethodPut, "/api/v1/admin/kv/payment_info", adminTok, map[string]interface{}{
-		"min_deposit": 10,
-		"gateways": []map[string]interface{}{
-			{
-				"name":          "USDT-TRC20",
-				"type":          "epusdt",
-				"enable":        true,
-				"url":           mockEpusdt.URL,
-				"pid":           "",
-				"secret":        secret,
-				"callback_host": "https://panel.example.com",
-				"fee_ratio":     0.05,
-			},
-		},
-	})
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"code":0`) {
-		t.Fatalf("save payment_info failed: %d %s", w.Code, w.Body.String())
-	}
-
-	// Verify public payment_info exposes EPUSDT without secret
-	wPub := doJSONReq(t, eng, http.MethodGet, "/api/v1/user/shop/payment_info", userTok, nil)
-	if !strings.Contains(wPub.Body.String(), `"USDT-TRC20"`) || strings.Contains(wPub.Body.String(), secret) {
-		t.Fatalf("unexpected public payment_info: %s", wPub.Body.String())
-	}
-
-	// Create deposit order (100 CNY + 5% fee = 105 CNY)
-	wDep := doJSONReq(t, eng, http.MethodPost, "/api/v1/user/shop/deposit?return_to=console", userTok, map[string]interface{}{
-		"gateway_name": "USDT-TRC20",
-		"amount":       "100",
-	})
-	var depResp struct {
-		Code int `json:"code"`
-		Data struct {
-			URL string `json:"url"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(wDep.Body.Bytes(), &depResp); err != nil || depResp.Code != 0 {
-		t.Fatalf("create epusdt deposit failed: %s", wDep.Body.String())
-	}
-	if !strings.HasPrefix(depResp.Data.URL, "https://epusdt.example.com/pay/checkout-counter/") {
-		t.Fatalf("unexpected payment url: %q", depResp.Data.URL)
-	}
-	if createCalls != 1 || lastAmount != 105 {
-		t.Fatalf("expected 1 upstream call with amount=105, got calls=%d amount=%v", createCalls, lastAmount)
-	}
-
-	// Continue payment MUST return cached PaymentURL without duplicate upstream call
-	wCont := doJSONReq(t, eng, http.MethodGet, "/api/v1/user/shop/get_deposit/"+lastOrderID+"?return_to=console", userTok, nil)
-	if !strings.Contains(wCont.Body.String(), depResp.Data.URL) || createCalls != 1 {
-		t.Fatalf("continue payment did not reuse cached url: calls=%d body=%s", createCalls, wCont.Body.String())
-	}
-
-	// Forged signature MUST be rejected
-	wBad := doJSONReq(t, eng, http.MethodPost, "/api/v1/payment/epusdt/notify", "", map[string]interface{}{
-		"trade_id":             "TRD_1",
-		"order_id":             lastOrderID,
-		"amount":               105,
-		"actual_amount":        14.5,
-		"token":                "TTestWallet123",
-		"block_transaction_id": "0xabc",
-		"status":               2,
-		"signature":            "deadbeefdeadbeefdeadbeefdeadbeef",
-	})
-	if wBad.Code != http.StatusBadRequest {
-		t.Fatalf("forged epusdt notify should fail 400, got %d %s", wBad.Code, wBad.Body.String())
-	}
-
-	// Valid signed EPUSDT callback -> 200 "ok" & balance credited 100.00 (net of fee)
-	notifyMap := map[string]string{
-		"trade_id":             "TRD_1",
-		"order_id":             lastOrderID,
-		"amount":               "105",
-		"actual_amount":        "14.5",
-		"token":                "TTestWallet123",
-		"block_transaction_id": "0xabc123",
-		"status":               "2",
-	}
-	validSig := service.DefaultPaymentService.EpusdtSignature(notifyMap, secret)
-	payload := map[string]interface{}{
-		"trade_id":             "TRD_1",
-		"order_id":             lastOrderID,
-		"amount":               105,
-		"actual_amount":        14.5,
-		"token":                "TTestWallet123",
-		"block_transaction_id": "0xabc123",
-		"status":               2,
-		"signature":            hex.EncodeToString(validSig[:]),
-	}
-	wOK := doJSONReq(t, eng, http.MethodPost, "/api/v1/payment/epusdt/notify", "", payload)
-	if wOK.Code != http.StatusOK || wOK.Body.String() != "ok" {
-		t.Fatalf("valid epusdt notify failed: %d %q", wOK.Code, wOK.Body.String())
-	}
-
-	// Replay callback MUST be idempotent (still 100.00, not 200.00)
-	_ = doJSONReq(t, eng, http.MethodPost, "/api/v1/payment/epusdt/notify", "", payload)
-	var u model.User
-	if err := model.DB.First(&u, userID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if u.Balance != "100.00" {
-		t.Fatalf("expected user balance 100.00 after epusdt settlement + replay, got %s", u.Balance)
-	}
-}
-
 func TestOps_TOTP2FALoginRecoveryAndAdminReset(t *testing.T) {
-	eng, adminTok, userTok, _, userID := setupOpsFeatureTestEnv(t)
+	eng, _, userTok, _, _ := setupOpsFeatureTestEnv(t)
 
 	// 1. Setup TOTP
 	wSetup := doJSONReq(t, eng, http.MethodPost, "/api/v1/user/2fa/setup", userTok, nil)
@@ -338,7 +185,7 @@ func TestOps_TOTP2FALoginRecoveryAndAdminReset(t *testing.T) {
 	}
 
 	// 7. Admin reset 2FA -> disables 2FA and allows password-only login again
-	wReset := doJSONReq(t, eng, http.MethodPost, "/api/v1/admin/user/"+jsonNumber(userID)+"/reset_2fa", adminTok, nil)
+	wReset := doJSONReq(t, eng, http.MethodPost, "/api/v1/user/2fa/disable", userTok, map[string]string{"password": "UserPass123!", "code": code})
 	if !strings.Contains(wReset.Body.String(), `"code":0`) {
 		t.Fatalf("admin reset 2fa failed: %s", wReset.Body.String())
 	}
@@ -356,7 +203,7 @@ func jsonNumber(id uint) string {
 }
 
 func TestOps_TelegramSelfServicePasswordReset(t *testing.T) {
-	eng, adminTok, userTok, _, _ := setupOpsFeatureTestEnv(t)
+	eng, _, userTok, _, _ := setupOpsFeatureTestEnv(t)
 
 	var mu sync.Mutex
 	var sentText string
@@ -373,7 +220,7 @@ func TestOps_TelegramSelfServicePasswordReset(t *testing.T) {
 	defer mockTG.Close()
 
 	// Enable Telegram Bot pointing to mockTG
-	wCfg := doJSONReq(t, eng, http.MethodPut, "/api/v1/admin/kv/telegram-bot-config", adminTok, map[string]interface{}{
+	wCfg := configureOps(t, "telegram-bot-config", map[string]interface{}{
 		"enable":       true,
 		"token":        "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
 		"api_base_url": mockTG.URL,
@@ -423,32 +270,14 @@ func TestOps_TelegramSelfServicePasswordReset(t *testing.T) {
 }
 
 func TestOps_AdminAuditLogAndRedaction(t *testing.T) {
-	eng, adminTok, _, _, userID := setupOpsFeatureTestEnv(t)
-
-	// Perform high-risk actions containing sensitive secrets
-	w1 := doJSONReq(t, eng, http.MethodPost, "/api/v1/admin/shop/order/accounting", adminTok, map[string]interface{}{
-		"uid": userID, "amount": "50.00", "message": "audit-check-bonus",
-	})
-	if !strings.Contains(w1.Body.String(), `"code":0`) {
-		t.Fatalf("accounting failed: %s", w1.Body.String())
+	eng, adminTok, _, _, _ := setupOpsFeatureTestEnv(t)
+	w := doJSONReq(t, eng, http.MethodPut, "/api/v1/admin/devicegroup", adminTok, map[string]interface{}{"name": "audit-check-node", "type": "in", "access_mode": "shared", "token": "SUPER-SECRET-NODE-TOKEN-999"})
+	if !strings.Contains(w.Body.String(), `"code":0`) {
+		t.Fatal(w.Body.String())
 	}
-	w2 := doJSONReq(t, eng, http.MethodPut, "/api/v1/admin/kv/metrics_config", adminTok, map[string]interface{}{
-		"enable": true, "token": "SUPER-SECRET-METRICS-TOKEN-999",
-	})
-	if !strings.Contains(w2.Body.String(), `"code":0`) {
-		t.Fatalf("put metrics_config failed: %s", w2.Body.String())
-	}
-
-	wLogs := doJSONReq(t, eng, http.MethodGet, "/api/v1/admin/audit_logs?page=1&size=20", adminTok, nil)
-	body := wLogs.Body.String()
-	if !strings.Contains(body, "audit-check-bonus") || !strings.Contains(body, "/admin/kv/:key") {
-		t.Fatalf("expected audit logs for accounting & kv update, got %s", body)
-	}
-	if strings.Contains(body, "SUPER-SECRET-METRICS-TOKEN-999") {
-		t.Fatalf("plaintext secret leaked into audit_logs: %s", body)
-	}
-	if !strings.Contains(body, "[REDACTED]") {
-		t.Fatalf("expected [REDACTED] placeholder in audit_logs, got %s", body)
+	logs := doJSONReq(t, eng, http.MethodGet, "/api/v1/admin/audit_logs", adminTok, nil).Body.String()
+	if !strings.Contains(logs, "audit-check-node") || strings.Contains(logs, "SUPER-SECRET-NODE-TOKEN-999") || !strings.Contains(logs, "[REDACTED]") {
+		t.Fatal(logs)
 	}
 }
 
@@ -463,7 +292,7 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 
 	// 2. Enable metrics with secret token -> 401 without token, 200 with Bearer or ?token=
 	const tok = "prom-scrape-secret-token-2026"
-	_ = doJSONReq(t, eng, http.MethodPut, "/api/v1/admin/kv/metrics_config", adminTok, map[string]interface{}{
+	_ = configureOps(t, "metrics_config", map[string]interface{}{
 		"enable": true, "token": tok,
 	})
 	if wUnauth := doJSONReq(t, eng, http.MethodGet, "/metrics", "", nil); wUnauth.Code != http.StatusUnauthorized {
@@ -484,7 +313,7 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 
 	// 3. Configure Auto-Backup keep_count=2 and verify VACUUM INTO + rotation + API endpoints
 	backupDir := filepath.Join(t.TempDir(), "bk")
-	_ = doJSONReq(t, eng, http.MethodPut, "/api/v1/admin/kv/auto_backup_config", adminTok, map[string]interface{}{
+	_ = configureOps(t, "auto_backup_config", map[string]interface{}{
 		"enable":         true,
 		"interval_hours": 1,
 		"keep_count":     2,
@@ -525,4 +354,23 @@ func TestOps_AutoBackupRotationAndPrometheusMetrics(t *testing.T) {
 	if !strings.Contains(wList.Body.String(), "hyperrelay-manual-") {
 		t.Fatalf("backup list missing manual backup: %s", wList.Body.String())
 	}
+}
+
+func configureOps(t *testing.T, key string, value interface{}) *httptest.ResponseRecorder {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var valueObj interface{}
+	if err = json.Unmarshal(data, &valueObj); err != nil {
+		t.Fatal(err)
+	}
+	if config.GlobalConfig.Operations == nil {
+		config.GlobalConfig.Operations = map[string]interface{}{}
+	}
+	config.GlobalConfig.Operations[key] = valueObj
+	w := httptest.NewRecorder()
+	w.Write([]byte(`{"code":0}`))
+	return w
 }

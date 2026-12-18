@@ -19,12 +19,12 @@ func trafficTestDB(t *testing.T) *gorm.DB {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { model.DB = old; sql, _ := db.DB(); sql.Close() })
-	if e = db.AutoMigrate(&model.User{}, &model.ForwardRule{}, &model.DeviceGroup{}, &model.TrafficInbox{}, &model.TrafficStream{}, &model.ChainOutbound{}, &model.Statistic{}); e != nil {
+	if e = db.AutoMigrate(&model.User{}, &model.ForwardRule{}, &model.DeviceGroup{AccessMode: "shared"}, &model.TrafficInbox{}, &model.TrafficStream{}, &model.Statistic{}); e != nil {
 		t.Fatal(e)
 	}
 	db.Create(&model.User{ID: 900, Username: "traffic-user"})
-	db.Create(&model.DeviceGroup{ID: 900, Token: "traffic-in", Ratio: "0.25"})
-	db.Create(&model.DeviceGroup{ID: 901, Token: "traffic-out", Ratio: "0.25"})
+	db.Create(&model.DeviceGroup{ID: 900, Type: "in", Token: "traffic-in", AccessMode: "shared"})
+	db.Create(&model.DeviceGroup{ID: 901, Type: "out", Token: "traffic-out", AccessMode: "shared"})
 	db.Create(&model.ForwardRule{ID: 900, UID: 900, DeviceGroupIn: 900, DeviceGroupOut: 901})
 	return db
 }
@@ -43,11 +43,11 @@ func TestTrafficInboxDuplicateOutOfOrderAndRestart(t *testing.T) {
 	db.First(&rule, 900)
 	var user model.User
 	db.First(&user, 900)
-	if rule.TrafficUsed != 6 || user.TrafficUsed != 3 {
-		t.Fatal(rule.TrafficUsed, user.TrafficUsed)
+	if rule.TrafficUsed != 6 {
+		t.Fatal(rule.TrafficUsed)
 	}
 	var counted model.Statistic
-	if err := db.Where("type = ? AND `key` = ?", "user_traffic", "900").First(&counted).Error; err != nil || counted.Number != 3 {
+	if err := db.Where("type = ? AND `key` = ?", userRawTrafficStatistic, "900").First(&counted).Error; err != nil || counted.Number != 6 {
 		t.Fatalf("daily total must match deduplicated receipts: %v, %v", counted.Number, err)
 	}
 	var stream model.TrafficStream
@@ -71,7 +71,7 @@ func TestTrafficInboxQueryAndTransactionFailureRetainData(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	db.Exec("CREATE TRIGGER traffic_test_fail BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+	db.Exec("CREATE TRIGGER traffic_test_fail BEFORE UPDATE ON forward_rules BEGIN SELECT RAISE(ABORT, 'test failure'); END")
 	agg := NewTrafficAggregator(time.Second)
 	agg.Flush()
 	var pending int64
@@ -116,12 +116,12 @@ func TestTrafficInboxOwnershipRejectsAndFreezesAcceptedMetadata(t *testing.T) {
 	if _, e = AcceptTrafficBatch(900, testTrafficStream, trafficReport(1, 11)); e == nil {
 		t.Fatal("pending identity payload changed")
 	}
-	db.Model(&model.DeviceGroup{}).Where("id = ?", 900).Update("ratio", "99")
+
 	NewTrafficAggregator(time.Second).Flush()
-	var user model.User
-	db.First(&user, 900)
-	if user.TrafficUsed != 5 {
-		t.Fatal("accepted price changed", user.TrafficUsed)
+	var rule model.ForwardRule
+	db.First(&rule, 900)
+	if rule.TrafficUsed != 10 {
+		t.Fatal("raw bytes changed", rule.TrafficUsed)
 	}
 	var rejected int64
 	db.Model(&model.TrafficInbox{}).Where("rejected <> ?", "").Count(&rejected)

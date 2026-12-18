@@ -125,7 +125,6 @@ func NewAgent(cfg NodeConfig) *Agent {
 	}
 	a.ruleControl = newRuleControl(a)
 	a.maintenance = maintenanceCapabilities(cfg)
-	security.DialRelay = a.dialRelay
 	return a
 }
 

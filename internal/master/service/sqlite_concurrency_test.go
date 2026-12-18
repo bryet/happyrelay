@@ -62,8 +62,8 @@ func TestSQLiteConcurrentTrafficReceiptsFlushAndAuthReads(t *testing.T) {
 	var user model.User
 	db.First(&rule, 900)
 	db.First(&user, 900)
-	if rule.TrafficUsed != 800 || user.TrafficUsed != 400 {
-		t.Fatal("concurrent accounting was not exact", rule.TrafficUsed, user.TrafficUsed)
+	if rule.TrafficUsed != 800 {
+		t.Fatal("concurrent accounting was not exact", rule.TrafficUsed)
 	}
 	pool, _ := db.DB()
 	if pool.Stats().WaitCount == 0 {

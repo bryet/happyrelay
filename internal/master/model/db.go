@@ -64,6 +64,12 @@ func InitDB(dsn string, debug bool) (*gorm.DB, error) {
 
 // AutoMigrate 执行所有表结构的自动建表与升级
 func AutoMigrate(db *gorm.DB) error {
+	if db.Migrator().HasColumn("device_groups", "enable_for_gid") || db.Migrator().HasColumn("users", "group_id") || db.Migrator().HasTable("orders") || db.Migrator().HasTable("plans") || db.Migrator().HasTable("user_groups") {
+		var marker KV
+		if db.Where("`key` = ?", "noncommercial-v1").Take(&marker).Error != nil {
+			return fmt.Errorf("legacy database requires offline maintenance archive/apply before startup")
+		}
+	}
 	for _, m := range AllModels() {
 		if err := db.AutoMigrate(m); err != nil {
 			return err

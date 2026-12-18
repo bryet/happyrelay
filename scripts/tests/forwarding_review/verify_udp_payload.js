@@ -25,12 +25,12 @@ async function main() {
     return data.data;
   };
   try {
-    const account = await checked(hosts.master, 'python3 -', `import sqlite3,secrets,time,json\nc=sqlite3.connect('/opt/nyanpass/data/data.db',timeout=10)\nt=secrets.token_hex(24)\nu=c.execute("INSERT INTO users(username,password,admin,banned) VALUES(?,?,1,0)",('review_${task}_'+secrets.token_hex(6),'!review-disabled-login')).lastrowid\nc.execute('INSERT INTO user_sessions(uid,token,token_expire) VALUES(?,?,?)',(u,t,int(time.time())+600))\nc.commit()\nprint(json.dumps({'uid':u,'token':t}))\nc.close()\n`);
+    const account = await checked(hosts.master, 'python3 -', `import sqlite3,secrets,time,json\nc=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10)\nt=secrets.token_hex(24)\nu=c.execute("INSERT INTO users(username,password,admin,banned) VALUES(?,?,1,0)",('review_${task}_'+secrets.token_hex(6),'!review-disabled-login')).lastrowid\nc.execute('INSERT INTO user_sessions(uid,token,token_expire) VALUES(?,?,?)',(u,t,int(time.time())+600))\nc.commit()\nprint(json.dumps({'uid':u,'token':t}))\nc.close()\n`);
     identity = JSON.parse(account.stdout);
     save(task+'-'+phase+artifact+'-ownership',{uid:identity.uid,createdRuleIDs:created,unit});
-    await checked(hosts.target, 'mkdir -p /opt/nyanpass/review-tests');
-    await upload(hosts.target, path.join(__dirname, fixture), '/opt/nyanpass/review-tests/' + fixture);
-    await checked(hosts.target, `systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/nyanpass/review-tests/${fixture}`);
+    await checked(hosts.target, 'mkdir -p /opt/hyperrelay/review-tests');
+    await upload(hosts.target, path.join(__dirname, fixture), '/opt/hyperrelay/review-tests/' + fixture);
+    await checked(hosts.target, `systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=180 /usr/bin/python3 /opt/hyperrelay/review-tests/${fixture}`);
     const cases = [];
     for (const [index, protocol] of ['tls_simple', 'http', 'ws', 'quic'].entries()) {
       const rule = await call('POST', '/user/forward', {
@@ -52,9 +52,9 @@ async function main() {
         await new Promise(resolve=>setTimeout(resolve,100));
       }
     }else await new Promise(resolve => setTimeout(resolve, 1500));
-    await checked(hosts.client, 'mkdir -p /opt/nyanpass/review-tests');
-    await upload(hosts.client, path.join(__dirname, 'udp_payload_client.py'), '/opt/nyanpass/review-tests/udp_payload_client.py');
-    const probe = exec(hosts.client, 'python3 /opt/nyanpass/review-tests/udp_payload_client.py', JSON.stringify({ phase, cases, recovery, halfclose, fail_fast:failFast }));
+    await checked(hosts.client, 'mkdir -p /opt/hyperrelay/review-tests');
+    await upload(hosts.client, path.join(__dirname, 'udp_payload_client.py'), '/opt/hyperrelay/review-tests/udp_payload_client.py');
+    const probe = exec(hosts.client, 'python3 /opt/hyperrelay/review-tests/udp_payload_client.py', JSON.stringify({ phase, cases, recovery, halfclose, fail_fast:failFast }));
     let injected;
     if (recovery) {
       const restart = (async () => {
@@ -74,7 +74,7 @@ async function main() {
     const errors = [];
     if(identity&&created.length&&phase==='after')try{const status=await call('GET','/admin/devicegroup/10/rule_status');if(status.traffic_version>=1)await require('./settle_traffic').settleTraffic(created)}catch(error){errors.push(error.message)}
     for (const id of created) { try { await call('DELETE', '/user/forward/' + id); } catch (error) { errors.push(error.message); } }
-    if (identity && errors.length === 0) await checked(hosts.master, 'python3 -', `import sqlite3\nc=sqlite3.connect('/opt/nyanpass/data/data.db',timeout=10)\nc.execute('DELETE FROM user_sessions WHERE uid=?',(${identity.uid},))\nc.execute('DELETE FROM users WHERE id=?',(${identity.uid},))\nc.commit()\nc.close()\n`);
+    if (identity && errors.length === 0) await checked(hosts.master, 'python3 -', `import sqlite3\nc=sqlite3.connect('/opt/hyperrelay/master/data/data.db',timeout=10)\nc.execute('DELETE FROM user_sessions WHERE uid=?',(${identity.uid},))\nc.execute('DELETE FROM users WHERE id=?',(${identity.uid},))\nc.commit()\nc.close()\n`);
     const stopped = await exec(hosts.target, 'systemctl stop ' + unit);
     if (stopped.code !== 0) errors.push('Unable to stop bounded UDP fixture: ' + stopped.stderr);
     save(task + '-' + phase + artifact + '-cleanup', { createdRuleIDs: created, errors, cleaned: errors.length === 0 });

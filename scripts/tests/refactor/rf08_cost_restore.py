@@ -1,6 +1,6 @@
 """Only RF08-owned diagnostic switch on the original ingress service."""
 import hashlib,json,os,pathlib,re,subprocess,sys
-config=pathlib.Path(sys.argv[1]);assert re.fullmatch(r'/opt/nyanpass/review-tests/RF08/[0-9TZ-]+-[0-9a-f]{6}/cost-config.json',str(config))
+config=pathlib.Path(sys.argv[1]);assert re.fullmatch(r'/opt/hyperrelay/review-tests/RF08/[0-9TZ-]+-[0-9a-f]{6}/cost-config.json',str(config))
 c=json.loads(config.read_text());mode=sys.argv[2];assert mode in ('on','off','restore')
 p=pathlib.Path('/etc/systemd/system/nyanpass-node.service.d/60-review-diagnostics.conf')
 backup=config.parent/'diagnostics.original';original=backup.read_bytes();digest=lambda b:hashlib.sha256(b).hexdigest();assert digest(original)==c['original_sha256']

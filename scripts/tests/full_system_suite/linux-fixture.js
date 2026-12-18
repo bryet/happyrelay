@@ -17,7 +17,7 @@ if (process.platform !== 'linux' || origin.protocol !== 'http:' || origin.hostna
 async function execRemote(command) {
   const prefix = 'python3 -c "';
   const sql = command.trim();
-  const legacyDatabase = "'/opt/hyperrelay/data/data.db'";
+  const legacyDatabase = "'/opt/hyperrelay/master/data/data.db'";
   if (!sql.startsWith(prefix) || !sql.endsWith('"') || !sql.includes(legacyDatabase) ||
       realpathSync(database) !== database) {
     throw new Error('Invalid isolated SQLite fixture');

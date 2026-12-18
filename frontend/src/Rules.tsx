@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CirclePause, CirclePlay, Copy, Ellipsis, GitBranch,
-  FolderClosed, Pause, Pencil, Play, Plus, RefreshCw, Search, Trash2,
+  Pause, Pencil, Play, Plus, RefreshCw, Search, Trash2,
 } from 'lucide-react'
 import {
   deleteRule, errorText, listGroups, listRules, request, saveRule, SessionExpired,
@@ -9,8 +9,7 @@ import {
 } from './api'
 import { Dialog, RuleEditor } from './RuleEditor'
 import { entryEndpoint, protocolName, ruleConfig, ruleStatus } from './ruleConfig'
-import { bytes, CopyText, date, IconAction, jsonObject, LoadState, Metrics, numeric, object, string, useOperations, useResource, type Field, type Row } from './PageParts'
-import { useFolders } from './FolderActions'
+import { bytes, CopyText, date, IconAction, jsonObject, Metrics, numeric, object, string, useOperations, useResource, type Field, type Row } from './PageParts'
 import { listSizes, usePageSize } from './ListQuery'
 
 const emptyPage = { items: [] as Rule[], total: 0 }
@@ -64,7 +63,7 @@ function RuleRow({ rule, groups, pending, selected, onSelect, onEdit, onToggle, 
   const outbound = groups.get(rule.device_group_out)
   const outName = rule.device_group_out ? outbound?.name ?? `#${rule.device_group_out}` : '直连'
   const endpoint = entryEndpoint(inbound?.connect_host, rule.listen_port)
-  const transport = string(config.tunnel_type) || (outbound?.type === 'DeviceGroupType_ChainOutbound' ? '链式出口' : outbound ? outbound.display_protocol || 'tls_simple' : '')
+  const transport = string(config.tunnel_type) || (outbound ? outbound.display_protocol || 'tls_simple' : '')
   const transportName = ['tls_simple', 'tls', 'smux'].includes(transport) ? 'TLS' : transport.toUpperCase()
   const toggle = rule.paused ? '恢复' : '暂停'
   const copyEndpoint = async () => {
@@ -108,13 +107,12 @@ function RuleRow({ rule, groups, pending, selected, onSelect, onEdit, onToggle, 
   )
 }
 
-export function Rules({ token, onExpired, owner }: { token: string; onExpired: (message: string) => void; owner?: number }) {
+export function Rules({ token, onExpired }: { token: string; onExpired: (message: string) => void }) {
   const [listResult, setListResult] = useState<{ key: string; rows?: typeof emptyPage; error?: string } | null>(null)
   const [groups, setGroups] = useState<DeviceGroup[]>([])
   const [counts, setCounts] = useState<number[] | null>(null)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = usePageSize(owner ? 'managed-rules' : 'rules', 15)
-  const [folder, setFolder] = useState('')
+  const [pageSize, setPageSize] = usePageSize('rules', 15)
   const [status, setStatus] = useState<RuleFilter>('')
   const [search, setSearch] = useState('')
   const [name, setName] = useState('')
@@ -131,22 +129,20 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
   const [selection, setSelection] = useState<Map<number, Rule>>(() => new Map())
   const [exportText, setExportText] = useState('')
   const [more, setMore] = useState<Rule | null>(null)
-  const scope = owner ? `/admin/user/${owner}/forward` : '/user/forward'
+  const scope = '/user/forward'
   const context = { token, onExpired }
-  const allowance = useResource<Row>(owner ? null : '/user/statistic', context)
+  const allowance = useResource<Row>('/user/statistic', context)
   const operations = useOperations(context)
   const selected = [...selection.keys()]
   const clearSelection = () => setSelection(new Map())
-  const setRuleFolder = (value: string) => { setFolder(value); setPage(1); clearSelection() }
-  const folderOps = useFolders(scope + '/folder', folder, setRuleFolder, context)
-  const queryKey = JSON.stringify([page, pageSize, status, name, folder, advancedSearch, sort, reload])
+  const queryKey = JSON.stringify([page, pageSize, status, name, advancedSearch, sort, reload])
   const loading = listResult?.key !== queryKey
   const rows = loading ? emptyPage : listResult.rows ?? emptyPage
   const listError = loading ? '' : listResult.error
 
   useEffect(() => {
     const request = new AbortController()
-    listRules(token, page, pageSize, { status, name, folder, search: advancedSearch, sort }, request.signal, scope).then(result => {
+    listRules(token, page, pageSize, { status, name, search: advancedSearch, sort }, request.signal, scope).then(result => {
       if (request.signal.aborted) return
       const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
       if (page > lastPage) setPage(lastPage)
@@ -165,18 +161,18 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
       else setListResult({ key: queryKey, error: errorText(error) })
     })
     return () => request.abort()
-  }, [token, page, pageSize, status, name, folder, advancedSearch, sort, queryKey, onExpired, scope])
+  }, [token, page, pageSize, status, name, advancedSearch, sort, queryKey, onExpired, scope])
 
   useEffect(() => {
     const request = new AbortController()
     setLookupError('')
-    listGroups(token, request.signal, owner).then(setGroups).catch(error => {
+    listGroups(token, request.signal).then(setGroups).catch(error => {
       if (request.signal.aborted) return
       if (error instanceof SessionExpired) onExpired(error.message)
       else setLookupError(errorText(error))
     })
     return () => request.abort()
-  }, [token, lookupsReload, onExpired, owner])
+  }, [token, lookupsReload, onExpired])
 
   useEffect(() => {
     const request = new AbortController()
@@ -203,7 +199,7 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
 
   async function changeRule(change: RuleChange, rule?: Rule) {
     try {
-      await saveRule(token, change, rule, folder, scope)
+      await saveRule(token, change, rule, undefined, scope)
       setNotification(rule ? '规则已保存' : '规则已创建')
       setEditor(null)
       refresh()
@@ -274,9 +270,8 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
         { key: 'config', label: '默认配置（JSON）', type: 'json' }],
       run: async ({ config, ...data }) => {
         const target = edit ? 'batch_change' : 'batch_create'
-        const query = !edit && Number(folder) > 0 ? '?folder_id=' + folder : ''
         const configKey = edit ? 'json_settings' : 'config'
-        const reply = await request(`${scope}/${target}${query}`, {
+        const reply = await request(`${scope}/${target}`, {
           token, method: 'POST', body: { ...data, [configKey]: config === undefined ? '' : JSON.stringify(jsonObject(config)) },
         })
         operations.setResult(<p>{reply.msg}。拒绝 {reply.rejected_count ?? 0} 条。</p>)
@@ -353,7 +348,7 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
   return (
     <>
       <div className="page-heading">
-        <div><h1>{owner ? '代管规则' : '转发规则'}</h1><p>{owner ? `用户 #${owner} · 管理该账号的转发规则。` : '管理入口、出口与目标地址，查看规则状态及流量。'}</p></div>
+        <div><h1>转发规则</h1><p>管理入口、出口与目标地址，查看规则状态及流量。</p></div>
         <div className="page-actions">
           <button className="button" disabled={!canBatch} onClick={() => batch(true)}>按端口更新</button>
           <button className="button" disabled={!canBatch} onClick={() => batch(false)}>批量导入</button>
@@ -373,9 +368,7 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
         ))}
       </section>
       {allowance.data && <Metrics items={[
-        ['流量（已用 / 额度）', `${bytes(allowance.data.traffic_used)} / ${numeric(allowance.data.traffic_enable) > 0 ? bytes(allowance.data.traffic_enable) : '不限'}`],
         ['规则配额', `${numeric(allowance.data.rule_count)} / ${numeric(allowance.data.max_rules) || '不限'}`],
-        ['到期时间', date(allowance.data.expire)],
         ['今日转发量（未计倍率）', allowance.data.traffic_today == null ? '—' : bytes(allowance.data.traffic_today)],
         ['昨日转发量（未计倍率）', allowance.data.traffic_yesterday == null ? '—' : bytes(allowance.data.traffic_yesterday)],
       ]} />}
@@ -384,9 +377,9 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
       {exportText && <Dialog title="批量导出规则" busy={false} onClose={() => setExportText('')}>
         <div className="dialog-body"><CopyText label="规则 JSON" value={exportText} multiline /></div>
       </Dialog>}
-      {operations.components}{folderOps.notices}<LoadState {...folderOps} />
+      {operations.components}
       {lookupError && <div className="notice lookup-error" role="alert">
-        <span>设备组或文件夹加载失败。{lookupError}</span>
+        <span>节点列表加载失败。{lookupError}</span>
         <button className="button compact" onClick={() => setLookupsReload(value => value + 1)}>重试</button>
       </div>}
       <section className="rules-panel" aria-label="规则列表">
@@ -402,13 +395,6 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
           <div className="toolbar-filters">
             <button type="button" className="button compact" onClick={filterByPath}>组合搜索{filterActive ? '（已启用）' : ''}</button>
             {filterActive && <button type="button" className="button compact" onClick={() => { setAdvancedSearch({}); setPage(1); clearSelection() }}>清除组合条件</button>}
-            <span className="select-wrap filter-select folder-select">
-              <FolderClosed size={16} />
-                <select aria-label="按文件夹筛选" value={folder} onChange={event => setRuleFolder(event.target.value)}>
-                <option value="">全部文件夹</option><option value="unbound">未分类</option>
-                  {folderOps.folders.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-              </select><ChevronDown size={15} />
-            </span>
             <select aria-label="规则排序" value={sort} onChange={event => { setSort(event.target.value); setPage(1) }}>
               <option value="">最新规则优先</option><option value="id:0">最早规则优先</option>
               {Object.entries({ name: '名称', listen_port: '监听端口', traffic_used: '累计流量', device_group_in: '入口设备组', device_group_out: '出口设备组' }).map(([key, label]) =>
@@ -425,12 +411,10 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
             <button className="icon-button bordered" type="button" aria-label="刷新规则" data-tooltip="刷新规则" onClick={refresh} disabled={loading}><RefreshCw size={17} /></button>
           </div>
         </div>
-        <div className="rules-tools">
-          {folderOps.controls}
-          {selected.length > 0 && <div className="page-actions">
+        {selected.length > 0 && <div className="rules-tools">
+          <div className="page-actions">
             <span className="muted">已选 {selected.length} 条</span>
             <button className="button compact" onClick={exportSelected} disabled={loading || !!listError}>批量导出</button>
-            <button className="button compact" onClick={() => folderOps.move(selected, refresh)}>移动</button>
             <button className="button compact" onClick={() => operations.open({ title: '批量修改状态',
               fields: [{ key: 'paused', label: '勾选为暂停', type: 'check' }],
               run: data => updateSelected('paused', data.paused),
@@ -442,8 +426,8 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
               title: '批量删除规则', description: `确认删除选定的 ${selected.length} 条规则？`,
               run: async () => { await operations.mutate(scope, 'DELETE', { ids: selected }); clearSelection(); refresh() },
             })}>批量删除</button>
-          </div>}
-        </div>
+          </div>
+        </div>}
         <div className="table-wrap" aria-busy={loading} tabIndex={0} role="region" aria-label="转发规则表格">
           <table role="table">
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">规则名称</th><th scope="col" role="columnheader">转发路径</th><th scope="col" role="columnheader">入口地址 / 端口</th><th scope="col" role="columnheader">状态</th><th scope="col" role="columnheader">累计流量</th><th scope="col" role="columnheader" className="align-right">操作</th></tr></thead>
@@ -465,8 +449,8 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
                   {loading ? <p role="status">正在加载规则…</p> : listError ? <>
                     <p role="alert">{listError}</p>
                     <button className="button" onClick={() => setReload(value => value + 1)}>重试</button>
-                  </> : <><p>{name || status || folder || filterActive ? '没有符合条件的规则' : '暂无转发规则'}</p>
-                    {!name && !status && !folder && !filterActive && <button className="button" onClick={() => openEditor('new')}><Plus size={17} />新建规则</button>}
+                  </> : <><p>{name || status || filterActive ? '没有符合条件的规则' : '暂无转发规则'}</p>
+                    {!name && !status && !filterActive && <button className="button" onClick={() => openEditor('new')}><Plus size={17} />新建规则</button>}
                   </>}
                 </div>
               </td></tr>}
@@ -504,7 +488,6 @@ export function Rules({ token, onExpired, owner }: { token: string; onExpired: (
           <button className="button" onClick={() => { setMore(null); tune(more) }}>高级配置</button>
           <button className="button" onClick={() => { setMore(null); tuneJSON(more) }}>编辑配置 JSON</button>
           <button className="button" onClick={() => { setMore(null); setEditor({ copy: more }) }}>复制为新规则</button>
-          <button className="button" onClick={() => { setMore(null); folderOps.move([more.id], refresh) }}>移动文件夹</button>
           <button className="button" onClick={() => { setMore(null); resetTraffic([more.id]) }}>清零流量</button>
           <button className="button" onClick={() => {
             setMore(null)

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"encoding/json"
+	"hyperrelay/internal/master/config"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -16,6 +17,9 @@ import (
 )
 
 func setupMiddlewareTestDB(t *testing.T) {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "mw_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
@@ -63,7 +67,7 @@ func TestAuthRequired_BannedUserImmediatelyRejected(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	setupMiddlewareTestDB(t)
 
-	u := model.User{Username: "liveban", Password: "x", GroupID: 1}
+	u := model.User{Username: "liveban", Password: "x"}
 	if err := model.DB.Create(&u).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +148,7 @@ func TestStatusWebSocketAuth_ExtractsBearerFromSubprotocol(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	setupMiddlewareTestDB(t)
 
-	u := model.User{Username: "wsuser", Password: "x", GroupID: 1}
+	u := model.User{Username: "wsuser", Password: "x"}
 	_ = model.DB.Create(&u).Error
 	tok := GenerateToken()
 	_ = model.DB.Create(&model.UserSession{UID: int64(u.ID), Token: tok, TokenExpire: time.Now().Add(time.Hour).Unix()}).Error

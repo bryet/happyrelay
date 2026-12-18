@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {root,hosts,exec,upload,sha,createRun,linuxTests}=require('./support');
 async function nativeTests(run,pkg,filter,benchmark=false,previous){
- const name=pkg.split('/').pop()+'.test',bin=path.join(run.raw,name),remote='/opt/nyanpass/review-tests/RF05/'+run.id,unit='nyanpass-review-rf05-native-'+crypto.randomBytes(5).toString('hex');
+ const name=pkg.split('/').pop()+'.test',bin=path.join(run.raw,name),remote='/opt/hyperrelay/review-tests/RF05/'+run.id,unit='nyanpass-review-rf05-native-'+crypto.randomBytes(5).toString('hex');
  run.local('build-'+name,'go',['test','-c','-o',bin,pkg],{env:{...process.env,GOOS:'linux',GOARCH:'amd64',CGO_ENABLED:'0'}});
  if(!benchmark&&previous&&sha(bin)===previous.binary_sha256){const reused=reuseResult(run,previous,name+'.json');run.note(reused);return reused}
  assert.equal((await exec(hosts.ingress,'mkdir -p '+remote)).code,0);await upload(hosts.ingress,bin,remote+'/'+name);

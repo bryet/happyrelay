@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"hyperrelay/internal/master/config"
 	"path/filepath"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 )
 
 func setupFolderTestDB(t *testing.T) *gorm.DB {
+	originalDeployment := config.GlobalConfig
+	config.GlobalConfig.Operations = nil
+	t.Cleanup(func() { config.GlobalConfig = originalDeployment })
 	dbPath := filepath.Join(t.TempDir(), "folder_service_test.db")
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
@@ -126,8 +130,8 @@ func TestDeviceGroupFolderService(t *testing.T) {
 	folderID := folders[0].ID
 
 	// 2. 创建设备组并绑定
-	dg1 := model.DeviceGroup{Name: "Node 1", Token: "tok-1", Type: model.DGTypeInbound}
-	dg2 := model.DeviceGroup{Name: "Node 2", Token: "tok-2", Type: model.DGTypeInbound}
+	dg1 := model.DeviceGroup{Name: "Node 1", Token: "tok-1", Type: model.DGTypeInbound, AccessMode: "shared"}
+	dg2 := model.DeviceGroup{Name: "Node 2", Token: "tok-2", Type: model.DGTypeInbound, AccessMode: "shared"}
 	db.Create(&dg1)
 	db.Create(&dg2)
 

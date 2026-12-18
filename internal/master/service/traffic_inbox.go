@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"gorm.io/gorm"
-	"math"
 	"hyperrelay/internal/master/model"
 	"hyperrelay/pkg/diagnostics"
 	"hyperrelay/pkg/protocol"
+	"math"
 	"sort"
 )
 
@@ -121,27 +121,8 @@ func acceptTrafficBatch(group uint, expectedStream string, report protocol.RuleR
 			}
 		}
 		byID := make(map[uint]model.ForwardRule)
-		groups := map[uint]bool{group: true}
 		for _, r := range rules {
 			byID[r.ID] = r
-			if r.DeviceGroupOut > 0 {
-				groups[uint(r.DeviceGroupOut)] = true
-			}
-		}
-		groupIDs := make([]uint, 0, len(groups))
-		for id := range groups {
-			groupIDs = append(groupIDs, id)
-		}
-		var rows []model.DeviceGroup
-		if e := tx.Select("id,ratio").Where("id IN ?", groupIDs).Find(&rows).Error; e != nil {
-			return e
-		}
-		ratios := make(map[uint]string)
-		for _, row := range rows {
-			if len(row.Ratio) > 128 {
-				return errors.New("traffic billing metadata exceeds limit")
-			}
-			ratios[row.ID] = row.Ratio
 		}
 		entries := make([]trafficEntry, 0, len(stats))
 		for _, item := range stats {
@@ -150,11 +131,7 @@ func acceptTrafficBatch(group uint, expectedStream string, report protocol.RuleR
 				ack.Rejected = append(ack.Rejected, item.RuleID)
 				continue
 			}
-			outRatio := "0"
-			if r.DeviceGroupOut > 0 {
-				outRatio = ratios[uint(r.DeviceGroupOut)]
-			}
-			entries = append(entries, trafficEntry{RuleID: r.ID, Bytes: item.Bytes, UID: r.UID, In: group, Out: uint(r.DeviceGroupOut), InRatio: ratios[group], OutRatio: outRatio})
+			entries = append(entries, trafficEntry{RuleID: r.ID, Bytes: item.Bytes, UID: r.UID, In: group, Out: uint(r.DeviceGroupOut)})
 		}
 		payload, _ := json.Marshal(entries)
 		rejected := ""

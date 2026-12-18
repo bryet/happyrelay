@@ -1046,8 +1046,8 @@ def recharge_orders():
 
 def change_ping_target():
     observer = live.actor('ping-observer')
-    first = live.group('ping-first', 'DeviceGroupType_AgentOnly')
-    second = live.group('ping-second', 'DeviceGroupType_AgentOnly')
+    first = live.group('ping-first', 'DeviceGroupType_Inbound')
+    second = live.group('ping-second', 'DeviceGroupType_Inbound')
     target_a = ui.cfg['target'].rsplit(':', 1)[0]
     target_b = ui.cfg['ping_alternate']
     live.run_dir = Path(tempfile.mkdtemp(prefix='ping-accept-', dir=ui.ARTIFACTS))
@@ -1716,8 +1716,8 @@ def payment_settings_edits():
 
 
 def offline_policy_edits():
-    first = live.group('offline-first','DeviceGroupType_AgentOnly')
-    second = live.group('offline-second','DeviceGroupType_AgentOnly')
+    first = live.group('offline-first','DeviceGroupType_Inbound')
+    second = live.group('offline-second','DeviceGroupType_Inbound')
     key = 'device-offline-notify-config'
     read = lambda: live.kv(key)
     def policy(grace, retention, enable_grace=True, enable_retention=True):

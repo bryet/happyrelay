@@ -50,52 +50,34 @@ type DeviceGroupListOption struct {
 
 // DeviceGroupSaveRequest 设备组创建强类型请求体 (Station 5, Station 15)
 type DeviceGroupSaveRequest struct {
-	Name          string      `json:"name"`
-	Type          string      `json:"type"`
-	Ratio         interface{} `json:"ratio"`
-	EnableForGID  interface{} `json:"enable_for_gid"`
-	ConnectHost   string      `json:"connect_host"`
-	PortRange     string      `json:"port_range"`
-	AllowedOut    string      `json:"allowed_out"`
-	AllowedIn     string      `json:"allowed_in"`
-	Note          string      `json:"note"`
-	DownSec       *int        `json:"down_sec"`
-	FallbackGroup *int64      `json:"fallback_group"`
-	HideStatus    *int        `json:"hide_status"`
-	ShowOrder     *int        `json:"show_order"`
-	Token         string      `json:"token"`
-	Config        interface{} `json:"config"`
-	FolderID      uint        `json:"folder_id"`
+	AccessMode     string      `json:"access_mode"`
+	AllowedUserIDs string      `json:"allowed_user_ids"`
+	Name           string      `json:"name"`
+	Type           string      `json:"type"`
+	ConnectHost    string      `json:"connect_host"`
+	PortRange      string      `json:"port_range"`
+	AllowedOut     string      `json:"allowed_out"`
+	AllowedIn      string      `json:"allowed_in"`
+	Note           string      `json:"note"`
+	DownSec        *int        `json:"down_sec"`
+	FallbackGroup  *int64      `json:"fallback_group"`
+	HideStatus     *int        `json:"hide_status"`
+	ShowOrder      *int        `json:"show_order"`
+	Token          string      `json:"token"`
+	Config         interface{} `json:"config"`
+	FolderID       uint        `json:"folder_id"`
 }
 
 // ToModel 将请求体转换为数据库实体
 func (r *DeviceGroupSaveRequest) ToModel() model.DeviceGroup {
 	var group model.DeviceGroup
+	group.AccessMode = r.AccessMode
+	if group.AccessMode == "" {
+		group.AccessMode = "shared"
+	}
+	group.AllowedUserIDs = r.AllowedUserIDs
 	group.Name = strings.TrimSpace(r.Name)
 	group.Type = r.Type
-	if r.Ratio != nil {
-		switch rf := r.Ratio.(type) {
-		case float64:
-			if rf >= 0 {
-				group.Ratio = fmt.Sprintf("%.2f", rf)
-			} else {
-				group.Ratio = "1.0"
-			}
-		case string:
-			if s := strings.TrimSpace(rf); s != "" {
-				group.Ratio = s
-			} else {
-				group.Ratio = "1.0"
-			}
-		default:
-			group.Ratio = "1.0"
-		}
-	} else {
-		group.Ratio = "1.0"
-	}
-	if r.EnableForGID != nil {
-		group.EnableForGID = fmt.Sprintf("%v", r.EnableForGID)
-	}
 	group.ConnectHost = r.ConnectHost
 	group.PortRange = r.PortRange
 	group.AllowedOut = r.AllowedOut
@@ -131,36 +113,36 @@ func (r *DeviceGroupSaveRequest) ToModel() model.DeviceGroup {
 
 // DeviceGroupUpdateRequest 设备组更新强类型请求体 (Station 5, Station 15)
 type DeviceGroupUpdateRequest struct {
-	Name          *string     `json:"name"`
-	Type          *string     `json:"type"`
-	Ratio         interface{} `json:"ratio"`
-	EnableForGID  interface{} `json:"enable_for_gid"`
-	ConnectHost   *string     `json:"connect_host"`
-	PortRange     *string     `json:"port_range"`
-	AllowedOut    *string     `json:"allowed_out"`
-	AllowedIn     *string     `json:"allowed_in"`
-	Note          *string     `json:"note"`
-	DownSec       *int        `json:"down_sec"`
-	FallbackGroup *int64      `json:"fallback_group"`
-	HideStatus    *int        `json:"hide_status"`
-	ShowOrder     *int        `json:"show_order"`
-	Config        interface{} `json:"config"`
+	AccessMode     *string     `json:"access_mode"`
+	AllowedUserIDs *string     `json:"allowed_user_ids"`
+	Name           *string     `json:"name"`
+	Type           *string     `json:"type"`
+	ConnectHost    *string     `json:"connect_host"`
+	PortRange      *string     `json:"port_range"`
+	AllowedOut     *string     `json:"allowed_out"`
+	AllowedIn      *string     `json:"allowed_in"`
+	Note           *string     `json:"note"`
+	DownSec        *int        `json:"down_sec"`
+	FallbackGroup  *int64      `json:"fallback_group"`
+	HideStatus     *int        `json:"hide_status"`
+	ShowOrder      *int        `json:"show_order"`
+	Config         interface{} `json:"config"`
 }
 
 // ToUpdatesMap 将更新请求体转换为字段字典
 func (r *DeviceGroupUpdateRequest) ToUpdatesMap() map[string]interface{} {
 	updates := make(map[string]interface{})
+	if r.AccessMode != nil {
+		updates["access_mode"] = *r.AccessMode
+	}
+	if r.AllowedUserIDs != nil {
+		updates["allowed_user_ids"] = *r.AllowedUserIDs
+	}
 	if r.Name != nil {
 		updates["name"] = strings.TrimSpace(*r.Name)
 	}
 	if r.Type != nil {
 		updates["type"] = *r.Type
-	}
-	if r.Ratio != nil {
-		updates["ratio"] = fmt.Sprintf("%v", r.Ratio)
-	}
-	if r.EnableForGID != nil {
-		updates["enable_for_gid"] = fmt.Sprintf("%v", r.EnableForGID)
 	}
 	if r.ConnectHost != nil {
 		updates["connect_host"] = *r.ConnectHost
@@ -233,6 +215,9 @@ func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser 
 	if group.Name == "" {
 		return nil, ErrDeviceGroupNameEmpty
 	}
+	if group.Type != "" && group.NormalizedType() == "" {
+		return nil, errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
+	}
 
 	if isUserRoute && (currentUser != nil && !currentUser.Admin) {
 		if !currentUser.AllowDevice {
@@ -264,6 +249,15 @@ func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser 
 		group.UID = int64(currentUser.ID)
 	}
 
+	if group.AccessMode == "" {
+		group.AccessMode = "shared"
+	}
+	if err := model.ValidateTechnicalACL(group.AccessMode, group.AllowedUserIDs); err != nil {
+		return nil, err
+	}
+	if err := group.ValidateConfiguration(); err != nil {
+		return nil, err
+	}
 	group.Type = group.NormalizedType()
 	if !group.IsOutbound() {
 		group.FallbackGroup = 0
@@ -290,7 +284,7 @@ func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser 
 		})
 	}
 
-	SyncChainOutbounds(group)
+	GlobalNodeManager.ScheduleAllRulePlans()
 	return group, nil
 }
 
@@ -329,6 +323,9 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 		if t, ok := typeVal.(string); ok && t != "" {
 			tmp := model.DeviceGroup{Type: t}
 			norm := tmp.NormalizedType()
+			if norm == "" {
+				return nil, errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
+			}
 			updates["type"] = norm
 			finalType = norm
 		}
@@ -363,6 +360,16 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 		updates["config"] = text
 	}
 
+	mode, ids := group.AccessMode, group.AllowedUserIDs
+	if v, ok := updates["access_mode"].(string); ok {
+		mode = v
+	}
+	if v, ok := updates["allowed_user_ids"].(string); ok {
+		ids = v
+	}
+	if err := model.ValidateTechnicalACL(mode, ids); err != nil {
+		return nil, err
+	}
 	previousToken := group.Token
 	if err := model.UpdateDeviceGroupWithPlan(model.DB.WithContext(ctx), &group, updates); err != nil {
 		return nil, fmt.Errorf("保存配置失败: %w", err)
@@ -376,7 +383,7 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 		_ = model.DB.WithContext(ctx).Model(&group).Update("allow_stream_replace", true).Error
 		GlobalNodeManager.DisconnectDeviceGroup(group.ID)
 	}
-	SyncChainOutbounds(&group)
+	GlobalNodeManager.ScheduleAllRulePlans()
 	GlobalNodeManager.PushRulesForDeviceGroup(group.ID)
 	GlobalNodeManager.CheckAndPushFailoverRules(group.ID)
 
@@ -397,7 +404,6 @@ func (s *deviceGroupService) DeleteDeviceGroups(ctx context.Context, currentUser
 				}
 				GlobalNodeManager.DisconnectDeviceGroup(group.ID)
 				GlobalNodeManager.CheckAndPushFailoverRules(group.ID)
-				model.DB.WithContext(ctx).Where("group_id = ?", id).Delete(&model.ChainOutbound{})
 				model.DB.WithContext(ctx).Where("dg_id = ?", id).Delete(&model.DeviceGroupFolderRel{})
 				model.DB.WithContext(ctx).Where("device_group_id = ?", id).Delete(&model.TrafficStream{})
 			}

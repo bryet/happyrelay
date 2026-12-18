@@ -215,7 +215,7 @@ def devices():
         click('刷新列表')
     if not named('/devicegroup',n):
         click('新建设备组')
-        edit({'name':n,'type':'DeviceGroupType_AgentOnly','ratio':1.25,'note':prefix},'确认')
+        edit({'name':n,'type':'DeviceGroupType_Inbound','ratio':1.25,'note':prefix},'确认')
     created=named('/devicegroup',n)
     device_id=created['id']
     row_action(n,'编辑')

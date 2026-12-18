@@ -1,4 +1,4 @@
-name: Release Binaries and Docker Image
+name: Release Native Binaries
 
 on:
   push:
@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: write
-  packages: write
 
 jobs:
   release-binaries:
@@ -55,6 +54,11 @@ jobs:
           npm ci --no-fund --no-audit
           npm run build
 
+      - name: Build current manuals and verify retired resources
+        run: |
+          node docs/manual/build_site.mjs
+          node frontend/tests/noncommercial_static.mjs
+
       - name: Cross-compile static Linux binaries (amd64 & arm64)
         env:
           REL_VERSION: ${{ steps.meta.outputs.version }}
@@ -63,6 +67,7 @@ jobs:
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w -X hyperrelay/internal/master/service.BuildVersion=${REL_VERSION}" -o "dist/bin/master_linux_${arch}" ./cmd/master
             CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w" -o "dist/bin/node_linux_${arch}" ./cmd/node
+            CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w" -o "dist/bin/maintenance_linux_${arch}" ./cmd/maintenance
           done
 
       - name: Package release bundles and SHA256SUMS
@@ -76,11 +81,12 @@ jobs:
             mkdir -p "$stage/public/console" "$stage/public/docs" "$stage/public/download"
 
             install -m 0755 "dist/bin/master_linux_${arch}" "$stage/master"
+            install -m 0755 "dist/bin/maintenance_linux_${arch}" "$stage/maintenance"
             printf '%s\n' "$REL_VERSION" > "$stage/VERSION"
             install -m 0755 scripts/release/offline.sh "$stage/offline.sh"
             install -m 0755 scripts/release/hyperrelay.sh "$stage/hyperrelay.sh"
             install -m 0755 scripts/release/cert.sh "$stage/cert.sh"
-            cp release/docker/config.example.yml "$stage/config.example.yml"
+            cp config.example.yml "$stage/config.example.yml"
 
             # Static public assets + freshly built console + online manual
             cp -a public/. "$stage/public/"
@@ -118,12 +124,6 @@ jobs:
             bash <(curl -Ls https://raw.githubusercontent.com/burce538/HyperRelay/main/install.sh)
             ```
 
-            ### Docker Compose 快速启动
-
-            ```bash
-            docker pull ghcr.io/burce538/hyperrelay:${{ steps.meta.outputs.version }}
-            ```
-
             ### 交流与文档
             - Telegram 交流群：https://t.me/ourhyperrelay
             - 项目主页与完整文档：https://github.com/burce538/HyperRelay
@@ -135,49 +135,3 @@ jobs:
             dist/release/node_linux_amd64
             dist/release/node_linux_arm64
             dist/release/SHA256SUMS.txt
-
-  docker-image:
-    name: Build & Push Multi-Arch Docker Image (GHCR)
-    needs: release-binaries
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
-
-      - name: Build and push multi-arch image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            RELEASE_VERSION=${{ github.ref_name }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max

@@ -13,14 +13,10 @@ import (
 
 // HandleBatchUpdateForwardRules 批量更新转发规则属性 (暂停/启用、设备组变更、配置覆盖)
 func HandleBatchUpdateForwardRules(c *gin.Context) {
-	handleBatchUpdateForwardRules(c, false)
+	handleBatchUpdateForwardRules(c)
 }
 
-func HandleAdminBatchUpdateForwardRules(c *gin.Context) {
-	handleBatchUpdateForwardRules(c, true)
-}
-
-func handleBatchUpdateForwardRules(c *gin.Context, acrossUsers bool) {
+func handleBatchUpdateForwardRules(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
@@ -31,21 +27,6 @@ func handleBatchUpdateForwardRules(c *gin.Context, acrossUsers bool) {
 	}
 
 	targetUID := int64(user.ID)
-	if acrossUsers {
-		if !user.Admin {
-			FailStatus(c, 403, 403, "需要管理员权限")
-			return
-		}
-		targetUID = 0
-	}
-	if user.Admin && c.Param("id") != "" {
-		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-		if err != nil || id <= 0 {
-			Fail(c, "无效用户 ID")
-			return
-		}
-		targetUID = id
-	}
 	if err := service.DefaultForwardRuleService.BatchUpdateRules(c.Request.Context(), user, targetUID, items); err != nil {
 		Fail(c, err.Error())
 		return
@@ -60,13 +41,6 @@ func HandleBatchCreateForwardRules(c *gin.Context) {
 	user := uVal.(*model.User)
 
 	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
 
 	var req service.BatchCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -96,13 +70,6 @@ func HandleBatchChangeForwardRules(c *gin.Context) {
 	user := uVal.(*model.User)
 
 	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
 
 	var req service.BatchChangeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

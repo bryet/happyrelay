@@ -4,7 +4,7 @@ const {hosts,exec,upload,save}=require('./infra');
 const {checked}=require('./deploy');
 const {login,request}=require('./api');
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const base='/opt/nyanpass/review-tests/F02';
+const base='/opt/hyperrelay/review-tests/F02';
 const task=process.argv[2]||'F02';
 async function main(){
  let token, originals={},changed=new Set(),rules=[],results=[];

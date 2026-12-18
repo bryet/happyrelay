@@ -52,8 +52,8 @@ func NewListenerManager() *ListenerManager {
 	return &ListenerManager{ports: make(map[string]*managedListener), budget: resource.ProcessListeners()}
 }
 
-func (m *ListenerManager) Prepare(network string, port int, loopback ...bool) (*ListenerLease, error) {
-	return m.prepare(network, port, listenerHost(loopback), false)
+func (m *ListenerManager) Prepare(network string, port int) (*ListenerLease, error) {
+	return m.prepare(network, port, "", false)
 }
 
 func (m *ListenerManager) prepare(network string, port int, host string, destination bool) (*ListenerLease, error) {
@@ -106,16 +106,9 @@ func (m *ListenerManager) prepare(network string, port int, host string, destina
 }
 
 // Pin retains only an existing socket, without binding or enabling dispatch.
-func listenerHost(loopback []bool) string {
-	if len(loopback) > 0 && loopback[0] {
-		return "127.0.0.1"
-	}
-	return ""
-}
-
-func (m *ListenerManager) Pin(network string, port int, loopback ...bool) func() {
+func (m *ListenerManager) Pin(network string, port int) func() {
 	m.mu.Lock()
-	e := m.ports[network+net.JoinHostPort(listenerHost(loopback), strconv.Itoa(port))]
+	e := m.ports[network+net.JoinHostPort("", strconv.Itoa(port))]
 	if e != nil {
 		e.refs++
 	}
@@ -307,17 +300,17 @@ func (l *ListenerLease) writeDatagram(data []byte, addr *net.UDPAddr, source net
 	return e.udp.WriteToUDP(data, addr)
 }
 
-func (f *TCPForwarder) PrepareListener(m *ListenerManager, onTraffic func(uint, uint64), loopback ...bool) (*ListenerLease, error) {
-	l, err := m.Prepare("tcp", f.listenPort, loopback...)
+func (f *TCPForwarder) PrepareListener(m *ListenerManager, onTraffic func(uint, uint64)) (*ListenerLease, error) {
+	l, err := m.Prepare("tcp", f.listenPort)
 	if err != nil {
 		return nil, err
 	}
 	f.serve(l, onTraffic)
 	return l, nil
 }
-func (f *UDPForwarder) PrepareListener(m *ListenerManager, onTraffic func(uint, uint64), loopback ...bool) (*ListenerLease, error) {
+func (f *UDPForwarder) PrepareListener(m *ListenerManager, onTraffic func(uint, uint64)) (*ListenerLease, error) {
 	destination := f.proxyV2 || f.sourceBind
-	l, err := m.prepare("udp", f.listenPort, listenerHost(loopback), destination)
+	l, err := m.prepare("udp", f.listenPort, "", destination)
 	if err != nil {
 		return nil, err
 	}

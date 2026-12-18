@@ -10,17 +10,17 @@ async function checked(host, command, input) {
 }
 async function master(task) {
   if (!/^[A-Z][0-9]{2}$/.test(task)) throw new Error('Invalid task ID');
-  const backup = '/opt/nyanpass/review-backups/' + task;
+  const backup = '/opt/hyperrelay/review-backups/' + task;
   const binary = path.join(root, 'release/bin/master_linux');
   const sha256 = crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex');
-  await checked(hosts.master, `mkdir -p ${backup} && if [ ! -f ${backup}/master ]; then docker cp nyanpass-master:/app/master ${backup}/master; fi`);
+  await checked(hosts.master, `mkdir -p ${backup} && if [ ! -f ${backup}/master ]; then cp -a /opt/hyperrelay/master/bin/master ${backup}/master; fi`);
   // SQLite's backup API captures a coherent snapshot of the existing lab DB.
-  await checked(hosts.master, 'python3 -', `import sqlite3, os\np='${backup}/data.db'\nif not os.path.exists(p):\n s=sqlite3.connect('/opt/nyanpass/data/data.db', timeout=10)\n d=sqlite3.connect(p)\n s.backup(d)\n d.close()\n s.close()\n`);
-  await upload(hosts.master, binary, '/opt/nyanpass/master_review_next');
+  await checked(hosts.master, 'python3 -', `import sqlite3, os\np='${backup}/data.db'\nif not os.path.exists(p):\n s=sqlite3.connect('/opt/hyperrelay/master/data/data.db', timeout=10)\n d=sqlite3.connect(p)\n s.backup(d)\n d.close()\n s.close()\n`);
+  await upload(hosts.master, binary, '/opt/hyperrelay/master/tmp/master_review_next');
   try {
-    await checked(hosts.master, 'chmod +x /opt/nyanpass/master_review_next && docker stop nyanpass-master >/dev/null && docker cp /opt/nyanpass/master_review_next nyanpass-master:/app/master && docker start nyanpass-master >/dev/null');
-    await checked(hosts.master, 'python3 -', "import urllib.request,time\nfor i in range(30):\n try:\n  r=urllib.request.urlopen('http://127.0.0.1:18888/api/v1/system/node/status',timeout=2)\n  assert r.status==200\n  break\n except Exception:\n  if i==29: raise\n  time.sleep(.5)\n");
-    const actual = await checked(hosts.master, 'docker exec nyanpass-master sha256sum /app/master');
+    await checked(hosts.master, 'chmod +x /opt/hyperrelay/master/tmp/master_review_next && systemctl stop hyperrelay-master.service && install -m 0755 /opt/hyperrelay/master/tmp/master_review_next /opt/hyperrelay/master/bin/master && systemctl start hyperrelay-master.service');
+    await checked(hosts.master, 'python3 -', "import urllib.request,time\nfor i in range(30):\n try:\n  r=urllib.request.urlopen('http://127.0.0.1:18888/api/v1/system/info',timeout=2)\n  assert r.status==200\n  break\n except Exception:\n  if i==29: raise\n  time.sleep(.5)\n");
+    const actual = await checked(hosts.master, 'p=$(systemctl show hyperrelay-master.service -p MainPID --value); sha256sum /proc/$p/exe');
     if (!actual.stdout.startsWith(sha256)) throw new Error('Deployed master hash mismatch');
     const result = { task, component: 'master', host: hosts.master, sha256, backup, deployedAt: new Date().toISOString() };
     save(task + '-deployment', result);
@@ -28,7 +28,7 @@ async function master(task) {
     console.log(JSON.stringify(result));
     return result;
   } catch (error) {
-    await checked(hosts.master, `docker stop nyanpass-master >/dev/null; docker cp ${backup}/master nyanpass-master:/app/master && docker start nyanpass-master >/dev/null`);
+    await checked(hosts.master, `systemctl stop hyperrelay-master.service; install -m 0755 ${backup}/master /opt/hyperrelay/master/bin/master && systemctl start hyperrelay-master.service`);
     throw error;
   }
 }
@@ -41,9 +41,9 @@ async function nodes(task, phase = '') {
   const installed = [];
   try {
     // Bring the server up before the client prewarms its shared sessions.
-    for (const [host, destination] of [[hosts.egress, '/usr/local/bin/nyanpass-node'], [hosts.ingress, '/opt/nyanpass/node']]) {
-      const backup = '/opt/nyanpass/review-backups/' + label;
-      const remote = '/opt/nyanpass/review-tests/' + label;
+    for (const [host, destination] of [[hosts.egress, '/opt/hyperrelay/node/bin/node'], [hosts.ingress, '/opt/hyperrelay/node/bin/node']]) {
+      const backup = '/opt/hyperrelay/review-backups/' + label;
+      const remote = '/opt/hyperrelay/review-tests/' + label;
       const current = await checked(host, 'p=$(systemctl show nyanpass-node -p MainPID --value); readlink /proc/$p/exe');
       if (current.stdout.trim() !== destination) throw new Error('Unexpected service executable on ' + host);
       await checked(host, `mkdir -p ${backup} ${remote} && if [ ! -f ${backup}/node ]; then cp ${destination} ${backup}/node; fi`);
@@ -67,9 +67,9 @@ async function backupNode(task, phase = '') {
   if (!/^[A-Z][0-9]{2}$/.test(task)) throw new Error('Invalid task ID');
   if (phase && !/^[a-z0-9]+$/.test(phase)) throw new Error('Invalid deployment phase');
   const label = task + (phase ? '-' + phase : '');
-  const host = hosts.target, destination = '/usr/local/bin/nyanpass-node';
-  const backup = '/opt/nyanpass/review-backups/' + label;
-  const remote = '/opt/nyanpass/review-tests/' + label;
+  const host = hosts.target, destination = '/opt/hyperrelay/node/bin/node';
+  const backup = '/opt/hyperrelay/review-backups/' + label;
+  const remote = '/opt/hyperrelay/review-tests/' + label;
   const binary = path.join(root, 'release/bin/node_linux');
   const sha256 = crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex');
   const current = await checked(host, 'p=$(systemctl show nyanpass-backup -p MainPID --value); readlink /proc/$p/exe');

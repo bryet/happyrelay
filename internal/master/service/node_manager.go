@@ -83,11 +83,10 @@ type NodeManager struct {
 	pushMu          sync.Mutex
 	startedAt       time.Time
 	nodes           map[string]*ConnectedNode // Key: InstanceKey (Token#InstanceID, or bare Token in legacy tests)
-	pendingLG       sync.Map                  // map[string]pendingProbe
-	weights         sync.Map                  // map[string]int (keyed by InstanceKey, with bare Token fallback)
 	probeMu         sync.Mutex
 	probeUsers      map[uint]int
 	probeCount      int
+	weights         sync.Map // map[string]int (keyed by InstanceKey, with bare Token fallback)
 	ruleVersion     uint64
 	maintenanceMu   sync.Mutex
 	terminals       map[string]*terminalTicket
@@ -104,11 +103,6 @@ var controlUpgrader = websocket.Upgrader{
 }
 
 var probeUpgrader = websocket.Upgrader{Subprotocols: []string{middleware.StatusWebSocketProtocol}, CheckOrigin: middleware.SameOrigin}
-
-type pendingProbe struct {
-	node     *ConnectedNode
-	response chan protocol.LookingGlassRespPayload
-}
 
 // InstanceKey 返回该物理节点实例在 NodeManager 中的唯一注册键。
 // 当 InstanceID 为空时退化为 bare Token，保持与既有单实例测试及调用方兼容。
@@ -545,19 +539,6 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 					m.CheckAndPushFailoverRules(dg.ID)
 				}
 			}
-		case protocol.MsgTypeLookingGlassResp:
-			respBytes, _ := json.Marshal(msg.Payload)
-			var respPayload protocol.LookingGlassRespPayload
-			if err := json.Unmarshal(respBytes, &respPayload); err == nil && respPayload.ReqID != "" {
-				if chVal, ok := m.pendingLG.Load(respPayload.ReqID); ok {
-					if pending := chVal.(pendingProbe); pending.node == node {
-						select {
-						case pending.response <- respPayload:
-						default:
-						}
-					}
-				}
-			}
 		case protocol.MsgTypeTerminal:
 			raw, _ := json.Marshal(msg.Payload)
 			var frame protocol.TerminalFrame
@@ -697,7 +678,7 @@ func (m *NodeManager) PushRulesForDeviceGroup(dgID uint) {
 
 }
 
-// PushRulesForForwardRule 向规则涉及的入口组以及链式出口的所有跳板节点推送规则
+// PushRulesForForwardRule 向规则涉及的入口和出口节点推送规则
 func (m *NodeManager) PushRulesForForwardRule(r *model.ForwardRule) {
 	defer m.refreshTunnelPolicies()
 	if r == nil {
@@ -707,18 +688,7 @@ func (m *NodeManager) PushRulesForForwardRule(r *model.ForwardRule) {
 		m.PushRulesForDeviceGroup(uint(r.DeviceGroupIn))
 	}
 	if r.DeviceGroupOut > 0 {
-		var outDG model.DeviceGroup
-		if model.DB.Where("id = ?", r.DeviceGroupOut).First(&outDG).Error == nil {
-			if outDG.IsChain() {
-				var hops []model.ChainOutbound
-				model.DB.Where("group_id = ?", outDG.ID).Find(&hops)
-				for _, h := range hops {
-					if h.ThisHop > 0 {
-						m.PushRulesForDeviceGroup(uint(h.ThisHop))
-					}
-				}
-			}
-		}
+		m.PushRulesForDeviceGroup(uint(r.DeviceGroupOut))
 	}
 }
 
@@ -773,60 +743,6 @@ func (m *NodeManager) GetNode(token string) (*ConnectedNode, bool) {
 	return m.GetNodeByToken(token)
 }
 
-// ExecuteLookingGlass 向指定在线节点实例下发拨测请求并等待返回 (支持 Context 取消传播)
-func (m *NodeManager) ExecuteLookingGlass(ctx context.Context, key string, method string, target string, timeout time.Duration) (string, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	m.mu.RLock()
-	node := m.findNodeByKeyLocked(key)
-	online := node != nil && node.Online && node.Conn != nil
-	m.mu.RUnlock()
-
-	if !online {
-		return "", fmt.Errorf("节点不在线或未建立长连接通道")
-	}
-
-	reqID := middleware.GenerateToken()
-	respChan := make(chan protocol.LookingGlassRespPayload, 1)
-	m.pendingLG.Store(reqID, pendingProbe{node: node, response: respChan})
-	defer m.pendingLG.Delete(reqID)
-
-	reqMsg := protocol.Message{
-		Type: protocol.MsgTypeLookingGlassReq,
-		Payload: protocol.LookingGlassReqPayload{
-			ReqID:  reqID,
-			Method: method,
-			Target: target,
-		},
-	}
-	bytes, err := json.Marshal(reqMsg)
-	if err != nil {
-		return "", err
-	}
-
-	select {
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case node.SendChan <- bytes:
-	default:
-		return "", fmt.Errorf("节点消息缓冲队列已满")
-	}
-
-	select {
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case response := <-respChan:
-		if response.Error != "" {
-			return "", fmt.Errorf("节点拨测失败: %s", response.Error)
-		}
-		return response.Output, nil
-	case <-time.After(timeout):
-		return "", fmt.Errorf("节点拨测执行超时")
-	}
-}
-
-// SetNodeWeight 设置指定节点实例或设备组权重（任意权重变更均触发路由计划重下发）
 func (m *NodeManager) SetNodeWeight(key string, weight int) {
 	if weight < 0 {
 		weight = 0
@@ -938,7 +854,7 @@ func (m *NodeManager) KickOfflineNodes() int {
 	return count
 }
 
-// GetStatusList 获取所有节点的状态列表 (供后台、LookingGlass 与 tz.html / tz2.html 探针展示，支持 1:N 多物理节点实例)
+// GetStatusList 获取所有节点的状态列表 (供设备运维与 tz.html / tz2.html 探针展示，支持 1:N 多物理节点实例)
 func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
 	var dgs []model.DeviceGroup
 	if err := model.DB.Find(&dgs).Error; err != nil {

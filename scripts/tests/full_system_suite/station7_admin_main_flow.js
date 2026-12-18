@@ -50,9 +50,9 @@ async function runStation7Test() {
 
   // 4. Test Feature: Database Record Count Consistency
   console.log('\n--- 3. Testing Real Database Count Consistency ---');
-  const dbUsers = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0])"`);
-  const dbRules = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM forward_rules').fetchone()[0])"`);
-  const dbOrders = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0])"`);
+  const dbUsers = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0])"`);
+  const dbRules = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM forward_rules').fetchone()[0])"`);
+  const dbOrders = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0])"`);
 
   const usersCount = parseInt(dbUsers.stdout.trim(), 10);
   const rulesCount = parseInt(dbRules.stdout.trim(), 10);
@@ -76,7 +76,7 @@ async function runStation7Test() {
   });
   const tempUserId = (await createTempRes.json()).data.id;
 
-  const dbUsersAfter = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0])"`);
+  const dbUsersAfter = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0])"`);
   const usersCountAfter = parseInt(dbUsersAfter.stdout.trim(), 10);
   if (usersCountAfter === usersCount + 1) {
     record('Dynamic Metrics Tracking', 'Admin User Creation', 'Live DB User Counter (+1)', 'PASS', `Metrics incremented accurately from ${usersCount} -> ${usersCountAfter}`);
@@ -93,7 +93,7 @@ async function runStation7Test() {
   });
   const delData = await delRes.json();
   if (delData.code !== 0) throw new Error(`Failed to delete temp user: ${delData.msg}`);
-  const dbUsersReclaimed = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0])"`);
+  const dbUsersReclaimed = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT COUNT(*) FROM users').fetchone()[0])"`);
   const usersCountReclaimed = parseInt(dbUsersReclaimed.stdout.trim(), 10);
   if (usersCountReclaimed === usersCount) {
     record('Dynamic Metrics Tracking', 'Admin User Deletion', 'Live DB User Counter (-1)', 'PASS', `Metrics reclaimed back to baseline ${usersCount}`);

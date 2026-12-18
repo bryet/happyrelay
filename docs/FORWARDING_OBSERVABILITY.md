@@ -61,7 +61,7 @@ RF03c1新增进程TCP业务槽，默认16,384，通过`-process-tcp-limit`或`NY
 | UDP 会话 | `sessions` 包括正在拨号的占位，`pending` 是其子集；`sessions_created/closed`、`closed_idle/dial/read/write/shutdown` 记录实例建立/关闭及首先选定的关闭原因。 |
 | UDP 队列 | `queued_packets` 是采样时各发送队列长度之和。`queued_buffer_bytes` 是队列、发送途中和已计预算的暂存缓冲的总字节。高水位可能同时包含两种容量的报文，队列包数以包计数为准。用户流量由独立的业务计量记录。 |
 | 等待抽样 | 约每 64 个入口报文记录一次入队到出队时间，含首次拨号等待；`queue_wait_samples/ns/max_ns` 为样本数、总和及最大值，不包含出队之后的限速与 socket 写等待，不是精确分位数。未取到样本时不能推断零等待。 |
-| 全进程 UDP 预算 | `udp_buffer_bytes/peak_bytes` 与 `udp_sessions` 为该节点所有应用转发器共享预算和会话租约，包含链式中继，不包括全部协议库/内核内存。 |
+| 全进程 UDP 预算 | `udp_buffer_bytes/peak_bytes` 与 `udp_sessions` 为该节点所有应用转发器共享预算和会话租约，不包括全部协议库/内核内存。 |
 | socket | `socket.available/read_bytes/write_bytes` 为实际 getsockopt 值；Linux 值包含内核记账倍数。`read_set_failed/write_set_failed` 报告请求 16 MiB 失败与否；请求成功也可能被内核上限裁剪。其他平台标记 unavailable。 |
 | TCP | `tcp_connections` 是该规则尚未退出的已接受客户端连接数，包含等待准入/拨号阶段；不是主机全部 TCP socket 数。 |
 | 池槽位 | `state=connected/closed/empty/busy`；快照遇到槽位锁被占用立即报 busy，不等拨号。`dials/dial_errors` 是物理拨号次数/失败，后续成功拨号表示重建；`opens/open_errors/timeouts` 是逻辑流成功建立、开流/认证/目标 ACK 失败和相应超时事件；一次请求可有多次尝试。成功回退后字节归实际槽位。 |
@@ -97,7 +97,7 @@ Linux 另运行五次 250ms 的 `BenchmarkDiagnosticsUDPQueue` 和 `BenchmarkDia
 
 现有三个 systemd 服务使用自有 `60-review-diagnostics.conf`，Master 使用原 `/app/config.yml` 中的 `diagnostics: true`。通过 `configure_o01_lab.js` 配置，变更前文件保存在各机 `/opt/nyanpass/review-backups/O01/`，权限受限，不进入仓库。它们为后续 P01/P02 测量保留。
 
-回滚实现时使用同目录的原 Master/节点二进制；原配置文件和自有 drop-in 按备份还原，再 daemon-reload/重启原服务。不要删除 S02 可信内网 drop-in、B02 状态目录、原业务规则、数据库或其他 Docker/netfilter 资源。节点重启会更换 S02 身份，须等待出口授权和规则回执恢复再验业务。
+回滚实现时使用同目录的原 Master/节点二进制；原配置文件和自有 drop-in 按备份还原，再 daemon-reload/重启原服务。不要删除 S02 可信内网 drop-in、B02 状态目录、原业务规则、数据库或其他 systemd/netfilter 资源。节点重启会更换 S02 身份，须等待出口授权和规则回执恢复再验业务。
 
 ## RF09活动时间及性能边界
 

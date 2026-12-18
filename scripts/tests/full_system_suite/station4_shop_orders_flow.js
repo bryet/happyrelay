@@ -151,7 +151,7 @@ async function runStation4Test() {
   if (redeemExecData.code !== 0) throw new Error(`Redeem execution failed: ${redeemExecData.msg}`);
 
   // Verify in DB that code is consumed (deleted when count reaches 0)
-  const dbCheckCode = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); print(conn.execute('SELECT code, count FROM redeem_codes WHERE code=\\\"${testCode}\\\"').fetchone())"`);
+  const dbCheckCode = await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(conn.execute('SELECT code, count FROM redeem_codes WHERE code=\\\"${testCode}\\\"').fetchone())"`);
   console.log('Redeem code in DB after usage:', dbCheckCode.stdout.trim());
   if (!dbCheckCode.stdout || dbCheckCode.stdout.includes('None') || dbCheckCode.stdout.includes('0')) {
     record('Redeem Code Usage', 'User Redeem Submission', 'DB redeem_codes consumed & cleaned', 'PASS', 'Redeem code consumed and deleted from DB when count reached 0');
@@ -197,7 +197,7 @@ async function runStation4Test() {
     headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },
     body: JSON.stringify([buyerId])
   });
-  await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/data/data.db'); conn.execute('DELETE FROM redeem_codes WHERE code=\\\"${testCode}\\\"'); conn.commit()"`);
+  await execRemote(`python3 -c "import sqlite3; conn = sqlite3.connect('/opt/hyperrelay/master/data/data.db'); conn.execute('DELETE FROM redeem_codes WHERE code=\\\"${testCode}\\\"'); conn.commit()"`);
 
   console.log('\n>>> STATION 4 ALL TESTS PASSED! <<<');
   return { station: 'Station 4: Shop & Orders', passed: true, results };

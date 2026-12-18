@@ -26,18 +26,14 @@ func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) 
 	outKey2 := tunnel.NewIdentity().PublicKey()
 	fbKey := tunnel.NewIdentity().PublicKey()
 
-	groups := []model.DeviceGroup{
-		{ID: 10, Type: model.DGTypeInbound, Token: "tok-in", PortRange: "10000-20000", DownSec: 30},
-		{ID: 20, Type: model.DGTypeOutboundBySite, Token: "tok-out", FallbackGroup: 30, Config: `{"protocol":"tls_simple"}`, DownSec: 30},
-		{ID: 30, Type: model.DGTypeOutboundBySite, Token: "tok-fb", Config: `{"protocol":"tls_simple"}`, DownSec: 30},
-	}
-	users := []model.User{{ID: 1, Username: "alice", Expire: now.Add(24 * time.Hour).Unix()}}
+	groups := []model.DeviceGroup{model.DeviceGroup{ID: 10, Type: model.DGTypeInbound, Token: "tok-in", PortRange: "10000-20000", DownSec: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 20, Type: model.DGTypeOutboundBySite, Token: "tok-out", FallbackGroup: 30, Config: `{"protocol":"tls_simple"}`, DownSec: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 30, Type: model.DGTypeOutboundBySite, Token: "tok-fb", Config: `{"protocol":"tls_simple"}`, DownSec: 30, AccessMode: "shared"}}
+	users := []model.User{model.User{ID: 1, Username: "alice"}}
 	rules := []model.ForwardRule{{
 		ID: 101, UID: 1, Name: "multi-out-rule", ListenPort: 12000,
 		DeviceGroupIn: 10, DeviceGroupOut: 20,
 		Config: `{"target_host":"203.0.113.10","target_port":443,"protocol":"all"}`,
 	}}
-	snap := indexPlanSnapshot(rules, groups, users, nil)
+	snap := indexPlanSnapshot(rules, groups, users)
 	fp := deviceOutboundPolicy(groups[1]).Fingerprint()
 
 	nodes := map[string][]routeNode{
@@ -133,7 +129,7 @@ func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) 
 	// 5. Without fallback_group, draining all outbound instances pauses the rule
 	groupsNoFB := append([]model.DeviceGroup(nil), groups...)
 	groupsNoFB[1].FallbackGroup = 0
-	snapNoFB := indexPlanSnapshot(rules, groupsNoFB, users, nil)
+	snapNoFB := indexPlanSnapshot(rules, groupsNoFB, users)
 	planPaused, err := compileRulePlanForNodes(snapNoFB, 10, "tok-in#in1111111111", nodes, startedAt, now)
 	if err != nil {
 		t.Fatalf("compileRulePlanForNodes no-fb failed: %v", err)
@@ -147,15 +143,15 @@ func TestMultiNode_PushSyncStatusProbeWeightsAndKick(t *testing.T) {
 	db := setupBatchTestDB(t)
 	ctx := context.Background()
 
-	inDG := model.DeviceGroup{Name: "MultiIn", Type: model.DGTypeInbound, Token: "tok-multi-in", PortRange: "10000-20000"}
-	outDG := model.DeviceGroup{Name: "MultiOut", Type: model.DGTypeOutboundBySite, Token: "tok-multi-out", Config: `{"protocol":"tls_simple"}`}
+	inDG := model.DeviceGroup{Name: "MultiIn", Type: model.DGTypeInbound, Token: "tok-multi-in", PortRange: "10000-20000", AccessMode: "shared"}
+	outDG := model.DeviceGroup{Name: "MultiOut", Type: model.DGTypeOutboundBySite, Token: "tok-multi-out", Config: `{"protocol":"tls_simple"}`, AccessMode: "shared"}
 	if err := db.Create(&inDG).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Create(&outDG).Error; err != nil {
 		t.Fatal(err)
 	}
-	user := model.User{Username: "u1", Password: "x", Expire: time.Now().Add(24 * time.Hour).Unix()}
+	user := model.User{Username: "u1", Password: "x"}
 	if err := db.Create(&user).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -311,15 +307,15 @@ func TestMultiNode_EdgeCasesQuotasDiagnoseWeightsAndDebug(t *testing.T) {
 	db := setupBatchTestDB(t)
 	ctx := context.Background()
 
-	inDG := model.DeviceGroup{Name: "EdgeIn", Type: model.DGTypeInbound, Token: "tok-edge-in", ConnectHost: "edge.example.com", PortRange: "10000-20000"}
-	outDG := model.DeviceGroup{Name: "EdgeOut", Type: model.DGTypeOutboundByUser, Token: "tok-edge-out"}
+	inDG := model.DeviceGroup{Name: "EdgeIn", Type: model.DGTypeInbound, Token: "tok-edge-in", ConnectHost: "edge.example.com", PortRange: "10000-20000", AccessMode: "shared"}
+	outDG := model.DeviceGroup{Name: "EdgeOut", Type: model.DGTypeOutboundByUser, Token: "tok-edge-out", AccessMode: "shared"}
 	if err := db.Create(&inDG).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Create(&outDG).Error; err != nil {
 		t.Fatal(err)
 	}
-	user := model.User{Username: "quota_u", Password: "x", Expire: time.Now().Add(-time.Hour).Unix()} // expired!
+	user := model.User{Username: "quota_u", Password: "x"} // expired!
 	if err := db.Create(&user).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -375,18 +371,6 @@ func TestMultiNode_EdgeCasesQuotasDiagnoseWeightsAndDebug(t *testing.T) {
 	}
 	if state := diagnoseForwardRuleState(rule); state != "下发异常：部分入口节点未能应用该规则" {
 		t.Fatalf("unexpected partial-failure diagnose state: %q", state)
-	}
-
-	// 3. enforceQuotas detects in2 still running even when in1 is already paused
-	in1.RuleResults = []protocol.RuleApplyResult{{RuleID: rule.ID, State: "paused"}}
-	in2.RuleResults = []protocol.RuleApplyResult{{RuleID: rule.ID, State: "running"}}
-	in2.PlanPhase = "applied"
-	in2.PlanError = ""
-	NewTrafficAggregator(time.Second).enforceQuotas()
-	select {
-	case <-in2.SendChan:
-	default:
-		t.Fatal("expected enforceQuotas to push pause to lagging instance in2 when in1 was already paused")
 	}
 
 	// 4. GetClientDebugConfig reports OnlineCount=2 and ConnectedNodes len=2

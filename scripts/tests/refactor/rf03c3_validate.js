@@ -21,7 +21,7 @@ async function main(){
  run.write('cli-validation',{passed:true,binary_sha256:sha(cli),cases:rows});
  run.write('windows-tests',{passed:true,scope:['complete pool/Agent and CLI compile','affected forwarding/admission/packet ownership/close checks'],full_forwarder_passed:false,known_platform_limits:'Prior Windows clock/ICMP assumptions; complete forwarder package runs on original Linux VM'});
  const tests=await linuxTests(run,['./pkg/pool','./pkg/forwarder','./internal/node/agent'],'^Test');
- const remote='/opt/nyanpass/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-bench-'+crypto.randomBytes(5).toString('hex');
+ const remote='/opt/hyperrelay/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-bench-'+crypto.randomBytes(5).toString('hex');
  let result;try{result=await exec(hosts.ingress,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=45 ${remote}/_pkg_forwarder.test -test.run '^$' -test.bench '^BenchmarkRF03UserUDPBuffer$' -test.benchmem -test.benchtime=200ms -test.count=3 -test.timeout=30s`)}finally{await exec(hosts.ingress,'systemctl stop '+unit)}
  const raw=path.join(run.raw,'user-buffer-benchmark.json');fs.writeFileSync(raw,JSON.stringify(result,null,2)+'\n');assert.equal(result.code,0,'User byte helper benchmark failed');
  const observations=[...(result.stdout||'').matchAll(/^(Benchmark\S+)\s+\d+\s+([\d.]+)\s+ns\/op.*?\s+(\d+)\s+B\/op\s+(\d+)\s+allocs\/op/gm)].map(m=>({name:m[1],ns_op:Number(m[2]),bytes_op:Number(m[3]),allocs_op:Number(m[4])}));assert.equal(observations.length,6);

@@ -40,12 +40,6 @@ type allowTargetRuleMeta struct {
 	Config         string
 }
 
-type allowTargetChainMeta struct {
-	GroupID uint
-	ThisHop int
-	NextHop int
-}
-
 // computeDeviceGroupAllowTargets derives deduplicated, port-scoped CIDR@port entries
 // for each device group from the forwarding rules whose outbound dials terminate on it.
 func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.DeviceGroup) map[uint]string {
@@ -68,12 +62,6 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 	if len(rules) == 0 {
 		return nil
 	}
-	var hops []allowTargetChainMeta
-	if err := model.DB.WithContext(ctx).Model(&model.ChainOutbound{}).
-		Select("group_id, this_hop, next_hop").
-		Find(&hops).Error; err != nil {
-		return nil
-	}
 	var adminIDs []uint
 	if err := model.DB.WithContext(ctx).Model(&model.User{}).
 		Where("admin = ?", true).
@@ -93,35 +81,20 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 	for _, id := range adminIDs {
 		adminUIDs[int64(id)] = true
 	}
-	chainTerminal := make(map[uint]uint)
-	for _, hop := range hops {
-		if hop.NextHop == 0 && hop.ThisHop > 0 {
-			chainTerminal[hop.GroupID] = uint(hop.ThisHop)
-		}
-	}
-
 	resolveTerminals := func(dgID uint) []uint {
 		dg, ok := groupByID[dgID]
 		if !ok {
 			return nil
 		}
 		modelDG := dg.deviceGroup()
-		var out []uint
-		if modelDG.IsChain() {
-			if term := chainTerminal[dg.ID]; term > 0 {
-				out = append(out, term)
-			}
-		} else if !modelDG.IsAgentOnly() {
-			out = append(out, dg.ID)
+		if !modelDG.IsOutbound() {
+			return nil
 		}
+		out := []uint{dg.ID}
 		if dg.FallbackGroup > 0 {
 			if fb, ok := groupByID[uint(dg.FallbackGroup)]; ok {
 				fbModel := fb.deviceGroup()
-				if fbModel.IsChain() {
-					if term := chainTerminal[fb.ID]; term > 0 {
-						out = append(out, term)
-					}
-				} else if !fbModel.IsAgentOnly() {
+				if fbModel.IsOutbound() {
 					out = append(out, fb.ID)
 				}
 			}
@@ -169,7 +142,7 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 				continue
 			}
 			modelDG := dg.deviceGroup()
-			if modelDG.IsAgentOnly() || modelDG.IsChain() {
+			if !modelDG.IsInbound() && !modelDG.IsOutbound() {
 				continue
 			}
 			allowPrivate := adminUIDs[r.UID] || (modelDG.IsSingleTunnel() && r.UID > 0 && r.UID == dg.UID)

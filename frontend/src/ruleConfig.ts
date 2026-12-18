@@ -38,7 +38,6 @@ export function directPolicy(group?: DeviceGroup) {
 
 export function ruleStatus(rule: Rule) {
   if (rule.paused) return { label: '已暂停', tone: 'muted' }
-  if (rule.quota_blocked) return { label: '额度受限', tone: 'warning' }
   if (rule.status === 'ForwardRuleStatus_Failed' || rule.status === 'failed') return { label: '下发异常', tone: 'error' }
   return { label: '已启用', tone: 'success' }
 }

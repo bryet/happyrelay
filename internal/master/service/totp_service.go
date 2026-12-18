@@ -26,12 +26,12 @@ import (
 )
 
 var (
-	ErrTOTPRequired         = errors.New("请输入两步验证码 (2FA)")
-	ErrInvalidTOTP          = errors.New("两步验证码或恢复码无效")
-	ErrTOTPAlreadyEnabled   = errors.New("两步验证已启用")
-	ErrTOTPNotSetup         = errors.New("请先生成两步验证密钥")
-	ErrTelegramBotDisabled  = errors.New("站点未启用 Telegram Bot，暂不支持 Telegram 自助找回密码")
-	ErrInvalidResetCode     = errors.New("验证码无效或已过期")
+	ErrTOTPRequired        = errors.New("请输入两步验证码 (2FA)")
+	ErrInvalidTOTP         = errors.New("两步验证码或恢复码无效")
+	ErrTOTPAlreadyEnabled  = errors.New("两步验证已启用")
+	ErrTOTPNotSetup        = errors.New("请先生成两步验证密钥")
+	ErrTelegramBotDisabled = errors.New("站点未启用 Telegram Bot，暂不支持 Telegram 自助找回密码")
+	ErrInvalidResetCode    = errors.New("验证码无效或已过期")
 )
 
 const (
@@ -239,22 +239,6 @@ func DisableTOTP(ctx context.Context, uid uint, password, code string) error {
 		"totp_secret":          "",
 		"totp_recovery_hashes": "",
 	}).Error
-}
-
-// AdminResetTOTP 管理员强制解除指定用户的两步验证（防止验证器丢失锁死）
-func AdminResetTOTP(ctx context.Context, targetUID uint) error {
-	res := model.DB.WithContext(ctx).Model(&model.User{}).Where("id = ?", targetUID).Updates(map[string]interface{}{
-		"totp_enabled":         false,
-		"totp_secret":          "",
-		"totp_recovery_hashes": "",
-	})
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return errors.New("用户不存在")
-	}
-	return nil
 }
 
 // ================= Telegram 自助找回密码 =================

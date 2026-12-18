@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deployment Configuration and Upgrades - HyperRelay Help Center</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231677ff'/%3E%3Cstop offset='100%25' stop-color='%230965dc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cg transform='translate(4,4)' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='4.5' r='2.5'/%3E%3Cpath d='m10.2 6.3-3.9 3.9'/%3E%3Ccircle cx='4.5' cy='12' r='2.5'/%3E%3Cpath d='M7 12h10'/%3E%3Ccircle cx='19.5' cy='12' r='2.5'/%3E%3Cpath d='m13.8 17.7 3.9-3.9'/%3E%3Ccircle cx='12' cy='19.5' r='2.5'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="icon" sizes="any" href="/favicon.ico" />
+  <link rel="stylesheet" href="../../assets/style.css" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("hyperrelay.manual.theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body data-page-out="en/admin/04-deployment-config.html" data-root-prefix="../../">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-logo" aria-hidden="true">⇄</span>
+        <span class="brand-name">HyperRelay</span>
+        <span class="brand-sub">Online Documentation</span>
+      </a>
+    </div>
+    <div class="topbar-center">
+      <button type="button" class="search-trigger" id="searchTrigger">
+        <span class="search-icon">🔍</span>
+        <span>Search features, fields, CLI flags or troubleshooting…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+    </div>
+    <div class="topbar-right">
+      <a class="lang-switch" href="../../admin/04-deployment-config.html" title="切换到中文手册">中文</a>
+      <button type="button" class="theme-toggle" id="themeToggle" title="Toggle light/dark theme">☀ / 🌙</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-inner">
+        <div class="nav-group" data-group="manual">
+        <div class="nav-group-title"><span>User Guide</span><span class="nav-badge nav-badge-manual">GUIDE</span></div>
+        <ul><li><a class="nav-link" href="../index.html">User Guide</a></li><li><a class="nav-link" href="../user/01-account-and-overview.html">Account and Overview</a></li><li><a class="nav-link" href="../user/02-forward-rules.html">Forward Rules</a></li><li><a class="nav-link" href="../user/03-single-tunnel-and-tools.html">Single Tunnels and Probes</a></li><li><a class="nav-link" href="02-device-groups-and-json.html">Node Management and Technical ACL</a></li><li><a class="nav-link" href="03-node-deployment-and-ops.html">Node Deployment and Operations</a></li><li><a class="nav-link active" href="04-deployment-config.html">Deployment Configuration and Upgrades</a></li></ul>
+      </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="breadcrumbs">
+        <a href="../index.html">HyperRelay Docs</a>
+        <span>/</span>
+        <span>User Guide</span>
+        <span>/</span>
+        <strong>Deployment Configuration and Upgrades</strong>
+      </div>
+      <article class="doc-article">
+        <h1 id="deployment-configuration-and-upgrades">Deployment Configuration and Upgrades<a class="anchor-link" href="#deployment-configuration-and-upgrades" aria-label="Section link">#</a></h1>
+<p>The Master uses <code>/opt/hyperrelay/master</code>: configuration in <code>config/config.yml</code>, administrator credentials in <code>config/admin.env</code>, database in <code>data/data.db</code>, backups in <code>backups/</code> and keys in <code>keys/</code>. The Node independently uses <code>/opt/hyperrelay/node</code>, with settings, signing keys and journals in <code>config/</code>, <code>keys/</code> and <code>data/state/</code>.</p>
+<p><code>config.yml</code> is authoritative; restart after changes. The <code>operations</code> map accepts <code>site_info</code>, <code>site_notice</code>, <code>telegram-bot-config</code>, <code>device-offline-notify-config</code>, <code>auto_backup_config</code> and <code>metrics_config</code>. Public site metadata is restricted to necessary fields. Registration defaults to disabled. Styles are obsidian, infra, emerald and swiss.</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">YAML</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code>operations:
+  site_info:
+    title: HyperRelay
+    allow_register: false
+    allow_single_tunnel: true
+    register_captcha_policy: 0
+    ui_style: obsidian
+  site_notice: Welcome to HyperRelay
+  telegram-bot-config:
+    enable: false
+  auto_backup_config:
+    enable: false
+    interval_hours: 24
+    keep_count: 7
+  metrics_config:
+    enable: false</code></pre></div>
+<p>Protect secret configuration with mode <code>0600</code>. Environment overrides include <code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_WEBHOOK_SECRET</code> and <code>METRICS_TOKEN</code>.</p>
+<p>Initialize administrators with <code>ADMIN</code>, <code>ADMIN_PASS</code> or <code>-admin-pass</code>. Use <code>maintenance -command account -database &lt;DSN&gt; -uid &lt;UID&gt;</code> locally for roles, bans and technical limits. Supply passwords through <code>MAINTENANCE_PASSWORD</code> rather than command arguments.</p>
+<p>Stop writers and obtain consistent database/configuration/release backups. Run <code>check</code> or <code>dry-run</code>, then <code>archive -archive &lt;private-file&gt;</code> with SHA-256 and <code>apply -archive &lt;file&gt; -export-config &lt;new-file&gt;</code> to expand ACL and export configuration. Review and merge the export; production configuration is never overwritten.</p>
+<p>Cleanup requires separate approval and financial reconciliation before <code>cleanup -approve-cleanup</code>, followed by <code>verify</code>. MySQL DDL commits step by step; restore from matching full backups on failure. SQLite backups must include a consistent WAL state. Old binaries cannot use the cleaned database; rollback must restore matching database, configuration and release artifacts.</p>
+<p>Use <code>maintenance -command accounts -database &lt;DSN&gt;</code> to inspect local UIDs, names, roles and bans without exporting credentials.</p>
+      </article>
+      <nav class="doc-pager" aria-label="Chapter navigation">
+    <a class="pager-card pager-prev" href="03-node-deployment-and-ops.html"><span class="pager-dir">← Previous</span><strong>Node Deployment and Operations</strong><small>User Guide</small></a>
+    <span class="pager-spacer"></span>
+  </nav>
+      <footer class="doc-footer">
+        <span>HyperRelay Official User &amp; Ops Documentation · Source-Verified</span>
+        <span>Press <kbd>Ctrl K</kbd> to search docs anytime</span>
+      </footer>
+    </main>
+
+    <aside class="toc" aria-label="On This Page">
+      <div class="toc-inner">
+        <div class="toc-title">On This Page</div>
+        <ul></ul>
+      </div>
+    </aside>
+  </div>
+
+  <div class="search-modal" id="searchModal" hidden>
+    <div class="search-backdrop" data-close-search></div>
+    <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search documentation">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input type="search" id="searchInput" placeholder="Search keywords, e.g. fallback_group, --allow-targets, access_mode, Telegram…" autocomplete="off" />
+        <button type="button" class="search-close" data-close-search>Esc</button>
+      </div>
+      <div class="search-results" id="searchResults">
+        <div class="search-empty">Type 1 or more keywords to search across all User Guide chapters.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-backdrop" data-close-lightbox></div>
+    <figure class="lightbox-frame">
+      <img id="lightboxImg" src="" alt="" />
+      <figcaption id="lightboxCaption"></figcaption>
+      <button type="button" class="lightbox-close" data-close-lightbox aria-label="Close image preview">✕</button>
+    </figure>
+  </div>
+
+  <script src="../../assets/search-data-en.js"></script>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>

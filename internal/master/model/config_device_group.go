@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 )
 
@@ -10,33 +11,22 @@ const (
 	DGTypeInbound        = "in"
 	DGTypeOutboundBySite = "out"
 	DGTypeOutboundByUser = "tunnel"
-	DGTypeChainOutbound  = "chain"
-	DGTypeAgentOnly      = "agent"
 
 	DGTypeFullInbound        = "DeviceGroupType_Inbound"
 	DGTypeFullOutboundBySite = "DeviceGroupType_OutboundBySite"
 	DGTypeFullOutboundByUser = "DeviceGroupType_OutboundByUser"
-	DGTypeFullChainOutbound  = "DeviceGroupType_ChainOutbound"
-	DGTypeFullAgentOnly      = "DeviceGroupType_AgentOnly"
 )
-
-// ChainHopConfig 链式跳板单跳配置
-type ChainHopConfig struct {
-	GID int  `json:"gid"`
-	Mux bool `json:"mux"`
-}
 
 // DeviceGroupConfig 设备组标准化扩展配置
 type DeviceGroupConfig struct {
-	UDPSmartBind    bool             `json:"udp_smart_bind,omitempty"`
-	Protocol        string           `json:"protocol,omitempty"`        // 隧道传输协议: "quic", "smux", "tls_simple"
-	DirectPolicy    int              `json:"direct_policy"`             // 0: 禁止直转(必选出口), 1: 允许直转, 2: 强制直转(禁止出口)
-	DirectPolicySet bool             `json:"-"`                         // 区分显式禁止直出和没有该配置的历史设备
-	OutboundType    string           `json:"outbound_type,omitempty"`   // "direct", "socks5", "shadowsocks", "trojan", "http"
-	OutboundConfig  string           `json:"outbound_config,omitempty"` // 出站代理链接 URL
-	Chain           []ChainHopConfig `json:"chain,omitempty"`           // 链式代理跳板列表
-	ServerIPs       []string         `json:"server_ips,omitempty"`      // 节点额外分配 IP 列表
-	Features        []string         `json:"features,omitempty"`        // 节点特性列表
+	UDPSmartBind    bool     `json:"udp_smart_bind,omitempty"`
+	Protocol        string   `json:"protocol,omitempty"`        // 隧道传输协议: "quic", "smux", "tls_simple"
+	DirectPolicy    int      `json:"direct_policy"`             // 0: 禁止直转(必选出口), 1: 允许直转, 2: 强制直转(禁止出口)
+	DirectPolicySet bool     `json:"-"`                         // 区分显式禁止直出和没有该配置的历史设备
+	OutboundType    string   `json:"outbound_type,omitempty"`   // "direct", "socks5", "shadowsocks", "trojan", "http"
+	OutboundConfig  string   `json:"outbound_config,omitempty"` // 出站代理链接 URL
+	ServerIPs       []string `json:"server_ips,omitempty"`      // 节点额外分配 IP 列表
+	Features        []string `json:"features,omitempty"`        // 节点特性列表
 }
 
 // FullType 获取设备组完整枚举类型字符串 (如 DeviceGroupType_Inbound)
@@ -51,19 +41,17 @@ func (dg *DeviceGroup) FullType() string {
 		return DGTypeFullOutboundBySite
 	case "tunnel", "user", "outbound_by_user", DGTypeFullOutboundByUser:
 		return DGTypeFullOutboundByUser
-	case "chain", DGTypeFullChainOutbound:
-		return DGTypeFullChainOutbound
-	case "agent", DGTypeFullAgentOnly:
-		return DGTypeFullAgentOnly
-	default:
+	case "":
 		if dg.UID > 0 {
 			return DGTypeFullOutboundByUser
 		}
 		return DGTypeFullInbound
+	default:
+		return ""
 	}
 }
 
-// NormalizedType 获取设备组短格式标准化类型字符串 ("in", "out", "tunnel", "chain", "agent")
+// NormalizedType 获取节点标准类型字符串 ("in", "out", "tunnel")，不支持的类型返回空字符串。
 func (dg *DeviceGroup) NormalizedType() string {
 	if dg == nil {
 		return DGTypeInbound
@@ -75,15 +63,13 @@ func (dg *DeviceGroup) NormalizedType() string {
 		return DGTypeOutboundBySite
 	case "tunnel", "user", "outbound_by_user", DGTypeFullOutboundByUser:
 		return DGTypeOutboundByUser
-	case "chain", DGTypeFullChainOutbound:
-		return DGTypeChainOutbound
-	case "agent", DGTypeFullAgentOnly:
-		return DGTypeAgentOnly
-	default:
+	case "":
 		if dg.UID > 0 {
 			return DGTypeOutboundByUser
 		}
 		return DGTypeInbound
+	default:
+		return ""
 	}
 }
 
@@ -92,13 +78,13 @@ func (dg *DeviceGroup) IsInbound() bool {
 	return dg != nil && dg.NormalizedType() == DGTypeInbound
 }
 
-// IsOutbound 判断是否为出口节点 (包括站点出口、单端出口、链式出口)
+// IsOutbound 判断是否为隧道出口或单端隧道节点
 func (dg *DeviceGroup) IsOutbound() bool {
 	if dg == nil {
 		return false
 	}
 	t := dg.NormalizedType()
-	return t == DGTypeOutboundBySite || t == DGTypeOutboundByUser || t == DGTypeChainOutbound
+	return t == DGTypeOutboundBySite || t == DGTypeOutboundByUser
 }
 
 // IsSingleTunnel 判断是否为用户单端隧道出口
@@ -106,14 +92,22 @@ func (dg *DeviceGroup) IsSingleTunnel() bool {
 	return dg != nil && dg.NormalizedType() == DGTypeOutboundByUser
 }
 
-// IsChain 判断是否为链式出口
-func (dg *DeviceGroup) IsChain() bool {
-	return dg != nil && dg.NormalizedType() == DGTypeChainOutbound
-}
-
-// IsAgentOnly 判断是否为仅监控探针节点
-func (dg *DeviceGroup) IsAgentOnly() bool {
-	return dg != nil && dg.NormalizedType() == DGTypeAgentOnly
+// ValidateConfiguration rejects unsupported node types and retired configuration fields.
+func (dg *DeviceGroup) ValidateConfiguration() error {
+	if dg == nil || dg.NormalizedType() == "" {
+		return errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
+	}
+	if strings.TrimSpace(dg.Config) == "" {
+		return nil
+	}
+	var config map[string]json.RawMessage
+	if json.Unmarshal([]byte(dg.Config), &config) != nil || config == nil {
+		return errors.New("配置必须是 JSON 对象")
+	}
+	if _, exists := config["chain"]; exists {
+		return errors.New("不支持的节点配置字段: chain")
+	}
+	return nil
 }
 
 // GetParsedConfig 解析当前设备组的 Config 字段并返回标准化配置
@@ -155,28 +149,6 @@ func ParseDeviceGroupConfig(raw string) *DeviceGroupConfig {
 	}
 	if oc, ok := m["outbound_config"].(string); ok && oc != "" {
 		cfg.OutboundConfig = oc
-	}
-
-	// 解析链式跳板 chain
-	if chRaw, ok := m["chain"].([]interface{}); ok {
-		for _, h := range chRaw {
-			if hMap, ok := h.(map[string]interface{}); ok {
-				gid := 0
-				if gVal, ok := hMap["gid"].(float64); ok {
-					gid = int(gVal)
-				}
-				mux := false
-				if mVal, ok := hMap["mux"].(bool); ok {
-					mux = mVal
-				}
-				if gid > 0 {
-					cfg.Chain = append(cfg.Chain, ChainHopConfig{
-						GID: gid,
-						Mux: mux,
-					})
-				}
-			}
-		}
 	}
 
 	// 解析 server_ips

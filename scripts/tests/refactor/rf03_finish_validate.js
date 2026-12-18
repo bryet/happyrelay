@@ -30,7 +30,7 @@ async function main(){
  const packages=phase==='RF03c6'?['./pkg/resource','./pkg/forwarder','./pkg/tunnel','./internal/node/agent','./pkg/pool','./pkg/relay','./pkg/lifecycle','./pkg/limiter','./pkg/diagnostics']:['./pkg/resource','./pkg/tunnel','./internal/node/agent'];
  const tests=await linuxTests(run,packages,'^Test');
  if(phase==='RF03c6'){
-  const remote='/opt/nyanpass/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-cycles-'+crypto.randomBytes(5).toString('hex');
+  const remote='/opt/hyperrelay/review-tests/RF03/'+run.id,unit='nyanpass-review-rf03-cycles-'+crypto.randomBytes(5).toString('hex');
   let result;try{result=await exec(hosts.ingress,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=90 ${remote}/_internal_node_agent.test -test.v -test.run '^TestRF03FinalNativeAndBudgetCycles$' -test.count=1 -test.timeout=60s`)}finally{await exec(hosts.ingress,'systemctl stop '+unit)}
   const raw=path.join(run.raw,'final-native-cycles.json');fs.writeFileSync(raw,JSON.stringify(result,null,2)+'\n');assert.equal(result.code,0,'Standalone native/budget cycles failed');
   const m=result.stdout.match(/RF03_FINAL_CYCLES (\{[^\r\n]*\})/);assert(m);const cycles=JSON.parse(m[1]);for(const field of ['budgets_before','budgets_after'])for(const v of Object.values(cycles[field]))assert.equal(v,0,'Isolated cycle resource baseline not zero');

@@ -3,7 +3,7 @@
 const fs=require('fs'),path=require('path'),cp=require('child_process'),crypto=require('crypto'),assert=require('assert/strict');
 const {root,save}=require('./infra');
 const mode=process.argv[2]||'baseline';assert(['baseline','lowat','lowat256'].includes(mode));
-const key=Date.now(),base=path.join(root,'docs/benchmarks/2026-10-29/P03/stage-build-'+mode+'-'+key),remote='/opt/nyanpass/review-tests/P03-stage-'+key;
+const key=Date.now(),base=path.join(root,'docs/benchmarks/2026-10-29/P03/stage-build-'+mode+'-'+key),remote='/opt/hyperrelay/review-tests/P03-stage-'+key;
 fs.mkdirSync(base,{recursive:true});const sourceHashes={},replace={};
 function edit(file,fn){const original=fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n');sourceHashes[file]=crypto.createHash('sha256').update(original).digest('hex');const changed=fn(original),out=path.join(base,file.replaceAll('/','_'));assert.notEqual(changed,original,file+' unchanged');fs.writeFileSync(out,changed);replace[path.join(root,file)]=out;}
 function once(text,from,to){assert.equal(text.split(from).length,2,'Ambiguous/missing overlay anchor '+from.slice(0,70));return text.replace(from,to);}

@@ -1,15 +1,15 @@
-# Nyanpass 主控配置文件示例
+# HyperRelay 主控配置文件示例
 
 # 数据库连接字符串
 # 支持 sqlite3://data.db 或 mysql://user:password@tcp(127.0.0.1:3306)/nyanpass?charset=utf8mb4&parseTime=True&loc=Local
-database-path: "sqlite3://data.db"
+database-path: "sqlite3:///opt/hyperrelay/master/data/data.db"
 
 # 监听地址与网络
 listen: "127.0.0.1:18888"
 listen-network: "tcp"
 
 # 静态前端资源目录
-html-path: "./public"
+html-path: "/opt/hyperrelay/master/public"
 
 # 调试模式 (打印详细 SQL 与请求日志)
 debug: false
@@ -35,3 +35,29 @@ redis:
   password: ""
   db: 0
 
+
+# Noncommercial deployment policy. Changes require restart; secrets belong in 0600 files
+# or TELEGRAM_BOT_TOKEN / TELEGRAM_WEBHOOK_SECRET / METRICS_TOKEN.
+operations:
+  site_info:
+    title: HyperRelay
+    allow_register: false
+    allow_single_tunnel: true
+    register_captcha_policy: 0
+    ui_style: obsidian
+  site_notice: "欢迎使用 HyperRelay"
+  telegram-bot-config:
+    enable: false
+  device-offline-notify-config:
+    default:
+      enable_offline_node_time: true
+      offline_node_time: 20
+      enable_offline_node_retention_time: true
+      offline_node_retention_time: 86400
+  auto_backup_config:
+    enable: false
+    interval_hours: 24
+    keep_count: 7
+    backup_dir: "/opt/hyperrelay/master/backups"
+  metrics_config:
+    enable: false

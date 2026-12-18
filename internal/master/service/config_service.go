@@ -4,16 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"math"
 	"regexp"
-	"strconv"
 	"strings"
-	"sync"
 
-	"hyperrelay/internal/master/model"
+	"os"
 
-	"gorm.io/gorm"
+	"hyperrelay/internal/master/config"
+	"hyperrelay/pkg/apppath"
 )
 
 var (
@@ -27,8 +24,6 @@ type SiteInfoConfig struct {
 	Title                     string `json:"title"`
 	AllowRegister             bool   `json:"allow_register"`
 	AllowSingleTunnel         bool   `json:"allow_single_tunnel"`
-	AllowLookingGlass         bool   `json:"allow_looking_glass"`
-	RegisterPolicy            int    `json:"register_policy"`
 	RegisterCaptchaPolicy     int    `json:"register_captcha_policy"`
 	DiagnoseHideIP            int    `json:"diagnose_hide_ip"`
 	ThemePolicy               int    `json:"theme_policy"`
@@ -42,42 +37,15 @@ func validateSiteInfoConfiguration(raw string) error {
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return errors.New("站点配置必须是有效的 JSON 对象")
 	}
+	if cfg.RegisterCaptchaPolicy < 0 || cfg.RegisterCaptchaPolicy > 1 {
+		return errors.New("invalid captcha policy")
+	}
 	switch strings.TrimSpace(cfg.UIStyle) {
 	case "", "obsidian", "infra", "emerald", "swiss":
 		return nil
 	default:
 		return errors.New("不支持的界面风格")
 	}
-}
-
-// InviteConfig 邀请与返利配置
-type InviteConfig struct {
-	Enable            bool   `json:"enable"`
-	CommissionRate    string `json:"commission_rate"`
-	Cycle             bool   `json:"cycle"`
-	ForceBindTelegram bool   `json:"force_bind_telegram"`
-}
-
-func parseCommissionRate(value string) (float64, bool) {
-	rate, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	return rate, err == nil && !math.IsNaN(rate) && rate >= 0 && rate <= 1
-}
-
-func validateInviteConfiguration(raw string) error {
-	settings := &InviteConfig{CommissionRate: "0.10"}
-	if err := json.Unmarshal([]byte(raw), &settings); err != nil || settings == nil {
-		return errors.New("邀请返佣配置必须是有效的 JSON 对象")
-	}
-	if _, valid := parseCommissionRate(settings.CommissionRate); !valid {
-		return errors.New("返佣比例必须在 0% 至 100% 之间")
-	}
-	return nil
-}
-
-// PaymentInfoConfig 支付网关配置
-type PaymentInfoConfig struct {
-	MinDeposit int           `json:"min_deposit"`
-	Gateways   []interface{} `json:"gateways"`
 }
 
 // TelegramBotConfig Telegram 机器人配置
@@ -120,19 +88,13 @@ type ConfigService interface {
 	GetKV(ctx context.Context, key string) (string, error)
 	PutKV(ctx context.Context, key string, rawValue []byte) error
 	GetSiteInfo(ctx context.Context) (*SiteInfoConfig, error)
-	GetInviteConfig(ctx context.Context) (*InviteConfig, error)
 	GetTelegramBotConfig(ctx context.Context) (*TelegramBotConfig, error)
 	InvalidateCache()
 }
 
-type configService struct {
-	cacheMu sync.RWMutex
-	cache   map[string]string
-}
+type configService struct{}
 
-var DefaultConfigService ConfigService = &configService{
-	cache: make(map[string]string),
-}
+var DefaultConfigService ConfigService = &configService{}
 
 // DefaultValue 获取指定 key 的系统默认兜底配置 JSON 字符串
 func (s *configService) DefaultValue(key string) string {
@@ -142,8 +104,6 @@ func (s *configService) DefaultValue(key string) string {
 			"title":                        "HyperRelay",
 			"allow_register":               false,
 			"allow_single_tunnel":          true,
-			"allow_looking_glass":          true,
-			"register_policy":              0,
 			"register_captcha_policy":      0,
 			"diagnose_hide_ip":             0,
 			"theme_policy":                 0,
@@ -151,22 +111,6 @@ func (s *configService) DefaultValue(key string) string {
 			"transparent_theme_bg_mobile":  "",
 		}
 		bytes, _ := json.Marshal(defaultInfo)
-		return string(bytes)
-	case "invite_config":
-		defaultConfig := map[string]interface{}{
-			"enable":              true,
-			"commission_rate":     "0.10",
-			"cycle":               false,
-			"force_bind_telegram": false,
-		}
-		bytes, _ := json.Marshal(defaultConfig)
-		return string(bytes)
-	case "payment_info":
-		defaultPayment := map[string]interface{}{
-			"min_deposit": 10,
-			"gateways":    []interface{}{},
-		}
-		bytes, _ := json.Marshal(defaultPayment)
 		return string(bytes)
 	case "telegram-bot-config":
 		defaultTg := map[string]interface{}{
@@ -193,7 +137,7 @@ func (s *configService) DefaultValue(key string) string {
 			"enable":         false,
 			"interval_hours": 24,
 			"keep_count":     7,
-			"backup_dir":     "",
+			"backup_dir":     apppath.MasterBackupDirectory(),
 		}
 		bytes, _ := json.Marshal(defaultBackup)
 		return string(bytes)
@@ -209,11 +153,7 @@ func (s *configService) DefaultValue(key string) string {
 }
 
 // InvalidateCache 清空配置内存缓存 (用于测试或配置重置场景)
-func (s *configService) InvalidateCache() {
-	s.cacheMu.Lock()
-	s.cache = make(map[string]string)
-	s.cacheMu.Unlock()
-}
+func (s *configService) InvalidateCache() {}
 
 // GetKV 读取 KV 字符串配置 (带读写穿透内存高速缓存，未配置时返回默认兜底值)
 func (s *configService) GetKV(ctx context.Context, key string) (string, error) {
@@ -222,112 +162,40 @@ func (s *configService) GetKV(ctx context.Context, key string) (string, error) {
 		return "", ErrConfigNotFound
 	}
 
-	s.cacheMu.RLock()
-	if s.cache != nil {
-		if cached, ok := s.cache[key]; ok {
-			s.cacheMu.RUnlock()
-			return cached, nil
+	switch key {
+	case "site_info", "site_notice", "telegram-bot-config", "device-offline-notify-config", "auto_backup_config", "metrics_config":
+	default:
+		return "", ErrConfigNotFound
+	}
+	if value, ok := config.GlobalConfig.Operations[key]; ok {
+		if key == "site_notice" {
+			if str, ok := value.(string); ok {
+				return str, nil
+			}
+			return "", ErrConfigJSON
 		}
+		data, err := json.Marshal(value)
+		if err != nil {
+			return "", err
+		}
+		if key == "site_info" {
+			var site SiteInfoConfig
+			if err := json.Unmarshal(data, &site); err != nil {
+				return "", err
+			}
+			data, err = json.Marshal(site)
+		}
+		return string(data), err
 	}
-	s.cacheMu.RUnlock()
-
-	var kv model.KV
-	err := model.DB.WithContext(ctx).Where("`key` = ?", key).First(&kv).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", fmt.Errorf("读取配置失败: %w", err)
+	if key == "site_notice" {
+		return "", nil
 	}
-	val := ""
-	if err == nil && kv.Value != "" {
-		val = kv.Value
-	} else {
-		val = s.DefaultValue(key)
-	}
-
-	s.cacheMu.Lock()
-	if s.cache == nil {
-		s.cache = make(map[string]string)
-	}
-	s.cache[key] = val
-	s.cacheMu.Unlock()
-
-	return val, nil
+	return s.DefaultValue(key), nil
 }
 
 // PutKV 保存 KV 配置 (支持 {"value": "..."} 结构与直接 JSON 对象传参，更新成功自动使缓存同步刷新)
-func (s *configService) PutKV(ctx context.Context, key string, rawBytes []byte) error {
-	key = strings.TrimSpace(key)
-	if key == "" {
-		return ErrConfigNotFound
-	}
-
-	var reqMap map[string]interface{}
-	if err := json.Unmarshal(rawBytes, &reqMap); err != nil {
-		return fmt.Errorf("参数错误: %w", err)
-	}
-
-	finalValue := ""
-	if val, ok := reqMap["value"]; ok {
-		if strVal, isStr := val.(string); isStr {
-			finalValue = strVal
-		}
-	} else {
-		finalValue = string(rawBytes)
-	}
-
-	// 核心配置防止被空字符串洗掉
-	if finalValue == "" && (key == "site_info" || key == "invite_config" || key == "payment_info" || key == "telegram-bot-config" || key == "device-offline-notify-config" || key == "auto_backup_config" || key == "metrics_config") {
-		return ErrConfigEmpty
-	}
-
-	// 核心配置 JSON 格式与 Schema 合法性校验
-	switch key {
-	case "site_info", "invite_config", "payment_info", "telegram-bot-config", "device-offline-notify-config", "auto_backup_config", "metrics_config":
-		if finalValue != "" {
-			var check map[string]interface{}
-			if err := json.Unmarshal([]byte(finalValue), &check); err != nil {
-				return fmt.Errorf("%s 必须为有效 JSON 格式", key)
-			}
-		}
-	}
-	switch key {
-	case "site_info":
-		if err := validateSiteInfoConfiguration(finalValue); err != nil {
-			return err
-		}
-	case "invite_config":
-		if err := validateInviteConfiguration(finalValue); err != nil {
-			return err
-		}
-	case "device-offline-notify-config":
-		if err := validateOfflineSettings(finalValue); err != nil {
-			return err
-		}
-	case "telegram-bot-config":
-		var tgCfg TelegramBotConfig
-		if err := json.Unmarshal([]byte(finalValue), &tgCfg); err != nil {
-			return err
-		}
-		if _, err := NormalizeTelegramBotUsername(tgCfg.BotUsername); err != nil {
-			return err
-		}
-	}
-
-	kv := model.KV{
-		Key:   key,
-		Value: finalValue,
-	}
-	if err := model.DB.WithContext(ctx).Save(&kv).Error; err != nil {
-		return err
-	}
-
-	s.cacheMu.Lock()
-	if s.cache == nil {
-		s.cache = make(map[string]string)
-	}
-	s.cache[key] = finalValue
-	s.cacheMu.Unlock()
-
-	return nil
+func (s *configService) PutKV(ctx context.Context, key string, raw []byte) error {
+	return errors.New("configuration is managed by config.yml; restart required")
 }
 
 // GetSiteInfo 获取站点配置结构体
@@ -336,20 +204,10 @@ func (s *configService) GetSiteInfo(ctx context.Context) (*SiteInfoConfig, error
 	if err != nil {
 		return nil, err
 	}
+	if err := validateSiteInfoConfiguration(val); err != nil {
+		return nil, err
+	}
 	var cfg SiteInfoConfig
-	if err := json.Unmarshal([]byte(val), &cfg); err != nil {
-		return nil, err
-	}
-	return &cfg, nil
-}
-
-// GetInviteConfig 获取邀请与返利配置结构体
-func (s *configService) GetInviteConfig(ctx context.Context) (*InviteConfig, error) {
-	val, err := s.GetKV(ctx, "invite_config")
-	if err != nil {
-		return nil, err
-	}
-	var cfg InviteConfig
 	if err := json.Unmarshal([]byte(val), &cfg); err != nil {
 		return nil, err
 	}
@@ -365,6 +223,12 @@ func (s *configService) GetTelegramBotConfig(ctx context.Context) (*TelegramBotC
 	var cfg TelegramBotConfig
 	if err := json.Unmarshal([]byte(val), &cfg); err != nil {
 		return nil, err
+	}
+	if v := os.Getenv("TELEGRAM_BOT_TOKEN"); v != "" {
+		cfg.Token = v
+	}
+	if v := os.Getenv("TELEGRAM_WEBHOOK_SECRET"); v != "" {
+		cfg.WebhookSecret = v
 	}
 	return &cfg, nil
 }

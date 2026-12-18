@@ -7,18 +7,18 @@ import (
 
 func TestParseNodeCLI_DefaultsAndEnvFallbacks(t *testing.T) {
 	env := map[string]string{
-		"HYPERRELAY_STATE_DIR":             "/var/lib/hyperrelay/state",
+		"HYPERRELAY_STATE_DIR":             "/opt/hyperrelay/node/data/state",
 		"HYPERRELAY_ALLOW_TARGETS":         "10.0.0.0/8,192.168.1.5/32@3306",
 		"HYPERRELAY_BLOCK_TARGETS":         "198.51.100.0/24",
 		"NYANPASS_TRUST_PRIVATE_NETWORK":   "1",
 		"HYPERRELAY_TUNNEL_POOL_SIZE":      "6",
 		"HYPERRELAY_TLS_SMUX_V2":           "0",
 		"HYPERRELAY_QUIC_UDP_MODE":         "stream",
-		"NYANPASS_RUST_QUIC_BINARY":        "/opt/hyperrelay/rust-quic",
+		"NYANPASS_RUST_QUIC_BINARY":        "/opt/hyperrelay/node/bin/rust-quic",
 		"HYPERRELAY_NO_PREWARM":            "1",
 		"HYPERRELAY_REMOTE_TERMINAL":       "1",
 		"HYPERRELAY_REMOTE_UPDATE":         "1",
-		"HYPERRELAY_RELEASE_PUBLIC_KEY":    "/etc/hyperrelay/custom.pub",
+		"HYPERRELAY_RELEASE_PUBLIC_KEY":    "/opt/hyperrelay/node/keys/custom.pub",
 		"HYPERRELAY_USER_UDP_BUFFER_BYTES": "16777216",
 	}
 	parsed, err := parseNodeCLI([]string{"-t", "tok-123", "-u", "https://panel.example.com", "-o"}, func(k string) string { return env[k] })
@@ -32,10 +32,10 @@ func TestParseNodeCLI_DefaultsAndEnvFallbacks(t *testing.T) {
 	if cfg.PoolSize != 6 || cfg.TLSSmuxV2 || !cfg.ForceUDPStream || !cfg.DisablePrewarm || !cfg.TrustPrivateNetwork {
 		t.Fatalf("unexpected transport options: %+v", cfg)
 	}
-	if !cfg.RemoteTerminal || !cfg.RemoteUpdate || cfg.ReleasePublicKey != "/etc/hyperrelay/custom.pub" {
+	if !cfg.RemoteTerminal || !cfg.RemoteUpdate || cfg.ReleasePublicKey != "/opt/hyperrelay/node/keys/custom.pub" {
 		t.Fatalf("unexpected maintenance options: %+v", cfg)
 	}
-	if parsed.rustQUICBinary != "/opt/hyperrelay/rust-quic" || cfg.UserUDPBufferBytes != 16777216 {
+	if parsed.rustQUICBinary != "/opt/hyperrelay/node/bin/rust-quic" || cfg.UserUDPBufferBytes != 16777216 {
 		t.Fatalf("unexpected binary/buffer options: rust=%q udp=%d", parsed.rustQUICBinary, cfg.UserUDPBufferBytes)
 	}
 	ctx := context.Background()

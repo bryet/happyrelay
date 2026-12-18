@@ -7,7 +7,7 @@ const read=p=>JSON.parse(fs.readFileSync(path.join(root,p))),delay=ms=>new Promi
 async function main(){
  const task=process.argv[2]||'HP01';assert(/^HP\d{2}$/.test(task));
  const release=read('docs/refactor/'+task+'/latest.json').run,accepted=read(release+'/summary.json');assert(accepted.passed);
- const run=createRun(task),before=await snapshotLab(),remote='/opt/nyanpass/review-tests/'+task+'/'+run.id;
+ const run=createRun(task),before=await snapshotLab(),remote='/opt/hyperrelay/review-tests/'+task+'/'+run.id;
  const unit='nyanpass-review-'+task.toLowerCase()+'-load-'+crypto.randomBytes(5).toString('hex');
  const checked=async(role,command,input)=>{const r=await exec(hosts[role],command,input);if(r.code!==0){fs.writeFileSync(path.join(run.raw,'failure-'+role+'.json'),JSON.stringify(r));throw Error(role+' quality command failed')}return r};
  for(const h of before.filter(x=>['ingress','egress','target'].includes(x.role)))assert(h.active&&h.sha256===accepted.node_sha256);
@@ -38,7 +38,7 @@ async function main(){
   assert(result.loss<=.001&&load.rtt_ms.p99<=100);assert(last.fd-first.fd<=4&&last.pidfd-first.pidfd<=2);
   assert(Math.abs(result.cpu_seconds-result.proc_cpu_seconds)<=.03);
   await settleTraffic([rule.id]);
-  const stats=JSON.parse((await checked('master','python3 -',`import sqlite3,json\nc=sqlite3.connect('file:/opt/nyanpass/data/data.db?mode=ro',uri=True,timeout=10);print(json.dumps({'rule':c.execute('select traffic_used from forward_rules where id=?',(${rule.id},)).fetchone()[0],'user':c.execute('select traffic_used from users where id=?',(${user.id},)).fetchone()[0],'ratios':c.execute('select id,ratio from device_groups where id in (10,20) order by id').fetchall()}))\n`)).stdout);
+  const stats=JSON.parse((await checked('master','python3 -',`import sqlite3,json\nc=sqlite3.connect('file:/opt/hyperrelay/master/data/data.db?mode=ro',uri=True,timeout=10);print(json.dumps({'rule':c.execute('select traffic_used from forward_rules where id=?',(${rule.id},)).fetchone()[0],'user':c.execute('select traffic_used from users where id=?',(${user.id},)).fetchone()[0],'ratios':c.execute('select id,ratio from device_groups where id in (10,20) order by id').fetchall()}))\n`)).stdout);
   const min=2*load.received*1200+8,max=2*load.sent*1200+8,ratio=stats.ratios.reduce((n,r)=>n+Number(r[1]),0);
   run.write('billing',{...stats,min,max,exact:min===max});assert(stats.rule>=min&&stats.rule<=max&&stats.user===Math.floor(stats.rule*ratio));
  }catch(e){run.write('failure',{passed:false,error:e.message});throw e}

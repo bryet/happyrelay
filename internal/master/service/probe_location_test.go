@@ -30,7 +30,7 @@ func TestProbeAddressNormalizesFamiliesAndScopes(t *testing.T) {
 
 func TestProbeStatusOnlyExposesCurrentCountsToAdmin(t *testing.T) {
 	db := setupBatchTestDB(t)
-	group := model.DeviceGroup{Type: model.DGTypeOutboundBySite, Name: "probe", Token: "probe-token", ConnectHost: "8.8.8.8:443"}
+	group := model.DeviceGroup{Type: model.DGTypeOutboundBySite, Name: "probe", Token: "probe-token", ConnectHost: "8.8.8.8:443", AccessMode: "shared"}
 	if err := db.Create(&group).Error; err != nil {
 		t.Fatal(err)
 	}

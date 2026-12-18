@@ -53,7 +53,7 @@ func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, 
 
 	if targetUID > 0 {
 		query = query.Where("uid = ?", targetUID)
-	} else if user != nil && !user.Admin {
+	} else if user != nil {
 		query = query.Where("uid = ?", user.ID)
 	}
 
@@ -76,15 +76,12 @@ func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, 
 	}
 
 	userMap := make(map[int64]string)
-	dueOwners := make(map[int64]bool)
 	var users []model.User
-	if err := model.DB.WithContext(ctx).Select("id, username, expire, traffic_enable, traffic_used").Find(&users).Error; err != nil {
+	if err := model.DB.WithContext(ctx).Select("id, username").Find(&users).Error; err != nil {
 		return nil, err
 	}
-	now := time.Now().Unix()
 	for _, u := range users {
 		userMap[int64(u.ID)] = fmt.Sprintf("%s (#%d)", u.Username, u.ID)
-		dueOwners[int64(u.ID)] = RenewalDue(u, now)
 	}
 
 	dtoList := make([]RuleDTO, 0, len(rules))
@@ -102,7 +99,6 @@ func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, 
 		}
 		dtoList = append(dtoList, RuleDTO{
 			ForwardRule:      r,
-			QuotaBlocked:     dueOwners[r.UID],
 			DisplayUsername:  uName,
 			DisplayName:      fmt.Sprintf("%s (#%d)", r.Name, r.ID),
 			DisplayTraffic:   fmt.Sprintf("%.2f GiB", float64(r.TrafficUsed)/(1024*1024*1024)),
@@ -332,7 +328,7 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 	}
 
 	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if user != nil && !user.Admin {
+		if user != nil {
 			targetUID = int64(user.ID)
 		}
 		for _, up := range prepared {

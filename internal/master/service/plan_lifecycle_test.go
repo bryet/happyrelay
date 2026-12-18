@@ -73,7 +73,7 @@ func TestPlanDeletedOrRotatedNodeIndexesPruned(t *testing.T) {
 	current := &ConnectedNode{ID: 10, Token: "new", Online: true}
 	m := &NodeManager{nodes: map[string]*ConnectedNode{"old": old, "new": current}}
 	m.weights.Store("old", 3)
-	m.prunePlanNodes(indexPlanSnapshot(nil, []model.DeviceGroup{{ID: 10, Token: "new"}}, nil, nil))
+	m.prunePlanNodes(indexPlanSnapshot(nil, []model.DeviceGroup{model.DeviceGroup{ID: 10, Token: "new", AccessMode: "shared"}}, nil))
 	if len(m.nodes) != 1 || old.Online || m.nodes["new"] != current {
 		t.Fatal("old node generation retained or current pruned")
 	}
@@ -86,22 +86,21 @@ func TestPlanDeletedOrRotatedNodeIndexesPruned(t *testing.T) {
 	}
 }
 
-func TestPlanBrokenChainCannotBecomeShortenedAuthorizedPath(t *testing.T) {
+func TestPlanUnsupportedNodesCannotReceiveRoutesOrGrants(t *testing.T) {
 	now := time.Now()
 	key := tunnel.NewIdentity().PublicKey()
-	rules := []model.ForwardRule{{ID: 1, DeviceGroupIn: 10, DeviceGroupOut: 44, Config: `{"dest":["127.0.0.1:53"]}`}}
-	groups := []model.DeviceGroup{{ID: 10, Type: "in", Token: "in"}, {ID: 20, Type: "out", Token: "first"}, {ID: 30, Type: "out", Token: "last"}, {ID: 44, Type: "chain", Config: `{"chain":[{"gid":20},{"gid":30}]}`}}
-	// Deleted first edge leaves a surviving seq=2 row. Do not reinterpret it as
-	// a one-hop chain and authorize the final target from the wrong requestor.
-	input := indexPlanSnapshot(rules, groups, nil, []model.ChainOutbound{{GroupID: 44, Seq: 2, ThisHop: 30}})
-	nodes := map[string]routeNode{"in": {Online: true, SecurityVersion: 1, TunnelPublicKey: key}, "first": {Online: true, SecurityVersion: 1, TunnelPublicKey: key, LastSeen: now}, "last": {Online: true, SecurityVersion: 1, TunnelPublicKey: key, LastSeen: now}}
-	root, err := compileRulePlan(input, 10, nodes, now.Add(-time.Minute), now)
-	if err != nil || len(root.rules) != 1 || root.rules[0].RouteError == "" {
-		t.Fatal("broken chain produced a usable route", err)
-	}
-	last := compileTunnelPolicy(input, groups[2], nodes, now.Add(-time.Minute), now)
-	if len(last.Grants) != 0 || len(last.PendingGrants) != 0 {
-		t.Fatal("broken chain authorized a shortened path")
+	for _, kind := range []string{"chain", "agent"} {
+		rules := []model.ForwardRule{{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"dest":["127.0.0.1:53"]}`}}
+		groups := []model.DeviceGroup{{ID: 10, Type: "in", Token: "in", AccessMode: "shared"}, {ID: 20, Type: kind, Token: "out", AccessMode: "shared"}}
+		input := indexPlanSnapshot(rules, groups, []model.User{{ID: 1}})
+		nodes := map[string]routeNode{"in": {Online: true, SecurityVersion: 1, TunnelPublicKey: key}, "out": {Online: true, SecurityVersion: 1, TunnelPublicKey: key, LastSeen: now}}
+		plan, err := compileRulePlan(input, 10, nodes, now.Add(-time.Minute), now)
+		if err != nil || len(plan.rules) != 1 || !plan.rules[0].Paused || plan.rules[0].RouteError == "" {
+			t.Fatal("unsupported node received a usable route", kind, err)
+		}
+		if policy := compileTunnelPolicy(input, groups[1], nodes, now.Add(-time.Minute), now); policy != nil {
+			t.Fatal("unsupported node received authorization", kind)
+		}
 	}
 	p := &compiledRulePlan{rules: []protocol.RuleItem{{ID: 1}, {ID: 1}}}
 	if _, err := p.wirePayload(1, &ConnectedNode{}); err == nil {

@@ -38,10 +38,8 @@ func (pm *PortManager) buildStagedRule(item protocol.RuleItem, parent *forwarder
 	}
 
 	policy := forwarder.NewRulePolicy(item.ConnectionLimit, item.IPLimit, item.SpeedLimit, parent)
-	if !item.Relay {
-		policy.WithAdmissionGuard(pm.trafficAdmission)
-		rule.traffic = pm.trafficDelta.Bind(item.ID)
-	}
+	policy.WithAdmissionGuard(pm.trafficAdmission)
+	rule.traffic = pm.trafficDelta.Bind(item.ID)
 	defer func() {
 		if err != nil {
 			rule.close()
@@ -211,7 +209,6 @@ func ruleDialTarget(addr, fallbackHost string, fallbackPort int) (string, int) {
 func (pm *PortManager) prepareRuleListeners(rule *RunningRule, targetAddr string, policy *forwarder.RulePolicy, balancer *forwarder.LoadBalancer, dialers ruleDialers) error {
 	item := rule.item
 	onTraffic := func(_ uint, delta uint64) {
-		// Chain relays have no producer. The owning ingress bills each byte once.
 		rule.traffic.Add(delta)
 	}
 	pendingPeer := forwarder.PendingPeerForRoute(item.TunnelAddr, item.OutboundType, item.OutboundConfig)
@@ -235,7 +232,7 @@ func (pm *PortManager) prepareRuleListeners(rule *RunningRule, targetAddr string
 		if err := tcp.SetRulePolicy(policy); err != nil {
 			return err
 		}
-		lease, err := tcp.PrepareListener(pm.listeners, onTraffic, item.Relay)
+		lease, err := tcp.PrepareListener(pm.listeners, onTraffic)
 		if err != nil {
 			return fmt.Errorf("TCP listen :%d: %w", item.ListenPort, err)
 		}
@@ -259,7 +256,7 @@ func (pm *PortManager) prepareRuleListeners(rule *RunningRule, targetAddr string
 		if err := udp.SetRulePolicy(policy, balancer); err != nil {
 			return err
 		}
-		lease, err := udp.PrepareListener(pm.listeners, onTraffic, item.Relay)
+		lease, err := udp.PrepareListener(pm.listeners, onTraffic)
 		if err != nil {
 			return fmt.Errorf("UDP listen :%d: %w", item.ListenPort, err)
 		}

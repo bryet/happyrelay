@@ -116,17 +116,6 @@ def binding_exists(values):
         return {'exists': binding is not None}
 
 
-def chain_rows(values):
-    group_id = int(values['group_id'])
-    with sqlite3.connect(f'file:{directory / "lab.db"}?mode=ro', uri=True, timeout=8) as db:
-        row = db.execute('select name from device_groups where id=?', (group_id,)).fetchone()
-        assert row and row[0].startswith(config['prefix'] + '-')
-        return db.execute(
-            'select seq, this_hop, next_hop, mux from chain_outbounds where group_id=? order by seq',
-            (group_id,),
-        ).fetchall()
-
-
 class Fixture(BaseHTTPRequestHandler):
     def reply(self, value, status=200):
         self.send_response(status)
@@ -154,8 +143,6 @@ class Fixture(BaseHTTPRequestHandler):
             return self.reply({'ok': True})
         if self.path == '/binding_exists' and self.headers.get('X-Fixture-Key') == config['fixture_key']:
             return self.reply(binding_exists(payload))
-        if self.path == '/chain_rows' and self.headers.get('X-Fixture-Key') == config['fixture_key']:
-            return self.reply(chain_rows(payload))
         if self.path == '/updates' and self.headers.get('X-Fixture-Key') == config['fixture_key']:
             with updates_lock:
                 updates[int(payload['update_id'])] = payload

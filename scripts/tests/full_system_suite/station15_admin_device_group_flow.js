@@ -40,7 +40,7 @@ async function runStation15Test() {
   const authTestUser = testLoginRes.data;
 
   // Extract test UID and grant max_rules=10 and group_id=1
-  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(json.dumps(c.execute('SELECT id FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
+  const testUserDbSql = `python3 -c "import sqlite3, json; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(json.dumps(c.execute('SELECT id FROM users WHERE username=\\'${testUsername}\\'').fetchone()))"`;
   const [testUid] = JSON.parse((await execRemote(testUserDbSql)).stdout.trim());
   await fetch(`${BASE_URL}/api/v1/admin/user/${testUid}`, {
     method: 'POST',
@@ -60,7 +60,7 @@ async function runStation15Test() {
       headers: { 'Authorization': authAdmin }
     });
     const listData = await listRes.json();
-    const dbCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups').fetchone()[0])"`;
+    const dbCountSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups').fetchone()[0])"`;
     const dbCount = parseInt((await execRemote(dbCountSql)).stdout.trim(), 10);
 
     if (listData.code === 0 && listData.count === dbCount && Array.isArray(listData.data)) {
@@ -333,66 +333,18 @@ async function runStation15Test() {
       throw new Error('Allowed inbound permitted rule failed');
     }
 
-    // --- 6. Testing Agent-Only Monitor Node Guard (type: "agent") ---
-    console.log('\n--- 6. Testing Agent-Only Monitor Node Guard (type: "agent") ---');
-    const agentName = `S15_Agent_${Date.now().toString().slice(-6)}`;
-    const createAgentRes = await (await fetch(`${BASE_URL}/api/v1/admin/devicegroup`, {
-      method: 'PUT',
-      headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: agentName,
-        type: 'agent',
-        note: 'Station 15 Agent-Only Probe'
-      })
-    })).json();
-
-    if (createAgentRes.code !== 0 || !createAgentRes.data) {
-      throw new Error(`Failed to create agent-only device group: ${JSON.stringify(createAgentRes)}`);
-    }
-    const testAgentId = createAgentRes.data.id;
-    createdDeviceGroupIDs.push(testAgentId);
-    record('Agent-Only Node Creation', 'PUT /api/v1/admin/devicegroup (type: agent)', 'DB device_groups record', 'PASS', `Created Agent-Only Node #${testAgentId} (${agentName})`);
-
-    // Downstream: try as inbound
-    const agentAsInboundRes = await (await fetch(`${BASE_URL}/api/v1/user/forward`, {
-      method: 'PUT',
-      headers: { 'Authorization': authTestUser, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: 'S15_Rule_AgentIn',
-        device_group_in: testAgentId,
-        device_group_out: 20,
-        target_host: '1.1.1.1',
-        target_port: 443,
-        protocol: 'tcp'
-      })
-    })).json();
-
-    if (agentAsInboundRes.code !== 0 && agentAsInboundRes.msg.includes('不可作为流量转发的入口节点')) {
-      record('Agent-Only Inbound Gate', 'type: "agent" <-> PUT /api/v1/user/forward (in: agent)', 'ValidateDeviceGroupPolicy', 'PASS', `Blocked agent-only node from inbound: "${agentAsInboundRes.msg}"`);
-    } else {
-      record('Agent-Only Inbound Gate', 'type: "agent" <-> PUT /api/v1/user/forward (in: agent)', 'ValidateDeviceGroupPolicy', 'FAIL', `Expected agent-only inbound rejection, got: ${JSON.stringify(agentAsInboundRes)}`);
-      throw new Error('Agent-only inbound gate failed');
-    }
-
-    // Downstream: try as outbound
-    const agentAsOutboundRes = await (await fetch(`${BASE_URL}/api/v1/user/forward`, {
-      method: 'PUT',
-      headers: { 'Authorization': authTestUser, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: 'S15_Rule_AgentOut',
-        device_group_in: 10,
-        device_group_out: testAgentId,
-        target_host: '1.1.1.1',
-        target_port: 443,
-        protocol: 'tcp'
-      })
-    })).json();
-
-    if (agentAsOutboundRes.code !== 0 && agentAsOutboundRes.msg.includes('不可作为流量转发的出口节点')) {
-      record('Agent-Only Outbound Gate', 'type: "agent" <-> PUT /api/v1/user/forward (out: agent)', 'ValidateDeviceGroupPolicy', 'PASS', `Blocked agent-only node from outbound: "${agentAsOutboundRes.msg}"`);
-    } else {
-      record('Agent-Only Outbound Gate', 'type: "agent" <-> PUT /api/v1/user/forward (out: agent)', 'ValidateDeviceGroupPolicy', 'FAIL', `Expected agent-only outbound rejection, got: ${JSON.stringify(agentAsOutboundRes)}`);
-      throw new Error('Agent-only outbound gate failed');
+    // --- 6. Unsupported node types must be rejected at creation ---
+    for (const type of ['agent', 'chain']) {
+      const response = await (await fetch(`${BASE_URL}/api/v1/admin/devicegroup`, {
+        method: 'PUT',
+        headers: { 'Authorization': authAdmin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `S15_Unsupported_${type}`, type })
+      })).json();
+      if (response.code === 0) {
+        if (response.data?.id) createdDeviceGroupIDs.push(response.data.id);
+        throw new Error(`Unsupported node type was accepted: ${type}`);
+      }
+      record('Unsupported Node Type', `PUT /api/v1/admin/devicegroup (${type})`, 'Node Type Validation', 'PASS', response.msg);
     }
 
     // --- 7. Testing User Group Permission Gate (enable_for_gid) ---
@@ -496,7 +448,7 @@ async function runStation15Test() {
     // --- 9. Testing Traffic Clearing (reset_traffic) ---
     console.log('\n--- 9. Testing Traffic Clearing (reset_traffic) ---');
     // Inject non-zero traffic_used into DB
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('UPDATE device_groups SET traffic_used=987654321 WHERE id=${testInboundId}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('UPDATE device_groups SET traffic_used=987654321 WHERE id=${testInboundId}'); c.commit()"`);
 
     const resetTrafficRes = await (await fetch(`${BASE_URL}/api/v1/admin/devicegroup/reset_traffic`, {
       method: 'POST',
@@ -504,7 +456,7 @@ async function runStation15Test() {
       body: JSON.stringify({ ids: [testInboundId] })
     })).json();
 
-    const trafficAfterSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT traffic_used FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
+    const trafficAfterSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT traffic_used FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
     const trafficAfter = parseInt((await execRemote(trafficAfterSql)).stdout.trim(), 10);
 
     if (resetTrafficRes.code === 0 && trafficAfter === 0) {
@@ -585,7 +537,7 @@ async function runStation15Test() {
       body: JSON.stringify(reorderedIds)
     })).json();
 
-    const orderSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT show_order FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
+    const orderSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT show_order FROM device_groups WHERE id=${testInboundId}').fetchone()[0])"`;
     const testOrder = parseInt((await execRemote(orderSql)).stdout.trim(), 10);
 
     if (reorderRes.code === 0 && testOrder === 0) {
@@ -612,7 +564,7 @@ async function runStation15Test() {
       body: JSON.stringify({ ids: createdDeviceGroupIDs })
     })).json();
 
-    const checkSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups WHERE id IN (${createdDeviceGroupIDs.join(',')})').fetchone()[0])"`;
+    const checkSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); print(c.execute('SELECT count(*) FROM device_groups WHERE id IN (${createdDeviceGroupIDs.join(',')})').fetchone()[0])"`;
     const remainingCount = parseInt((await execRemote(checkSql)).stdout.trim(), 10);
 
     if (deleteDgsRes.code === 0 && remainingCount === 0) {
@@ -672,17 +624,17 @@ async function runStation15Test() {
     if (createdDeviceGroupIDs.length > 0) {
       const idsStr = createdDeviceGroupIDs.join(',');
       console.log(`Cleaning up lingering test device groups: ${idsStr}...`);
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM device_groups WHERE id IN (${idsStr})'); c.execute('DELETE FROM device_group_folder_rels WHERE dg_id IN (${idsStr})'); c.commit()"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM device_groups WHERE id IN (${idsStr})'); c.execute('DELETE FROM device_group_folder_rels WHERE dg_id IN (${idsStr})'); c.commit()"`);
     }
 
     // Cleanup lingering folder
     if (testFolderID) {
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM device_group_folders WHERE id=${testFolderID}'); c.execute('DELETE FROM device_group_folder_rels WHERE folder_id=${testFolderID}'); c.commit()"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM device_group_folders WHERE id=${testFolderID}'); c.execute('DELETE FROM device_group_folder_rels WHERE folder_id=${testFolderID}'); c.commit()"`);
     }
 
     // Cleanup test user
     console.log(`Cleaning up test user #${testUid}...`);
-    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM forward_rules WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
+    await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM forward_rules WHERE uid=${testUid}'); c.execute('DELETE FROM users WHERE id=${testUid}'); c.commit()"`);
   }
 
   console.log('\n>>> STATION 15 ALL TESTS PASSED! <<<');

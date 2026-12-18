@@ -57,18 +57,11 @@ func (s *notifyService) GetTelegramWebhookSecret(ctx context.Context) (string, e
 }
 
 func telegramWebhookSecret(db *gorm.DB) (string, error) {
-	var kv model.KV
-	if err := db.Where("`key` = ?", TelegramBotConfigKey).First(&kv).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return "", nil
-		}
+	cfg, err := DefaultConfigService.GetTelegramBotConfig(db.Statement.Context)
+	if err != nil {
 		return "", err
 	}
-	var config TelegramBotConfig
-	if json.Unmarshal([]byte(kv.Value), &config) != nil {
-		return "", nil
-	}
-	return telegramSecret(config), nil
+	return telegramSecret(*cfg), nil
 }
 
 func telegramSecret(config TelegramBotConfig) string {
@@ -174,12 +167,17 @@ func (s *notifyService) ConsumeTelegramBindingAt(ctx context.Context, uid uint, 
 // GetNotificationSettings 获取用户通知配置 (Station 9 / Station 17)
 func (s *notifyService) GetNotificationSettings(ctx context.Context, uid uint) ([]model.UserNotificationSetting, error) {
 	var settings []model.UserNotificationSetting
-	err := model.DB.WithContext(ctx).Where("uid = ?", uid).Find(&settings).Error
+	err := model.DB.WithContext(ctx).Where("uid = ? AND msg_type IN ?", uid, []string{"updown", "device_offline"}).Find(&settings).Error
 	return settings, err
 }
 
 // SaveNotificationSettings 保存用户通知配置 (Station 9 / Station 17)
 func (s *notifyService) SaveNotificationSettings(ctx context.Context, uid uint, settings []model.UserNotificationSetting) error {
+	for _, row := range settings {
+		if row.MsgType != "updown" && row.MsgType != "device_offline" {
+			return errors.New("unsupported notification event")
+		}
+	}
 	return model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("uid = ?", uid).Delete(&model.UserNotificationSetting{}).Error; err != nil {
 			return errors.New("清空旧配置失败")

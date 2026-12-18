@@ -178,8 +178,7 @@ func deliverTelegramEvent(ctx context.Context, event telegramEvent) {
 		}
 		for _, recipient := range recipients {
 			match := telegramGroupInList(recipient.List, event.group)
-			if !sent[recipient.TelegramID] && ((event.kind == "income" && recipient.Mode == 2) ||
-				(event.kind == "updown" && ((recipient.Mode == 1 && match) || (recipient.Mode == 2 && !match)))) {
+			if !sent[recipient.TelegramID] && (event.kind == "updown" && ((recipient.Mode == 1 && match) || (recipient.Mode == 2 && !match))) {
 				send(recipient.TelegramID)
 				sent[recipient.TelegramID] = true
 			}

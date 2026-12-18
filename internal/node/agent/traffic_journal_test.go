@@ -7,6 +7,7 @@ import (
 	"hyperrelay/pkg/protocol"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -69,7 +70,7 @@ func TestTrafficStateDirectoryWithoutServiceHOME(t *testing.T) {
 	if e != nil || !filepath.IsAbs(directory) {
 		t.Fatal(directory, e)
 	}
-	if os.Geteuid() == 0 && filepath.Dir(directory) != "/var/lib/hyperrelay/state" {
+	if os.Geteuid() == 0 && filepath.Dir(directory) != "/opt/hyperrelay/node/data/state" {
 		t.Fatal("system service did not use persistent system directory", directory)
 	}
 }
@@ -130,7 +131,6 @@ func TestTrafficJournalRejectsCorruptionAndGracefulStopCheckpoints(t *testing.T)
 
 func TestGroupTrafficDirectoryIndependentOfTokenAndAdoptsLegacyDir(t *testing.T) {
 	base := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", base)
 	origin := "https://panel.example.com:18888"
 
 	dir1, err := groupTrafficDirectory(NodeConfig{MasterURL: origin, Token: "old-token-111"}, 7)
@@ -152,8 +152,10 @@ func TestGroupTrafficDirectoryIndependentOfTokenAndAdoptsLegacyDir(t *testing.T)
 		t.Fatal("distinct device groups shared one directory")
 	}
 
-	// Seed a legacy token-hashed directory under the same base and verify automatic adoption.
-	parent := filepath.Dir(dir1)
+	// Root services deliberately ignore XDG_STATE_HOME. Test adoption under an
+	// isolated base while retaining the production-derived directory identity.
+	parent := base
+	dir1 = filepath.Join(parent, filepath.Base(dir1))
 	legacyDir := filepath.Join(parent, strings.Repeat("a", 32))
 	j, err := openTrafficJournal(legacyDir)
 	if err != nil {
@@ -162,8 +164,14 @@ func TestGroupTrafficDirectoryIndependentOfTokenAndAdoptsLegacyDir(t *testing.T)
 	if err := j.checkpoint([]protocol.TrafficStatItem{{RuleID: 5, Bytes: 4096}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := j.checkpoint([]protocol.TrafficStatItem{{RuleID: 6, Bytes: 23}}); err != nil {
+		t.Fatal(err)
+	}
 	expectedStream := j.stream()
-	_ = j.close()
+	expectedState := j.state
+	if err := j.close(); err != nil {
+		t.Fatal(err)
+	}
 
 	originSum := sha256.Sum256([]byte(origin))
 	ownerBytes, _ := json.Marshal(trafficOwner{
@@ -184,6 +192,13 @@ func TestGroupTrafficDirectoryIndependentOfTokenAndAdoptsLegacyDir(t *testing.T)
 	defer adopted.close()
 	if adopted.stream() != expectedStream || adopted.pending() == nil || adopted.pending().Stats[0].Bytes != 4096 {
 		t.Fatalf("adopted journal lost stream or pending state: stream=%q pending=%+v", adopted.stream(), adopted.pending())
+	}
+	if !reflect.DeepEqual(adopted.state, expectedState) {
+		t.Fatal("adoption changed sequence, pending batch or backlog")
+	}
+	if source, err := openTrafficJournal(legacyDir); err == nil {
+		source.close()
+		t.Fatal("adopted source remained writable")
 	}
 }
 

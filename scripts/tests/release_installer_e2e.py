@@ -2,11 +2,11 @@
 """
 HyperRelay Release Installer, Certificate Manager & Node --ca-cert E2E Test.
 
-Must run as root on an isolated Linux test host (refuses to run if /opt/hyperrelay/data/data.db
+Must run as root on an isolated Linux test host (refuses to run if /opt/hyperrelay/master/data/data.db
 already exists so production or shared hosts cannot be overwritten).
 
 Verifies:
-  1. bash -n syntax validation across all 6 release & installer shell scripts
+  1. bash -n syntax validation across the native release & installer shell scripts
   2. Fresh install via install.sh --tarball --tls-mode self-signed --tls-ip <ip>
   3. RSA-4096 signing key generation + amd64/arm64 signed node binaries & offline tarballs
   4. hyperrelay CLI: status, pubkey, backup, reset-pass (with live login verification)
@@ -68,7 +68,7 @@ def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.
         add_file(REPO_ROOT / "scripts/release/offline.sh", "offline.sh", 0o755)
         add_file(REPO_ROOT / "scripts/release/hyperrelay.sh", "hyperrelay.sh", 0o755)
         add_file(REPO_ROOT / "scripts/release/cert.sh", "cert.sh", 0o755)
-        add_file(REPO_ROOT / "release/docker/config.example.yml", "config.example.yml", 0o644)
+        add_file(REPO_ROOT / "config.example.yml", "config.example.yml", 0o644)
 
         for f in ("favicon.ico", "index.html", "terminal.html", "tz.html", "tz2.html"):
             p = REPO_ROOT / "public" / f
@@ -101,10 +101,10 @@ def cleanup():
         "/usr/local/bin/hyperrelay /usr/local/share/ca-certificates/hyperrelay-master.crt; "
         "update-ca-certificates --fresh >/dev/null 2>&1 || true; "
         "systemctl daemon-reload 2>/dev/null || true; "
-        "rm -rf /opt/hyperrelay/master /opt/hyperrelay/node /opt/hyperrelay/node.log /opt/hyperrelay/cert.sh "
-        "/opt/hyperrelay/VERSION /opt/hyperrelay/config.yml /opt/hyperrelay/master.log "
-        "/opt/hyperrelay/data /opt/hyperrelay/public /var/lib/hyperrelay "
-        "/etc/hyperrelay /root/hyperrelay-secrets /root/hyperrelay-backups",
+        "rm -rf /opt/hyperrelay/master/bin/master /opt/hyperrelay/node/bin/node /opt/hyperrelay/node/logs/node.log /opt/hyperrelay/cert.sh "
+        "/opt/hyperrelay/VERSION /opt/hyperrelay/master/config/config.yml /opt/hyperrelay/master/logs/master.log "
+        "/opt/hyperrelay/master/data /opt/hyperrelay/master/public /var/lib/hyperrelay "
+        "/etc/hyperrelay /opt/hyperrelay/master/keys /opt/hyperrelay/master/backups",
         shell=True,
     )
 
@@ -118,21 +118,20 @@ def main():
 
     if sys.platform != "linux" or os.geteuid() != 0:
         raise SystemExit("release_installer_e2e.py must run as root on Linux")
-    if pathlib.Path("/opt/hyperrelay/data/data.db").exists():
-        raise SystemExit("Refusing to run: /opt/hyperrelay/data/data.db already exists on this host")
+    if pathlib.Path("/opt/hyperrelay/master/data/data.db").exists() or pathlib.Path("/opt/hyperrelay/data/data.db").exists():
+        raise SystemExit("Refusing to run: /opt/hyperrelay/master/data/data.db already exists on this host")
 
-    # 1. Syntax check all 6 shell scripts
+    # 1. Syntax check the native shell scripts
     scripts = [
         REPO_ROOT / "install.sh",
         REPO_ROOT / "scripts/release/cert.sh",
         REPO_ROOT / "scripts/release/hyperrelay.sh",
         REPO_ROOT / "scripts/release/offline.sh",
-        REPO_ROOT / "scripts/release/docker-entrypoint.sh",
         REPO_ROOT / "public/download/hyperrelay-install.sh",
     ]
     for sc in scripts:
         run(["bash", "-n", str(sc)])
-    print("[PASS] 1. bash -n syntax check passed for all 6 release/installer scripts", flush=True)
+    print(f"[PASS] 1. bash -n syntax check passed for {len(scripts)} native release/installer scripts", flush=True)
 
     work = pathlib.Path(tempfile.mkdtemp(prefix="hr-rel-e2e-"))
     host_ip = args.ip or detect_host_ip()
@@ -169,7 +168,7 @@ def main():
             "--port", str(port), "--admin", "admin", "--admin-pass", "InitRelPass_2026!", "--yes",
         ])
         assert pathlib.Path("/opt/hyperrelay/VERSION").read_text().strip() == "v1.0.0-e2e"
-        key_sha_1 = subprocess.check_output(["sha256sum", "/root/hyperrelay-secrets/release-signing.key"], text=True).split()[0]
+        key_sha_1 = subprocess.check_output(["sha256sum", "/opt/hyperrelay/master/keys/release-signing.key"], text=True).split()[0]
 
         st_cert = subprocess.check_output(["hyperrelay", "cert", "status"], text=True)
         assert "self-signed" in st_cert and f"IP Address:{host_ip}" in st_cert, st_cert
@@ -186,7 +185,7 @@ def main():
         run(["hyperrelay", "reset-pass", "NewRelPass_2026!"])
         time.sleep(2.0)
 
-        ctx = ssl.create_default_context(cafile="/etc/hyperrelay/master-ca.crt")
+        ctx = ssl.create_default_context(cafile="/opt/hyperrelay/node/certs/master-ca.crt")
         req_login = urllib.request.Request(
             f"https://{host_ip}:{port}/api/v1/auth/login",
             json.dumps({"username": "admin", "password": "NewRelPass_2026!"}).encode(),
@@ -209,8 +208,8 @@ def main():
         # 4. Real Node installation via hyperrelay-install.sh --ca-cert (strict TLS, NO -k!)
         run([
             "bash", "-c",
-            f"NET_MODE=1 bash <(curl --cacert /etc/hyperrelay/master-ca.crt -fLSs 'https://{host_ip}:{port}/download/hyperrelay-install.sh') "
-            f"--ca-cert /etc/hyperrelay/master-ca.crt -t '{node_token}' -u 'https://{host_ip}:{port}'",
+            f"NET_MODE=1 bash <(curl --cacert /opt/hyperrelay/node/certs/master-ca.crt -fLSs 'https://{host_ip}:{port}/download/hyperrelay-install.sh') "
+            f"--ca-cert /opt/hyperrelay/node/certs/master-ca.crt -t '{node_token}' -u 'https://{host_ip}:{port}'",
         ])
         dl = time.time() + 25
         while time.time() < dl:
@@ -230,15 +229,15 @@ def main():
         run(["hyperrelay", "cert", "http", str(port)])
         run(["curl", "-fsS", f"http://127.0.0.1:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
         run(["hyperrelay", "cert", "self-signed", host_ip, str(port)])
-        run(["curl", "--cacert", "/etc/hyperrelay/master-ca.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
+        run(["curl", "--cacert", "/opt/hyperrelay/node/certs/master-ca.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
         print("[PASS] 5. hyperrelay cert http <-> self-signed toggle", flush=True)
 
         # 6. In-place upgrade preserving sentinel user, reset password, and RSA-4096 signing key
         run(["bash", str(REPO_ROOT / "install.sh"), "--tarball", str(t2), "--yes"])
         assert pathlib.Path("/opt/hyperrelay/VERSION").read_text().strip() == "v1.0.1-e2e"
-        key_sha_2 = subprocess.check_output(["sha256sum", "/root/hyperrelay-secrets/release-signing.key"], text=True).split()[0]
+        key_sha_2 = subprocess.check_output(["sha256sum", "/opt/hyperrelay/master/keys/release-signing.key"], text=True).split()[0]
         assert key_sha_1 == key_sha_2, "Signing private key changed during in-place upgrade!"
-        ctx2 = ssl.create_default_context(cafile="/etc/hyperrelay/master-ca.crt")
+        ctx2 = ssl.create_default_context(cafile="/opt/hyperrelay/node/certs/master-ca.crt")
         tok2 = json.load(urllib.request.urlopen(urllib.request.Request(
             f"https://{host_ip}:{port}/api/v1/auth/login",
             json.dumps({"username": "admin", "password": "NewRelPass_2026!"}).encode(),

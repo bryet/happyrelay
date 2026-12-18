@@ -25,7 +25,7 @@ async function main(){
  const forwarderRaw=tests.find(t=>t.package==='./pkg/forwarder').raw,forwarder=JSON.parse(fs.readFileSync(path.join(root,forwarderRaw)));
  const layout=forwarder.stdout.match(/RF03_FORWARDER_LAYOUT (\{[^\r\n]*\})/);assert(layout);
  run.write('engine-layout',{passed:true,raw:forwarderRaw,raw_sha256:sha(path.join(root,forwarderRaw)),...JSON.parse(layout[1]),full_process_rss_guarantee:false});
- const oldBinary=path.join(root,plan.baseline_binary),remote='/opt/nyanpass/review-tests/RF04/'+run.id;
+ const oldBinary=path.join(root,plan.baseline_binary),remote='/opt/hyperrelay/review-tests/RF04/'+run.id;
  await upload(hosts.ingress,oldBinary,remote+'/baseline-forwarder.test');
  const chmod=await exec(hosts.ingress,'chmod +x '+remote+'/baseline-forwarder.test');assert.equal(chmod.code,0);
  const observations=[];

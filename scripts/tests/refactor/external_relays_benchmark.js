@@ -17,7 +17,7 @@ async function main(){
  for(const s of release.sources)assert.equal(sha(path.join(root,s.path)),s.sha256);
  const conditions=[{kind:'tcp',parallel:1},{kind:'tcp',parallel:4},{kind:'udp',parallel:1,rate:350000000,length:1400},{kind:'udp',parallel:4,rate:250000000,length:1400}];
  const cases=['direct','realm','gost','nyanpass-native'].flatMap(route=>conditions.map(c=>({...c,route,key:route+'-'+c.kind+c.parallel,clientCPU:1})));
- const remote='/opt/nyanpass/review-tests/HP06/'+run.id,units=new Map(),rows=[],rules=[],groups=[],allUnits=[];let token,user,apiPrepared=false,accepted=false,cancelled=false;
+ const remote='/opt/hyperrelay/review-tests/HP06/'+run.id,units=new Map(),rows=[],rules=[],groups=[],allUnits=[];let token,user,apiPrepared=false,accepted=false,cancelled=false;
  const cleanupUnit='nyanpass-review-hp06-restore-'+crypto.randomBytes(6).toString('hex'),guards=[];
  process.on('SIGINT',()=>{cancelled=true});process.on('SIGTERM',()=>{cancelled=true});
  const stopped=()=>cancelled||fs.existsSync(path.join(run.evidence,'CANCEL'));

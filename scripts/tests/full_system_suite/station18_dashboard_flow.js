@@ -83,7 +83,7 @@ async function runStation18Test() {
     const guestSiteInfoRes = await fetch(`${BASE_URL}/api/v1/guest/kv/site_info`);
     const guestSiteInfoData = await guestSiteInfoRes.json();
 
-    const dbSiteInfoSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); row=c.execute('SELECT value FROM kvs WHERE key=\\'site_info\\'').fetchone(); print(row[0] if row else '')"`;
+    const dbSiteInfoSql = `python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); row=c.execute('SELECT value FROM kvs WHERE key=\\'site_info\\'').fetchone(); print(row[0] if row else '')"`;
     const dbSiteInfoStr = (await execRemote(dbSiteInfoSql)).stdout.trim();
 
     if (guestSiteInfoRes.status === 200 && guestSiteInfoData.code === 0 && (guestSiteInfoData.data === dbSiteInfoStr || dbSiteInfoStr === '')) {
@@ -407,7 +407,7 @@ async function runStation18Test() {
     }
 
     if (normalUserId) {
-      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/data/data.db'); c.execute('DELETE FROM users WHERE id=${normalUserId}'); c.commit(); print('Cleaned up user ${normalUserId}')"`);
+      await execRemote(`python3 -c "import sqlite3; c=sqlite3.connect('/opt/hyperrelay/master/data/data.db'); c.execute('DELETE FROM users WHERE id=${normalUserId}'); c.commit(); print('Cleaned up user ${normalUserId}')"`);
     }
     console.log('Cleanup completed.');
   }

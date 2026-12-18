@@ -2,10 +2,14 @@
 set -euo pipefail
 
 REPO="burce538/HyperRelay"
-APP_DIR="/opt/hyperrelay"
-SECRETS_DIR="/root/hyperrelay-secrets"
-BACKUP_DIR="/root/hyperrelay-backups"
-PUB_DIR="/etc/hyperrelay"
+ROOT_DIR="/opt/hyperrelay"
+APP_DIR="${ROOT_DIR}/master"
+BIN_DIR="${APP_DIR}/bin"
+CONFIG_DIR="${APP_DIR}/config"
+SERVICE_DIR="${APP_DIR}/systemd"
+SECRETS_DIR="${APP_DIR}/keys"
+BACKUP_DIR="${APP_DIR}/backups"
+PUB_DIR="${APP_DIR}/keys"
 SERVICE_NAME="hyperrelay-master"
 
 VERSION="${HYPERRELAY_VERSION:-}"
@@ -77,7 +81,7 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 if ! command -v systemctl >/dev/null 2>&1; then
-    log_error "当前系统不支持 systemd，请改用 Docker Compose 部署。"
+    log_error "一键安装需要 systemd；当前系统请使用原生二进制并自行配置进程管理。"
     exit 1
 fi
 
@@ -181,6 +185,52 @@ detect_public_ip() {
     echo "$ip"
 }
 
+migrate_flat_master_layout() {
+    if [ ! -f "$ROOT_DIR/master" ]; then return 0; fi
+    if ! command -v python3 >/dev/null; then
+        log_error "旧目录迁移需要 python3，以一致性备份保留数据库和配置。"
+        exit 1
+    fi
+    local legacy="$ROOT_DIR/.legacy-master-$(date +%Y%m%d-%H%M%S)"
+    install -d -m 0700 "$legacy"
+    systemctl stop hyperrelay-cert-renew.timer hyperrelay-cert-renew.service 2>/dev/null || true
+    systemctl stop "$SERVICE_NAME"
+    mv "$ROOT_DIR/master" "$legacy/master"
+    install -d -m 0755 "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_DIR" "${APP_DIR}/logs" "${APP_DIR}/data" "${APP_DIR}/public" "${APP_DIR}/certs"
+    install -d -m 0700 "$SECRETS_DIR" "$BACKUP_DIR"
+    python3 - "$ROOT_DIR" "$APP_DIR" <<'PYCODE'
+from pathlib import Path
+import shutil,sqlite3,sys
+root,master=map(Path,sys.argv[1:])
+source=root/'data/data.db'
+if source.exists():
+    old=sqlite3.connect(source);new=sqlite3.connect(master/'data/data.db');old.backup(new);new.close();old.close()
+for directory in ['public']:
+    if (root/directory).exists():shutil.copytree(root/directory,master/directory,dirs_exist_ok=True)
+for directory in [root/'data/backups',Path('/root/hyperrelay-backups')]:
+    if directory.exists():shutil.copytree(directory,master/'backups',dirs_exist_ok=True)
+for directory in [root/'data/secrets',Path('/root/hyperrelay-secrets')]:
+    if directory.exists():shutil.copytree(directory,master/'keys',dirs_exist_ok=True)
+old_etc=Path('/etc/hyperrelay')
+for name in ['tls.crt','tls.key','master-ca.crt']:
+    if (old_etc/name).exists():shutil.copy2(old_etc/name,master/'certs'/name)
+for directory,target in [(root/'acme',master/'tools/acme'),(Path('/etc/hyperrelay/acme'),master/'keys/acme'),(Path('/etc/hyperrelay/acme/certs'),master/'certs/acme')]:
+    if directory.exists():shutil.copytree(directory,target,dirs_exist_ok=True)
+for name in ['admin.env']:
+    if (old_etc/name).exists():shutil.copy2(old_etc/name,master/'config'/name)
+if (old_etc/'release-signing.pub').exists():shutil.copy2(old_etc/'release-signing.pub',master/'keys/release-signing.pub')
+config=root/'config.yml'
+if config.exists():
+    text=config.read_text()
+    for before,after in [(str(root/'data/backups'),str(master/'backups')),(str(root/'data/data.db'),str(master/'data/data.db')),(str(root/'public'),str(master/'public')),(str(old_etc/'tls.crt'),str(master/'certs/tls.crt')),(str(old_etc/'tls.key'),str(master/'certs/tls.key'))]:text=text.replace(before,after)
+    (master/'config/config.yml').write_text(text);(master/'config/config.yml').chmod(0o600)
+for file in [item for folder in [master/'keys/acme',master/'certs/acme'] if folder.exists() for item in folder.rglob('*.conf')]:
+    text=file.read_text();text=text.replace('/etc/hyperrelay/tls.crt',str(master/'certs/tls.crt')).replace('/etc/hyperrelay/tls.key',str(master/'certs/tls.key'));file.write_text(text)
+PYCODE
+    # Until a later explicit cleanup, the legacy data remain available for recovery.
+    log_ok "旧主控目录已迁移至 ${APP_DIR}，原数据保留用于恢复。"
+}
+
 main() {
     echo -e "${CYAN}================================================${NC}"
     echo -e "${CYAN}     HyperRelay Master 一键安装 / 升级脚本      ${NC}"
@@ -190,7 +240,7 @@ main() {
     local arch is_upgrade=0
     arch=$(detect_arch)
 
-    if [ -f "${APP_DIR}/data/data.db" ]; then
+    if [ -f "${APP_DIR}/data/data.db" ] || [ -f "${ROOT_DIR}/data/data.db" ]; then
         is_upgrade=1
         log_info "检测到已安装的 HyperRelay 实例，将执行安全原地升级（保留数据库、配置与节点签名私钥）。"
     fi
@@ -262,7 +312,8 @@ main() {
     fi
 
     local tarball_path
-    WORK_DIR=$(mktemp -d /tmp/hyperrelay-install.XXXXXXXX)
+    install -d -m 0755 "$ROOT_DIR"
+    WORK_DIR=$(mktemp -d "${ROOT_DIR}/.master-install.XXXXXXXX")
     trap 'rm -rf "${WORK_DIR:-}"' EXIT
 
     if [ -n "$LOCAL_TARBALL" ]; then
@@ -300,16 +351,18 @@ main() {
         exit 1
     fi
 
+    migrate_flat_master_layout
     if [ "$is_upgrade" = "1" ]; then
         backup_db
     fi
 
-    install -d -m 0755 "$APP_DIR" "${APP_DIR}/data" "${APP_DIR}/public" "${APP_DIR}/public/download" "$PUB_DIR"
+    install -d -m 0755 "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_DIR" "${APP_DIR}/logs" "${APP_DIR}/data" "${APP_DIR}/public" "${APP_DIR}/public/download" "$PUB_DIR"
     install -d -m 0700 "$SECRETS_DIR"
 
     # 1. Atomically install master binary & version marker
-    install -m 0755 "${stage}/master" "${APP_DIR}/master.new"
-    mv -f "${APP_DIR}/master.new" "${APP_DIR}/master"
+    install -m 0755 "${stage}/master" "${BIN_DIR}/master.new"
+    mv -f "${BIN_DIR}/master.new" "${BIN_DIR}/master"
+    if [ -f "${stage}/maintenance" ]; then install -m 0755 "${stage}/maintenance" "${BIN_DIR}/maintenance"; fi
     if [ -f "${stage}/VERSION" ]; then
         install -m 0644 "${stage}/VERSION" "${APP_DIR}/VERSION"
     elif [ -n "$VERSION" ]; then
@@ -361,10 +414,13 @@ main() {
     openssl rsa -pubout -in "$key_file" -out "$pub_file" >/dev/null 2>&1
     chmod 0644 "$pub_file"
     cp -f "$pub_file" "${APP_DIR}/public/download/release-signing.pub"
+    sha256sum "$pub_file" | awk '{print $1}' > "${APP_DIR}/public/download/release-signing.pub.sha256"
 
     local pkg_tmp="${WORK_DIR}/offline_pkg"
     mkdir -p "$pkg_tmp"
     install -m 0755 "${stage}/offline.sh" "${pkg_tmp}/offline.sh"
+    install -m 0755 "${APP_DIR}/public/download/hyperrelay-install.sh" "${pkg_tmp}/hyperrelay-install.sh"
+    install -m 0644 "$pub_file" "${pkg_tmp}/release-signing.pub"
     for narch in amd64 arm64; do
         local bin="${APP_DIR}/public/download/node_linux_${narch}"
         if [ -f "$bin" ]; then
@@ -374,18 +430,19 @@ main() {
             mv -f "${sig}.new" "$sig"
             cp "$bin" "${pkg_tmp}/rel_nodeclient"
             cp "$sig" "${pkg_tmp}/rel_nodeclient.sig"
-            tar -C "$pkg_tmp" -czf "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz.new" offline.sh rel_nodeclient rel_nodeclient.sig
+            tar -C "$pkg_tmp" -czf "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz.new" offline.sh hyperrelay-install.sh release-signing.pub rel_nodeclient rel_nodeclient.sig
             mv -f "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz.new" "${APP_DIR}/public/download/hyperrelay-offline-linux-${narch}.tar.gz"
         fi
     done
     log_ok "amd64 / arm64 节点程序签名与离线包构建完成。"
 
-    # 4. Install management CLI (/usr/local/bin/hyperrelay) & cert helper
+    # 4. Store the CLI with the Master; the system PATH entry is only a link
     if [ -f "${stage}/hyperrelay.sh" ]; then
-        install -m 0755 "${stage}/hyperrelay.sh" /usr/local/bin/hyperrelay
+        install -m 0755 "${stage}/hyperrelay.sh" "${BIN_DIR}/hyperrelay"
+        ln -sfn "${BIN_DIR}/hyperrelay" /usr/local/bin/hyperrelay
     fi
     if [ -f "${stage}/cert.sh" ]; then
-        install -m 0755 "${stage}/cert.sh" "${APP_DIR}/cert.sh"
+        install -m 0755 "${stage}/cert.sh" "${BIN_DIR}/cert.sh"
     fi
 
     # 5. Fresh install config & DB initialization (preserve existing config/DB on upgrade)
@@ -395,7 +452,7 @@ main() {
         if [ -n "$DOMAIN" ]; then
             listen_host="127.0.0.1"
         fi
-        cat << EOF > "${APP_DIR}/config.yml"
+        cat << EOF > "${CONFIG_DIR}/config.yml"
 database-path: "sqlite3://${APP_DIR}/data/data.db"
 listen: "${listen_host}:${PORT}"
 listen-network: "tcp"
@@ -409,18 +466,24 @@ trusted-proxies:
 tls-cert: ""
 tls-key: ""
 EOF
-        chmod 0600 "${APP_DIR}/config.yml"
+        chmod 0600 "${CONFIG_DIR}/config.yml"
 
         if [ -z "$ADMIN_PASS" ]; then
             ADMIN_PASS=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 18)
             generated_pass=1
         fi
-        MIGRATE=1 ADMIN="$ADMIN_USER" ADMIN_PASS="$ADMIN_PASS" "${APP_DIR}/master" -config "${APP_DIR}/config.yml"
+        admin_name=${ADMIN_USER//\\/\\\\}
+        admin_name=${admin_name//\"/\\\"}
+        admin_password=${ADMIN_PASS//\\/\\\\}
+        admin_password=${admin_password//\"/\\\"}
+        printf 'ADMIN="%s"\nADMIN_PASS="%s"\n' "$admin_name" "$admin_password" > "${CONFIG_DIR}/admin.env"
+        chmod 0600 "${CONFIG_DIR}/admin.env"
+        MIGRATE=1 ADMIN="$ADMIN_USER" ADMIN_PASS="$ADMIN_PASS" "${BIN_DIR}/master" -config "${CONFIG_DIR}/config.yml"
         chmod 0600 "${APP_DIR}/data/data.db"
     fi
 
     # 6. Write / update systemd unit and restart service
-    cat << EOF > "/etc/systemd/system/${SERVICE_NAME}.service"
+    cat << EOF > "${SERVICE_DIR}/${SERVICE_NAME}.service"
 [Unit]
 Description=HyperRelay Master Panel
 After=network.target
@@ -429,48 +492,52 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=${APP_DIR}
+EnvironmentFile=-${CONFIG_DIR}/admin.env
 LimitNOFILE=1048576
-ExecStart=${APP_DIR}/master -config ${APP_DIR}/config.yml
+ExecStart=${BIN_DIR}/master -config ${CONFIG_DIR}/config.yml
 Restart=always
 RestartSec=5
-StandardOutput=append:${APP_DIR}/master.log
-StandardError=append:${APP_DIR}/master.log
+StandardOutput=append:${APP_DIR}/logs/master.log
+StandardError=append:${APP_DIR}/logs/master.log
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
+    ln -sfn "${SERVICE_DIR}/${SERVICE_NAME}.service" "/etc/systemd/system/${SERVICE_NAME}.service"
     systemctl daemon-reload
     systemctl reset-failed "$SERVICE_NAME" 2>/dev/null || true
     systemctl enable "$SERVICE_NAME" >/dev/null 2>&1
     systemctl restart "$SERVICE_NAME"
 
     local effective_tls="$TLS_MODE"
-    if [ "$is_upgrade" = "0" ] && [ -x "${APP_DIR}/cert.sh" ]; then
+    if [ "$is_upgrade" = "0" ] && [ -x "${BIN_DIR}/cert.sh" ]; then
         case "$TLS_MODE" in
             domain)
-                "${APP_DIR}/cert.sh" domain "$DOMAIN" "$PORT"
+                "${BIN_DIR}/cert.sh" domain "$DOMAIN" "$PORT"
                 ;;
             ip-acme)
-                if ! "${APP_DIR}/cert.sh" ip-acme "${TLS_IP:-$(detect_public_ip)}" "$PORT"; then
+                if ! "${BIN_DIR}/cert.sh" ip-acme "${TLS_IP:-$(detect_public_ip)}" "$PORT"; then
                     log_warn "公网 IP 正式证书申请失败，自动降级为带 IP SAN 的自签 HTTPS 证书以保证加密通信可用..."
-                    "${APP_DIR}/cert.sh" self-signed "${TLS_IP:-$(detect_public_ip)}" "$PORT"
+                    "${BIN_DIR}/cert.sh" self-signed "${TLS_IP:-$(detect_public_ip)}" "$PORT"
                     effective_tls="self-signed"
                 fi
                 ;;
             self-signed)
-                "${APP_DIR}/cert.sh" self-signed "${TLS_IP:-$(detect_public_ip)}" "$PORT"
+                "${BIN_DIR}/cert.sh" self-signed "${TLS_IP:-$(detect_public_ip)}" "$PORT"
                 ;;
             http)
                 ;;
         esac
     fi
 
+    if [ -x "${APP_DIR}/tools/acme/acme.sh" ] && [ -x "${BIN_DIR}/cert.sh" ]; then "${BIN_DIR}/cert.sh" schedule; fi
+
     # 7. Verify service startup & health
     local active_port="$PORT"
-    if [ -f "${APP_DIR}/config.yml" ]; then
+    if [ -f "${CONFIG_DIR}/config.yml" ]; then
         local cfg_listen
-        cfg_listen=$(awk -F'"' '/^listen:/ {print $2; exit}' "${APP_DIR}/config.yml")
+        cfg_listen=$(awk -F'"' '/^listen:/ {print $2; exit}' "${CONFIG_DIR}/config.yml")
         if [ -n "$cfg_listen" ]; then
             active_port="${cfg_listen##*:}"
         fi
@@ -478,7 +545,7 @@ EOF
 
     local ok=0
     local proto="http"
-    if [ -f "${APP_DIR}/config.yml" ] && grep -Eq '^tls-cert:[[:space:]]*"[^"]+' "${APP_DIR}/config.yml"; then
+    if [ -f "${CONFIG_DIR}/config.yml" ] && grep -Eq '^tls-cert:[[:space:]]*"[^"]+' "${CONFIG_DIR}/config.yml"; then
         proto="https"
     fi
     for _ in $(seq 1 20); do
@@ -490,7 +557,7 @@ EOF
     done
     if [ "$ok" != "1" ]; then
         log_error "服务启动异常，最近日志如下："
-        tail -n 25 "${APP_DIR}/master.log" || true
+        tail -n 25 "${APP_DIR}/logs/master.log" || true
         exit 1
     fi
 
@@ -525,7 +592,7 @@ EOF
         if [ "$effective_tls" = "http" ]; then
             echo -e "  ${YELLOW}提示: 当前为纯 HTTP，接入节点若未前置 HTTPS 反代需加 --trust-private-network；随时可运行 hyperrelay cert 启用 HTTPS。${NC}"
         elif [ "$effective_tls" = "self-signed" ]; then
-            echo -e "  ${YELLOW}提示: 自签根证书位于 ${PUB_DIR}/master-ca.crt，节点安装请附带 --ca-cert /etc/hyperrelay/master-ca.crt。${NC}"
+            echo -e "  ${YELLOW}提示: 自签根证书位于 ${APP_DIR}/certs/master-ca.crt，节点安装请附带 --ca-cert /opt/hyperrelay/node/certs/master-ca.crt。${NC}"
         fi
     fi
     echo -e "  节点签名公钥: ${PUB_DIR}/release-signing.pub"

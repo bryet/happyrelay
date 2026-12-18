@@ -25,11 +25,11 @@ async function main(){
   await call('POST','/admin/user/'+user.id,{traffic_enable:0});
   rule=await call('POST','/admin/user/'+user.id+'/forward',{name:'review_P01_mixed',device_group_in:10,device_group_out:20,listen_port:19181,target_host:hosts.target,target_port:53531,protocol:'udp',tunnel_type:'quic'});
   touched=true;await configure(4,'auto',true);
-  const uploaded=await Promise.allSettled(Object.entries(hosts).map(async([role,host])=>{await checked(host,'mkdir -p /opt/nyanpass/review-tests/P01');await upload(host,path.join(__dirname,'perf_sampler.py'),'/opt/nyanpass/review-tests/P01/perf_sampler.py')}));for(const r of uploaded)if(r.status!=='fulfilled')throw r.reason;
-  await upload(hosts.target,path.join(__dirname,'udp_echo.py'),'/opt/nyanpass/review-tests/P01/udp_echo.py');
-  await upload(hosts.client,path.join(__dirname,'p01_mixed_load.py'),'/opt/nyanpass/review-tests/P01/p01_mixed_load.py');
+  const uploaded=await Promise.allSettled(Object.entries(hosts).map(async([role,host])=>{await checked(host,'mkdir -p /opt/hyperrelay/review-tests/P01');await upload(host,path.join(__dirname,'perf_sampler.py'),'/opt/hyperrelay/review-tests/P01/perf_sampler.py')}));for(const r of uploaded)if(r.status!=='fulfilled')throw r.reason;
+  await upload(hosts.target,path.join(__dirname,'udp_echo.py'),'/opt/hyperrelay/review-tests/P01/udp_echo.py');
+  await upload(hosts.client,path.join(__dirname,'p01_mixed_load.py'),'/opt/hyperrelay/review-tests/P01/p01_mixed_load.py');
   const target='nyanpass-review-p01-mixed-target';units.set(hosts.target+'|'+target,{host:hosts.target,unit:target});
-  await checked(hosts.target,`systemd-run --quiet --collect --unit=${target} --property=RuntimeMaxSec=600 /usr/bin/python3 /opt/nyanpass/review-tests/P01/udp_echo.py 590`);
+  await checked(hosts.target,`systemd-run --quiet --collect --unit=${target} --property=RuntimeMaxSec=600 /usr/bin/python3 /opt/hyperrelay/review-tests/P01/udp_echo.py 590`);
   await ready();await capture('P01','mixed-before');
   for(let rep=1;rep<=5;rep++){
    if(stop||fs.existsSync(path.join(base,'CANCEL')))throw Error('Mixed profile interrupted');
@@ -40,11 +40,11 @@ async function main(){
    await checked(hosts.target,'systemctl is-active '+target);
    const key=Date.now()+'-'+rep;
    const samples=await Promise.all(Object.entries(hosts).map(async([role,host])=>{
-    const unit='nyanpass-review-p01-m-'+key+'-'+role,remote='/opt/nyanpass/review-tests/P01/mixed-'+key+'-'+role+'.jsonl';
-    units.set(host+'|'+unit,{host,unit});await checked(host,`systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=45 /usr/bin/python3 /opt/nyanpass/review-tests/P01/perf_sampler.py ${remote} 40 ${role}`);return {role,host,unit,remote};
+    const unit='nyanpass-review-p01-m-'+key+'-'+role,remote='/opt/hyperrelay/review-tests/P01/mixed-'+key+'-'+role+'.jsonl';
+    units.set(host+'|'+unit,{host,unit});await checked(host,`systemd-run --quiet --collect --unit=${unit} --property=RuntimeMaxSec=45 /usr/bin/python3 /opt/hyperrelay/review-tests/P01/perf_sampler.py ${remote} 40 ${role}`);return {role,host,unit,remote};
    }));
    const unit='nyanpass-review-p01-mc-'+key;units.set(hosts.client+'|'+unit,{host:hosts.client,unit});
-   const result=await exec(hosts.client,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=45 /usr/bin/taskset -c 1 /usr/bin/python3 /opt/nyanpass/review-tests/P01/p01_mixed_load.py ${hosts.ingress} 19181`);
+   const result=await exec(hosts.client,`systemd-run --quiet --wait --pipe --collect --unit=${unit} --property=RuntimeMaxSec=45 /usr/bin/taskset -c 1 /usr/bin/python3 /opt/hyperrelay/review-tests/P01/p01_mixed_load.py ${hosts.ingress} 19181`);
    for(const s of samples)await stopUnit(s.host,s.unit);await stopUnit(hosts.client,unit);
    fs.writeFileSync(path.join(folder,'client.stdout.json'),result.stdout);fs.writeFileSync(path.join(folder,'client.stderr.txt'),result.stderr||'');
    await checked(hosts.target,'systemctl is-active '+target);

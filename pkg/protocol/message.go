@@ -16,14 +16,14 @@ const (
 	MsgTypeLookingGlassResp MsgType = "looking_glass_resp"
 )
 
-// LookingGlassReqPayload 节点网络拨测请求载荷
+// LookingGlassReqPayload retains the legacy wire shape solely for explicit refusal.
 type LookingGlassReqPayload struct {
 	ReqID  string `json:"req_id"`
 	Method string `json:"method"`
 	Target string `json:"target"`
 }
 
-// LookingGlassRespPayload 节点网络拨测响应载荷
+// LookingGlassRespPayload carries the retirement error to older Masters.
 type LookingGlassRespPayload struct {
 	ReqID  string `json:"req_id"`
 	Output string `json:"output"`
@@ -132,7 +132,6 @@ type TunnelEndpoint struct {
 type RuleItem struct {
 	TunnelPeerKey       string           `json:"tunnel_peer_key,omitempty"`
 	RouteError          string           `json:"route_error,omitempty"`
-	Relay               bool             `json:"relay,omitempty"`
 	UserID              int64            `json:"user_id,omitempty"`
 	UserLimits          PolicyLimits     `json:"user_limits"`
 	ID                  uint             `json:"id"`

@@ -12,11 +12,6 @@
 # Release build artifacts
 release/bin/
 release/dist/
-release/docker/master
-release/docker/node
-release/docker/config.yml
-release/docker/public/download/node_*
-release/docker/public/download/*.tar.gz
 
 # Upstream original archives and binaries (large files)
 upstream_original/binaries/

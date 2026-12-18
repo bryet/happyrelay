@@ -19,11 +19,6 @@ func HandleGetForwardRules(c *gin.Context) {
 
 	targetUID := int64(user.ID)
 	// 仅在明确是管理员代管路由 (/admin/user/:id/forward) 时，才切换为 targetUID
-	if user.Admin && c.Param("id") != "" && c.Param("id") != "0" {
-		if uid, err := strconv.ParseInt(c.Param("id"), 10, 64); err == nil && uid > 0 {
-			targetUID = uid
-		}
-	}
 
 	var filters map[string][]string
 	if raw := c.Query("filter"); raw != "" && json.Unmarshal([]byte(raw), &filters) != nil {
@@ -74,13 +69,6 @@ func HandleCreateForwardRule(c *gin.Context) {
 	}
 
 	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
 
 	folderID, _ := strconv.ParseUint(c.Query("folder_id"), 10, strconv.IntSize)
 	rule, err := service.DefaultForwardRuleService.CreateRule(c.Request.Context(), user, targetUID, uint(folderID), req)
@@ -180,11 +168,6 @@ func HandleForwardResetTraffic(c *gin.Context) {
 	}
 
 	targetUID := int64(user.ID)
-	if affectIDStr := c.Param("id"); affectIDStr != "" && user.Admin {
-		if aID, err := strconv.ParseInt(affectIDStr, 10, 64); err == nil && aID > 0 {
-			targetUID = aID
-		}
-	}
 
 	if err := service.DefaultForwardRuleService.ResetTraffic(c.Request.Context(), user, targetUID, req.IDs); err != nil {
 		Fail(c, "清空流量失败: "+err.Error())
@@ -227,7 +210,7 @@ func HandleSearchForwardRules(c *gin.Context) {
 	var req service.SearchRuleRequest
 	_ = c.ShouldBindJSON(&req)
 
-	targetUID := int64(0)
+	targetUID := int64(user.ID)
 	targetUIDStr := c.Param("id")
 	if targetUIDStr != "" && targetUIDStr != "0" {
 		if uid, err := strconv.ParseInt(targetUIDStr, 10, 64); err == nil && uid > 0 {

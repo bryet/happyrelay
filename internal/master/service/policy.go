@@ -13,27 +13,51 @@ import (
 
 // CheckUserGroupPermission 校验用户组是否有权限使用指定设备组
 func CheckUserGroupPermission(user *model.User, dgID int64, nodeType string) error {
-	if dgID <= 0 || user == nil || user.Admin {
+	if dgID <= 0 {
 		return nil
+	}
+	if user == nil {
+		return errors.New("missing identity")
 	}
 	var dg model.DeviceGroup
-	if err := model.DB.First(&dg, dgID).Error; err == nil {
-		return checkDeviceGroupPermission(user, dg, nodeType)
+	if err := model.DB.First(&dg, dgID).Error; err != nil {
+		return err
 	}
-	return nil
+	return checkDeviceGroupPermission(user, dg, nodeType)
 }
-
 func checkDeviceGroupPermission(user *model.User, group model.DeviceGroup, position string) error {
-	if user == nil || user.Admin || group.EnableForGID == "" {
+	if user == nil || user.Banned {
+		return errors.New("missing or banned identity")
+	}
+	if user.Admin {
 		return nil
 	}
-	id := strconv.FormatInt(user.GroupID, 10)
-	for _, allowed := range strings.Split(group.EnableForGID, ",") {
-		if strings.TrimSpace(allowed) == id {
-			return nil
+	if group.HideStatus == 2 {
+		return errors.New("device is hidden")
+	}
+	if group.AccessMode == "shared" {
+		return nil
+	}
+	if group.AccessMode != "restricted" {
+		return errors.New("invalid device ACL")
+	}
+	allowed := false
+	for _, raw := range strings.Split(group.AllowedUserIDs, ",") {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		id, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
+		if err != nil || id == 0 {
+			return errors.New("invalid device ACL")
+		}
+		if id == uint64(user.ID) {
+			allowed = true
 		}
 	}
-	return fmt.Errorf("您的用户组等级 (GroupID: %d) 无权使用%s节点 [%s]", user.GroupID, position, group.Name)
+	if allowed {
+		return nil
+	}
+	return fmt.Errorf("UID %d 无权使用%s节点 [%s]", user.ID, position, group.Name)
 }
 
 func loadForwardDeviceGroup(db *gorm.DB, user *model.User, owner, id int64, position string) (model.DeviceGroup, error) {
@@ -72,7 +96,7 @@ func validateForwardDeviceGroups(db *gorm.DB, user *model.User, owner, inID, out
 	return checkDeviceGroupPolicy(in, out, inID, outID, false)
 }
 
-// ValidateDeviceGroupPolicy 验证入口与出口节点策略，包括：仅监控节点禁止转发、直接转发策略(direct_policy)、限制出口(allowed_out)、限制入口(allowed_in)
+// ValidateDeviceGroupPolicy 验证入口与出口节点策略，包括：节点类型、直接转发策略(direct_policy)、限制出口(allowed_out)、限制入口(allowed_in)
 func ValidateDeviceGroupPolicy(user *model.User, dgInID, dgOutID int64) error {
 	var inDG, outDG model.DeviceGroup
 	if dgInID > 0 {
@@ -85,9 +109,15 @@ func ValidateDeviceGroupPolicy(user *model.User, dgInID, dgOutID int64) error {
 }
 
 func checkDeviceGroupPolicy(inDG, outDG model.DeviceGroup, dgInID, dgOutID int64, existingRule bool) error {
+	if dgInID <= 0 || inDG.ID == 0 {
+		return errors.New("请先选择隧道入口")
+	}
+	if dgOutID > 0 && outDG.ID == 0 {
+		return errors.New("隧道出口不存在")
+	}
 	if inDG.ID != 0 {
-		if inDG.IsAgentOnly() {
-			return fmt.Errorf("仅监控节点 [%s] 不可作为流量转发的入口节点", inDG.Name)
+		if !inDG.IsInbound() {
+			return fmt.Errorf("节点 [%s] 不是隧道入口", inDG.Name)
 		}
 		config := inDG.GetParsedConfig()
 		if config.DirectPolicy == 0 && dgOutID <= 0 && (!existingRule || config.DirectPolicySet) {
@@ -97,8 +127,8 @@ func checkDeviceGroupPolicy(inDG, outDG model.DeviceGroup, dgInID, dgOutID int64
 			return fmt.Errorf("入口节点 [%s] 已配置为强制直接转发，无需且不能指定出口节点", inDG.Name)
 		}
 	}
-	if outDG.ID != 0 && outDG.IsAgentOnly() {
-		return fmt.Errorf("仅监控节点 [%s] 不可作为流量转发的出口节点", outDG.Name)
+	if outDG.ID != 0 && !outDG.IsOutbound() {
+		return fmt.Errorf("节点 [%s] 不是隧道出口或单端隧道", outDG.Name)
 	}
 
 	// 限制出口 (allowed_out)
@@ -147,12 +177,4 @@ func checkDeviceGroupPolicy(inDG, outDG model.DeviceGroup, dgInID, dgOutID int64
 	}
 
 	return nil
-}
-
-// Derived rows are now written in the same transaction as DeviceGroup config.
-// Refresh all online participants, including old hops removed from the new path.
-func SyncChainOutbounds(dg *model.DeviceGroup) {
-	if dg != nil {
-		GlobalNodeManager.ScheduleAllRulePlans()
-	}
 }
