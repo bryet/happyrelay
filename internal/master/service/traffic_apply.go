@@ -133,13 +133,9 @@ func applyTrafficEntries(tx *gorm.DB, entries []trafficEntry) error {
 		}
 	}
 	// Commit dashboard counters in the same transaction as the receipt and usage.
-	addIncoming := "number + excluded.number"
-	if tx.Dialector.Name() == "mysql" {
-		addIncoming = "number + VALUES(number)"
-	}
 	return tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "type"}, {Name: "key"}, {Name: "time"}},
-		DoUpdates: clause.Assignments(map[string]any{"number": gorm.Expr(addIncoming)}),
+		DoUpdates: clause.Assignments(map[string]any{"number": gorm.Expr("number + excluded.number")}),
 	}).CreateInBatches(stats, 128).Error
 }
 

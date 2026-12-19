@@ -114,6 +114,7 @@ done
 
 [[ "$TOKEN" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ && "$URL" =~ ^https?://[][a-zA-Z0-9._:/-]+$ ]] || { usage >&2; exit 1; }
 URL="${URL%/}"
+DOWNLOAD_URL="${URL}/download"
 [[ "$URL" == https://* || "$TRUST_PRIVATE" == 1 ]] || fail 'HTTP 连接需显式指定 --trust-private-network；公网部署请使用 HTTPS'
 [[ -z "$ALLOW_TARGETS" || "$ALLOW_TARGETS" =~ ^[0-9a-fA-F.:/@,]+$ ]] || fail '--allow-targets 格式无效'
 [[ -z "$KEY_SHA256" || "$KEY_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || fail '公钥 SHA-256 格式无效'
@@ -197,7 +198,6 @@ cleanup() {
 trap cleanup EXIT
 
 CURL_CA_ARGS=()
-[[ -r "$KEY_FILE" || "$KEY_EXPLICIT" == 1 || ! -r /etc/happyrelay/release-signing.pub ]] || PUBLIC_KEY=/etc/happyrelay/release-signing.pub
 if [[ -n "$CA_CERT" ]]; then
     [[ -r "$CA_CERT" ]] && openssl x509 -in "$CA_CERT" -noout >/dev/null 2>&1 || fail 'CA 证书不存在或无效'
     for bundle in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt; do
@@ -224,7 +224,7 @@ elif ((KEY_EXPLICIT == 1)); then
 elif [[ "$URL" == https://* ]]; then
     # First installs fetch their trust anchor over verified HTTPS, including
     # installs whose node binary/signature are supplied by an offline archive.
-    download "$URL/download/release-signing.pub" "$STAGE/release-signing.pub"
+    download "$DOWNLOAD_URL/release-signing.pub" "$STAGE/release-signing.pub"
 elif [[ -n "$OFFLINE_DIR" ]]; then
     [[ -n "$KEY_SHA256" && -r "$OFFLINE_DIR/release-signing.pub" ]] || fail '首次安装无法通过 HTTP 自动建立信任，请使用 HTTPS 主控'
     cp -- "$OFFLINE_DIR/release-signing.pub" "$STAGE/release-signing.pub"
@@ -242,8 +242,9 @@ if [[ -n "$OFFLINE_DIR" ]]; then
     cp -- "$OFFLINE_DIR/node" "$STAGE/node"
     cp -- "$OFFLINE_DIR/node.sig" "$STAGE/node.sig"
 else
-    download "$URL/download/node_linux_$ARCH" "$STAGE/node"
-    download "$URL/download/node_linux_$ARCH.sig" "$STAGE/node.sig"
+    printf '正在从主控下载 %s 节点程序和签名: %s\n' "$ARCH" "$DOWNLOAD_URL"
+    download "$DOWNLOAD_URL/node_linux_$ARCH" "$STAGE/node"
+    download "$DOWNLOAD_URL/node_linux_$ARCH.sig" "$STAGE/node.sig"
 fi
 openssl dgst -sha256 -verify "$STAGE/release-signing.pub" -signature "$STAGE/node.sig" "$STAGE/node" || fail '节点签名校验失败'
 MAGIC=$(od -An -tx1 -N4 "$STAGE/node" | tr -d ' \n')

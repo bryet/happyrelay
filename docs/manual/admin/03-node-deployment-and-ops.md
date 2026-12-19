@@ -1,5 +1,9 @@
 # 节点部署与维护
 
+主控默认将节点分发文件存放在 `/opt/happyrelay/master/public/download/`，通过 `/download/` 提供下载。目录包含 `node_linux_amd64`、`node_linux_arm64`、对应的 `.sig`、`release-signing.pub` 和两种架构的离线包。主控安装脚本先部署并启动主控，通过健康检查后，从同版本 GitHub Release 下载两份节点程序，校验 SHA-256 和架构，再使用主控本机私钥签名并发布。下载或校验失败时脚本报错，保留原有节点分发文件。主控发布包不再携带节点程序；使用本地主控发布包也需要联网获取对应版本的节点文件。
+
+节点在线安装根据本机架构，从 `-u` 指定的主控下载 `/download/node_linux_<arch>` 和对应签名，不直接从 GitHub 获取节点二进制。首次安装的公钥也自动从主控 HTTPS 下载；程序经签名和 ELF 架构校验后安装到节点自己的 `bin/node`。
+
 节点程序位于 `/opt/happyrelay/node/bin/node`，环境配置位于 `/opt/happyrelay/node/config/node.env`；签名公钥、证书和日志分别位于节点的 `keys/`、`certs/`、`logs/`，与主控目录分开。
 
 从节点管理复制部署命令，确认 Master 地址、令牌、端口和协议。在线命令先下载脚本，下载成功后才执行；安装程序校验节点签名和 Linux amd64/arm64 架构。

@@ -44,9 +44,7 @@ func CheckPlanStorageBudget(tx *gorm.DB) error {
 		}
 		expr := make([]string, len(table.text))
 		for i, col := range table.text {
-			if tx.Dialector.Name() == "sqlite" {
-				col = "CAST(" + col + " AS BLOB)"
-			}
+			col = "CAST(" + col + " AS BLOB)"
 			expr[i] = "COALESCE(length(" + col + "),0)"
 		}
 		var size int64
@@ -153,10 +151,7 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 	var rules []ForwardRule
 	// Group names are not compiler snapshot fields, so check their independent
 	// per-field byte bound before loading them for management admission.
-	length := "length(name)"
-	if tx.Dialector.Name() == "sqlite" {
-		length = "length(CAST(name AS BLOB))"
-	}
+	length := "length(CAST(name AS BLOB))"
 	var largestName int64
 	if err := tx.Model(&DeviceGroup{}).Select("COALESCE(MAX(" + length + "),0)").Scan(&largestName).Error; err != nil {
 		return err

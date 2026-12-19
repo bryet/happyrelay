@@ -68,6 +68,8 @@ jobs:
         run: |
           node docs/manual/build_site.mjs
           node frontend/tests/noncommercial_static.mjs
+          node scripts/tests/node_distribution_test.js
+          python3 scripts/tests/master_node_release_test.py
 
       - name: Cross-compile static Linux binaries (amd64 & arm64)
         env:
@@ -107,15 +109,13 @@ jobs:
             cp -a frontend/dist/. "$stage/public/console/"
             cp -a docs/manual/site/. "$stage/public/docs/"
 
-            # Include both amd64 & arm64 node binaries so any Master can deploy & OTA all nodes
-            install -m 0755 dist/bin/node_linux_amd64 "$stage/public/download/node_linux_amd64"
-            install -m 0755 dist/bin/node_linux_arm64 "$stage/public/download/node_linux_arm64"
+            # The installed Master fetches Node binaries from this Release.
             chmod 0755 "$stage/public/download/happyrelay-install.sh"
 
             tar -C "$stage" -czf "dist/release/happyrelay-linux-${arch}.tar.gz" .
           done
 
-          # Also publish standalone node binaries for direct inspection/manual use
+          # Standalone Node assets are downloaded and verified by the Master installer.
           cp dist/bin/node_linux_amd64 dist/release/node_linux_amd64
           cp dist/bin/node_linux_arm64 dist/release/node_linux_arm64
 
@@ -140,7 +140,7 @@ jobs:
             ### 交流与文档
             - 项目主页与完整文档：https://github.com/${{ github.repository }}
 
-            > 所有发布包均附带 `SHA256SUMS.txt`，`install.sh` 会自动校验完整性，并在您的服务器上首次本地生成专属 RSA-4096 节点签名密钥。
+            > 主控启动后，`install.sh` 从同版本 Release 下载两种架构的节点程序，使用 `SHA256SUMS.txt` 校验，并以本机专属 RSA-4096 密钥签名，发布到主控的 `/download/`。
           files: |
             dist/release/happyrelay-linux-amd64.tar.gz
             dist/release/happyrelay-linux-arm64.tar.gz

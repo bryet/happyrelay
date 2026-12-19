@@ -2,7 +2,7 @@
 set -euo pipefail
 
 
-REPO="${HAPPYRELAY_REPO:-}"
+REPO="${HAPPYRELAY_REPO:-bryet/happyrelay}"
 ROOT_DIR="/opt/happyrelay"
 APP_DIR="${ROOT_DIR}/master"
 BIN_DIR="${APP_DIR}/bin"
@@ -11,6 +11,7 @@ SERVICE_DIR="${APP_DIR}/systemd"
 SECRETS_DIR="${APP_DIR}/keys"
 BACKUP_DIR="${APP_DIR}/backups"
 PUB_DIR="${APP_DIR}/keys"
+DOWNLOAD_DIR="${APP_DIR}/public/download"
 SERVICE_NAME="happyrelay-master"
 VERSION="${HAPPYRELAY_VERSION:-}"
 PORT="${HAPPYRELAY_PORT:-}"
@@ -41,6 +42,7 @@ happyrelay Master 一键安装 / 升级脚本
 
 用法:
   bash install.sh [选项]
+  bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh) [选项]
 
 选项:
   --version <tag>       指定安装版本（如 v1.0.0，默认拉取 GitHub 最新 Release）
@@ -50,11 +52,12 @@ happyrelay Master 一键安装 / 升级脚本
   --tls-ip <ip>         配合 ip-acme / self-signed 指定主控 IP（默认自动探测）
   --admin <username>    首次安装管理员用户名（默认 admin）
   --admin-pass <pass>   首次安装管理员密码（默认自动生成 18 位随机强密码）
-  --tarball <path>      从本地发布压缩包安装/升级（适合离线环境或预发验证）
+  --tarball <path>      使用本地主控发布包，节点程序仍从同版本 GitHub Release 下载
   -y, --yes             非交互模式，直接采用参数或默认值
   -h, --help            显示帮助信息
 
 环境变量:
+  HAPPYRELAY_REPO        可选自定义发布仓库（默认 bryet/happyrelay）
   GH_PROXY              可选 GitHub 加速代理前缀（如 https://gh-proxy.com）
 EOF
 }
@@ -104,7 +107,7 @@ detect_arch() {
 
 ensure_deps() {
     local missing=()
-    for cmd in curl tar openssl sha256sum; do
+    for cmd in curl tar openssl sha256sum od tr install; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
             missing+=("$cmd")
         fi
@@ -170,7 +173,8 @@ PY
     elif command -v sqlite3 >/dev/null 2>&1; then
         sqlite3 "$db" ".backup '${out}'"
     else
-        cp -a "$db" "$out"
+        log_error "SQLite 一致性备份需要 python3 或 sqlite3，请安装后再升级。"
+        return 1
     fi
     chmod 0600 "$out"
     log_ok "已备份现有数据库至: ${out}"
@@ -185,6 +189,128 @@ detect_public_ip() {
     echo "$ip"
 }
 
+validate_sqlite_config() {
+    local line scheme
+    local pattern="^[[:space:]]*['\"]?database-path['\"]?[[:space:]]*:[[:space:]]*['\"]?([[:alpha:]][[:alnum:]+.-]*):"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ $pattern ]]; then
+            scheme=${BASH_REMATCH[1]}
+            case "$scheme" in
+                sqlite|sqlite3|file) return 0 ;;
+                *) log_error "数据库配置仅支持 SQLite，请先修改 ${CONFIG_DIR}/config.yml。"; return 1 ;;
+            esac
+        fi
+    done < "${CONFIG_DIR}/config.yml"
+}
+
+validate_release_elf() {
+    local file="$1" machine="$2" label="$3" magic actual
+    if [ ! -s "$file" ]; then
+        log_error "发布包缺少 ${label}: ${file}"
+        return 1
+    fi
+    magic=$(od -An -tx1 -N6 "$file" | tr -d '[:space:]')
+    actual=$(od -An -tu2 -j18 -N2 "$file" | tr -d '[:space:]')
+    if [ "$magic" != 7f454c460201 ] || [ "$actual" != "$machine" ]; then
+        log_error "发布包 ${label} 不是对应架构的 Linux 64 位程序。"
+        return 1
+    fi
+}
+
+validate_release_payload() {
+    local stage="$1" arch="$2" machine
+    case "$arch" in
+        amd64) machine=62 ;;
+        arm64) machine=183 ;;
+        *) log_error "不支持的主控架构: ${arch}"; return 1 ;;
+    esac
+    validate_release_elf "$stage/master" "$machine" "主控程序" || return 1
+    local file
+    for file in offline.sh happyrelay.sh cert.sh public/download/happyrelay-install.sh public/download/happyrelay_config.json public/download/happyrelay_update.json; do
+        if [ ! -s "$stage/$file" ]; then
+            log_error "发布包缺少安装/分发文件: ${file}"
+            return 1
+        fi
+    done
+}
+
+select_release_version() {
+    local stage="$1" package_version=""
+    if [ -s "$stage/VERSION" ]; then package_version=$(tr -d '\r\n' < "$stage/VERSION"); fi
+    if [ -n "$VERSION" ] && [ -n "$package_version" ] && [ "$VERSION" != "$package_version" ]; then
+        log_error "主控发布包版本与指定版本不一致，无法选择匹配的节点程序。"
+        return 1
+    fi
+    VERSION="${VERSION:-$package_version}"
+    if [ -z "$VERSION" ]; then
+        log_error "本地主控发布包必须包含 VERSION，或通过 --version 指定节点 Release 版本。"
+        return 1
+    fi
+}
+
+sync_node_downloads() {
+    local stage="$1" node_stage="${WORK_DIR}/node-releases" checksum="${WORK_DIR}/SHA256SUMS.txt"
+    local release_url="https://github.com/${REPO}/releases/download/${VERSION}"
+    local narch asset expected actual machine
+    install -d -m 0700 "$node_stage" || return 1
+    if [ ! -s "$checksum" ]; then
+        curl -fLsS --connect-timeout 10 --max-time 120 --retry 3 "$(proxy_url "${release_url}/SHA256SUMS.txt")" -o "$checksum" || return 1
+    fi
+    for narch in amd64 arm64; do
+        asset="node_linux_${narch}"
+        expected=$(awk -v f="$asset" '$2 == f || $2 == ("*" f) {print $1; exit}' "$checksum") || return 1
+        if [[ ! "$expected" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            log_error "GitHub Release 校验清单缺少节点程序: ${asset}"
+            return 1
+        fi
+        log_info "主控已启动，正在下载 GitHub Release ${VERSION} 节点程序: ${asset}"
+        curl -fLsS --connect-timeout 10 --max-time 120 --retry 3 "$(proxy_url "${release_url}/${asset}")" -o "$node_stage/$asset" || return 1
+        actual=$(sha256sum "$node_stage/$asset" | awk '{print $1}') || return 1
+        if [ "$actual" != "${expected,,}" ]; then
+            log_error "GitHub Release 节点程序 SHA-256 校验失败: ${asset}"
+            return 1
+        fi
+        machine=62
+        [[ "$narch" != arm64 ]] || machine=183
+        validate_release_elf "$node_stage/$asset" "$machine" "${narch} 节点程序" || return 1
+    done
+
+    local key_file="${SECRETS_DIR}/release-signing.key" pub_file="${PUB_DIR}/release-signing.pub"
+    if [ ! -f "$key_file" ]; then
+        log_info "正在本地生成专属 RSA-4096 节点签名私钥..."
+        openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$key_file" >/dev/null 2>&1 || return 1
+        chmod 0600 "$key_file" || return 1
+    fi
+    openssl pkey -in "$key_file" -pubout -out "$node_stage/release-signing.pub" >/dev/null 2>&1 || return 1
+    sha256sum "$node_stage/release-signing.pub" | awk '{print $1}' > "$node_stage/release-signing.pub.sha256" || return 1
+    local package="$node_stage/package"
+    install -d -m 0700 "$package" || return 1
+    install -m 0755 "$stage/offline.sh" "$package/offline.sh" || return 1
+    install -m 0755 "${DOWNLOAD_DIR}/happyrelay-install.sh" "$package/happyrelay-install.sh" || return 1
+    install -m 0644 "$node_stage/release-signing.pub" "$package/release-signing.pub" || return 1
+    for narch in amd64 arm64; do
+        asset="node_linux_${narch}"
+        openssl dgst -sha256 -sign "$key_file" -out "$node_stage/$asset.sig" "$node_stage/$asset" || return 1
+        openssl dgst -sha256 -verify "$node_stage/release-signing.pub" -signature "$node_stage/$asset.sig" "$node_stage/$asset" >/dev/null || return 1
+        install -m 0755 "$node_stage/$asset" "$package/node" || return 1
+        install -m 0644 "$node_stage/$asset.sig" "$package/node.sig" || return 1
+        tar -C "$package" -czf "$node_stage/happyrelay-offline-linux-${narch}.tar.gz" offline.sh happyrelay-install.sh release-signing.pub node node.sig || return 1
+    done
+
+    # Both architectures are downloaded, verified and signed before any are published.
+    install -d -m 0755 "$DOWNLOAD_DIR" || return 1
+    install -m 0644 "$node_stage/release-signing.pub" "$pub_file" || return 1
+    local file mode
+    for file in release-signing.pub release-signing.pub.sha256 node_linux_amd64 node_linux_amd64.sig node_linux_arm64 node_linux_arm64.sig happyrelay-offline-linux-amd64.tar.gz happyrelay-offline-linux-arm64.tar.gz; do
+        mode=0644
+        case "$file" in node_linux_amd64|node_linux_arm64) mode=0755 ;; esac
+        install -m "$mode" "$node_stage/$file" "$DOWNLOAD_DIR/$file.new" || return 1
+        mv -f "$DOWNLOAD_DIR/$file.new" "$DOWNLOAD_DIR/$file" || return 1
+    done
+    log_ok "GitHub Release ${VERSION} 双架构节点程序已下载、校验并签名。"
+    log_info "主控节点分发目录: ${DOWNLOAD_DIR}（节点机器从主控 /download 下载）"
+}
+
 main() {
     echo -e "${CYAN}================================================${NC}"
     echo -e "${CYAN}     happyrelay Master 一键安装 / 升级脚本      ${NC}"
@@ -194,9 +320,14 @@ main() {
     local arch is_upgrade=0
     arch=$(detect_arch)
 
-    if [ -f "${APP_DIR}/data/data.db" ] || [ -f "${ROOT_DIR}/data/data.db" ]; then
+    # Only current-layout SQLite configuration is eligible for an upgrade.
+    if [ -f "${CONFIG_DIR}/config.yml" ]; then
+        validate_sqlite_config
         is_upgrade=1
         log_info "检测到已安装的 happyrelay 实例，将执行安全原地升级（保留数据库、配置与节点签名私钥）。"
+    elif [ -f "${APP_DIR}/data/data.db" ]; then
+        log_error "已有主控数据库但缺少 ${CONFIG_DIR}/config.yml，请先恢复配置后再升级。"
+        exit 1
     fi
 
     # Interactive prompts only on fresh install when running in a TTY
@@ -279,7 +410,7 @@ main() {
         log_info "使用本地发布包: ${tarball_path}"
     else
         if [ -z "$REPO" ]; then
-            log_error "请先配置 HAPPYRELAY_REPO=owner/repository，或使用 --tarball 安装本地发布包。"
+            log_error "发布仓库未配置，请使用 HAPPYRELAY_REPO 指定仓库，或通过 --tarball 安装本地发布包。"
             exit 1
         fi
         VERSION=$(resolve_latest_version)
@@ -304,16 +435,14 @@ main() {
     mkdir -p "$stage"
     tar -xzf "$tarball_path" -C "$stage"
 
-    if [ ! -f "${stage}/master" ] || [ ! -d "${stage}/public" ]; then
-        log_error "发布包结构无效，缺少 master 或 public 目录。"
-        exit 1
-    fi
+    validate_release_payload "$stage" "$arch"
+    select_release_version "$stage"
 
     if [ "$is_upgrade" = "1" ]; then
         backup_db
     fi
 
-    install -d -m 0755 "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_DIR" "${APP_DIR}/logs" "${APP_DIR}/data" "${APP_DIR}/public" "${APP_DIR}/public/download" "$PUB_DIR"
+    install -d -m 0755 "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$SERVICE_DIR" "${APP_DIR}/logs" "${APP_DIR}/data" "${APP_DIR}/public" "${DOWNLOAD_DIR}" "$PUB_DIR"
     install -d -m 0700 "$SECRETS_DIR"
 
     # 1. Atomically install master binary & version marker
@@ -326,7 +455,7 @@ main() {
         printf '%s\n' "$VERSION" > "${APP_DIR}/VERSION"
     fi
 
-    # 2. Sync public assets, console, docs, and download scripts/binaries
+    # 2. Sync public assets, console, docs, and download scripts
     for f in favicon.ico index.html terminal.html tz.html tz2.html; do
         if [ -f "${stage}/public/${f}" ]; then
             install -m 0644 "${stage}/public/${f}" "${APP_DIR}/public/${f}"
@@ -344,55 +473,11 @@ main() {
         fi
     done
     for f in happyrelay-install.sh happyrelay_config.json happyrelay_update.json; do
-        if [ -f "${stage}/public/download/${f}" ]; then
-            install -m 0644 "${stage}/public/download/${f}" "${APP_DIR}/public/download/${f}"
-        fi
+        install -m 0644 "${stage}/public/download/${f}" "${DOWNLOAD_DIR}/${f}"
     done
-    chmod 0755 "${APP_DIR}/public/download/happyrelay-install.sh" 2>/dev/null || true
+    chmod 0755 "${DOWNLOAD_DIR}/happyrelay-install.sh"
 
-    for narch in amd64 arm64; do
-        if [ -f "${stage}/public/download/node_linux_${narch}" ]; then
-            install -m 0755 "${stage}/public/download/node_linux_${narch}" "${APP_DIR}/public/download/node_linux_${narch}.new"
-            mv -f "${APP_DIR}/public/download/node_linux_${narch}.new" "${APP_DIR}/public/download/node_linux_${narch}"
-        fi
-    done
-
-    # 3. Generate (on fresh install) or reuse (on upgrade) RSA-4096 signing key & sign node packages
-    local key_file="${SECRETS_DIR}/release-signing.key"
-    local pub_file="${PUB_DIR}/release-signing.pub"
-    if [ ! -f "$key_file" ]; then
-        log_info "首次安装：正在本地生成专属 RSA-4096 节点签名私钥..."
-        openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$key_file" >/dev/null 2>&1
-        chmod 0600 "$key_file"
-    else
-        log_info "复用现有 RSA-4096 节点签名私钥，重新签发新版节点包（兼容已上线节点 OTA 升级）..."
-    fi
-    openssl rsa -pubout -in "$key_file" -out "$pub_file" >/dev/null 2>&1
-    chmod 0644 "$pub_file"
-    cp -f "$pub_file" "${APP_DIR}/public/download/release-signing.pub"
-    sha256sum "$pub_file" | awk '{print $1}' > "${APP_DIR}/public/download/release-signing.pub.sha256"
-
-    local pkg_tmp="${WORK_DIR}/offline_pkg"
-    mkdir -p "$pkg_tmp"
-    install -m 0755 "${stage}/offline.sh" "${pkg_tmp}/offline.sh"
-    install -m 0755 "${APP_DIR}/public/download/happyrelay-install.sh" "${pkg_tmp}/happyrelay-install.sh"
-    install -m 0644 "$pub_file" "${pkg_tmp}/release-signing.pub"
-    for narch in amd64 arm64; do
-        local bin="${APP_DIR}/public/download/node_linux_${narch}"
-        if [ -f "$bin" ]; then
-            local sig="${bin}.sig"
-            openssl dgst -sha256 -sign "$key_file" -out "${sig}.new" "$bin"
-            openssl dgst -sha256 -verify "$pub_file" -signature "${sig}.new" "$bin" >/dev/null
-            mv -f "${sig}.new" "$sig"
-            cp "$bin" "${pkg_tmp}/node"
-            cp "$sig" "${pkg_tmp}/node.sig"
-            tar -C "$pkg_tmp" -czf "${APP_DIR}/public/download/happyrelay-offline-linux-${narch}.tar.gz.new" offline.sh happyrelay-install.sh release-signing.pub node node.sig
-            mv -f "${APP_DIR}/public/download/happyrelay-offline-linux-${narch}.tar.gz.new" "${APP_DIR}/public/download/happyrelay-offline-linux-${narch}.tar.gz"
-        fi
-    done
-    log_ok "amd64 / arm64 节点程序签名与离线包构建完成。"
-
-    # 4. Store the CLI with the Master; the system PATH entry is only a link
+    # 3. Store the CLI with the Master; the system PATH entry is only a link
     local cli_source="${stage}/happyrelay.sh"
     if [ -f "$cli_source" ]; then
         install -m 0755 "$cli_source" "${BIN_DIR}/happyrelay"
@@ -402,7 +487,7 @@ main() {
         install -m 0755 "${stage}/cert.sh" "${BIN_DIR}/cert.sh"
     fi
 
-    # 5. Fresh install config & DB initialization (preserve existing config/DB on upgrade)
+    # 4. Fresh install config & DB initialization (preserve existing config/DB on upgrade)
     local generated_pass=0
     if [ "$is_upgrade" = "0" ]; then
         local listen_host="0.0.0.0"
@@ -439,7 +524,7 @@ EOF
         chmod 0600 "${APP_DIR}/data/data.db"
     fi
 
-    # 6. Write / update systemd unit and restart service
+    # 5. Write / update systemd unit and restart service
     cat << EOF > "${SERVICE_DIR}/${SERVICE_NAME}.service"
 [Unit]
 Description=happyrelay Master Panel
@@ -490,7 +575,7 @@ EOF
 
     if [ -x "${APP_DIR}/tools/acme/acme.sh" ] && [ -x "${BIN_DIR}/cert.sh" ]; then "${BIN_DIR}/cert.sh" schedule; fi
 
-    # 7. Verify service startup & health
+    # 6. Verify service startup & health
     local active_port="$PORT"
     if [ -f "${CONFIG_DIR}/config.yml" ]; then
         local cfg_listen
@@ -515,6 +600,12 @@ EOF
     if [ "$ok" != "1" ]; then
         log_error "服务启动异常，最近日志如下："
         tail -n 25 "${APP_DIR}/logs/master.log" || true
+        exit 1
+    fi
+
+    # Download Node binaries from the matching Release after Master startup.
+    if ! sync_node_downloads "$stage"; then
+        log_error "主控已启动，但节点分发文件准备失败。请检查上述错误并重新执行安装脚本。"
         exit 1
     fi
 

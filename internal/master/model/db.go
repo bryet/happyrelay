@@ -4,58 +4,41 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"happyrelay/pkg/storage"
 
 	"github.com/glebarez/sqlite"
-	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
 var DB *gorm.DB
 
-// InitDB 根据连接字符串初始化数据库连接并执行迁移
+// InitDB initializes the SQLite connection and serializes this process's writes.
 func InitDB(dsn string, debug bool) (*gorm.DB, error) {
-	var dialector gorm.Dialector
+	name, err := storage.SQLiteDSN(dsn)
+	if err != nil {
+		return nil, err
+	}
 
 	cfg := &gorm.Config{
 		Logger: databaseLogger(debug, os.Stdout),
 	}
 
-	if strings.HasPrefix(dsn, "sqlite3://") || strings.HasPrefix(dsn, "sqlite://") {
-		path := strings.TrimPrefix(dsn, "sqlite3://")
-		path = strings.TrimPrefix(path, "sqlite://")
-		dialector = sqlite.Open(path)
-	} else if strings.HasPrefix(dsn, "mysql://") {
-		// mysql://user:pass@tcp(host:port)/dbname?charset=utf8mb4&parseTime=True&loc=Local
-		mysqlDSN := strings.TrimPrefix(dsn, "mysql://")
-		dialector = mysql.Open(mysqlDSN)
-	} else {
-		// 默认作为本地 sqlite 文件路径处理
-		dialector = sqlite.Open(dsn)
-	}
-
-	db, err := gorm.Open(dialector, cfg)
+	db, err := gorm.Open(sqlite.Open(name), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect db failed: %w", err)
 	}
-	if db.Dialector.Name() == "sqlite" {
-		// SQLite has a single writer. Multiple deferred transactions can each
-		// hold a read lock and fail when upgrading it, even with busy_timeout.
-		// Serialize this process's transactions before acquiring file locks.
-		pool, err := db.DB()
-		if err != nil {
-			return nil, fmt.Errorf("configure sqlite pool: %w", err)
-		}
-		pool.SetMaxOpenConns(1)
-		pool.SetMaxIdleConns(1)
+	// SQLite has a single writer; queue this process's transactions before locks.
+	pool, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("configure sqlite pool: %w", err)
 	}
+	pool.SetMaxOpenConns(1)
+	pool.SetMaxIdleConns(1)
 
-	if db.Dialector.Name() == "sqlite" {
-		file := strings.TrimPrefix(strings.TrimPrefix(dsn, "sqlite3://"), "sqlite://")
-		if file != ":memory:" && !strings.HasPrefix(file, "file:") {
-			if abs, e := filepath.Abs(file); e == nil {
-				db.Statement.Settings.Store("happyrelay:database-file", abs)
-			}
+	if file, backed := storage.SQLiteFilePath(name); backed {
+		if abs, e := filepath.Abs(file); e == nil {
+			db.Statement.Settings.Store("happyrelay:database-file", abs)
 		}
 	}
 	DB = db

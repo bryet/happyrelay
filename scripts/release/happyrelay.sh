@@ -12,7 +12,7 @@ DB_FILE="${APP_DIR}/data/data.db"
 LOG_FILE="${APP_DIR}/logs/master.log"
 PUB_KEY="${APP_DIR}/keys/release-signing.pub"
 BACKUP_DIR="${APP_DIR}/backups"
-REPO="${HAPPYRELAY_REPO:-}"
+REPO="${HAPPYRELAY_REPO:-bryet/happyrelay}"
 INSTALL_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
 
 RED='\033[0;31m'
@@ -165,7 +165,7 @@ cmd_reset_pass() {
 
 cmd_update() {
     if [[ -z "$REPO" ]]; then
-        echo '请先配置 HAPPYRELAY_REPO=owner/repository 后再执行在线更新。' >&2
+        echo '发布仓库未配置，请使用 HAPPYRELAY_REPO 指定仓库后再执行在线更新。' >&2
         return 1
     fi
     require_root

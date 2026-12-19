@@ -7,7 +7,7 @@ already exists so production or shared hosts cannot be overwritten).
 
 Verifies:
   1. bash -n syntax validation across the native release & installer shell scripts
-  2. Fresh install via install.sh --tarball --tls-mode self-signed --tls-ip <ip>
+  2. Fresh install via --tarball with isolated GitHub Release download fixtures and self-signed TLS
   3. RSA-4096 signing key generation + amd64/arm64 signed node binaries & offline tarballs
   4. happyrelay CLI: status, pubkey, backup, reset-pass (with live login verification)
   5. happyrelay cert: status (IP SAN + expiry), http <-> self-signed live toggle
@@ -18,6 +18,7 @@ Verifies:
 """
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -49,7 +50,7 @@ def detect_host_ip():
     return "127.0.0.1"
 
 
-def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.Path, node_amd64: pathlib.Path, node_arm64: pathlib.Path):
+def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.Path):
     with tarfile.open(out_path, "w:gz") as tf:
         def add_bytes(arcname, data, mode=0o644):
             ti = tarfile.TarInfo(arcname)
@@ -88,8 +89,36 @@ def build_tarball(out_path: pathlib.Path, version_str: str, master_bin: pathlib.
             p = REPO_ROOT / "public/download" / f
             if p.exists():
                 add_file(p, f"public/download/{f}", 0o755 if f.endswith(".sh") else 0o644)
-        add_file(node_amd64, "public/download/node_linux_amd64", 0o755)
-        add_file(node_arm64, "public/download/node_linux_arm64", 0o755)
+
+
+def release_download_fixture(work: pathlib.Path, node_amd64: pathlib.Path, node_arm64: pathlib.Path):
+    """Mock only release-asset curl requests; local health/TLS requests use real curl."""
+    fixture = work / "github-release"
+    fixture.mkdir()
+    manifest = []
+    for arch, binary in (("amd64", node_amd64), ("arm64", node_arm64)):
+        asset = "node_linux_" + arch
+        shutil.copyfile(binary, fixture / asset)
+        manifest.append(f"{hashlib.sha256(binary.read_bytes()).hexdigest()}  {asset}\n")
+    (fixture / "SHA256SUMS.txt").write_text("".join(manifest))
+    mock_bin = work / "mock-bin"
+    mock_bin.mkdir()
+    wrapper = mock_bin / "curl"
+    wrapper.write_text("#!/usr/bin/env python3\n" + f"""
+import pathlib, shutil, sys, os
+args = sys.argv[1:]
+prefix = 'https://github.com/bryet/happyrelay/releases/download/'
+urls = [arg for arg in args if arg.startswith(prefix)]
+if not urls:
+    os.execv({shutil.which('curl')!r}, ['curl', *args])
+tag, asset = urls[0][len(prefix):].split('/')
+if tag not in ('v1.0.0-e2e', 'v1.0.1-e2e') or asset not in ('SHA256SUMS.txt', 'node_linux_amd64', 'node_linux_arm64'):
+    sys.exit(22)
+shutil.copyfile(pathlib.Path({str(fixture)!r}) / asset, args[args.index('-o') + 1])
+""")
+    wrapper.chmod(0o755)
+    return {**os.environ, "PATH": str(mock_bin) + os.pathsep + os.environ["PATH"],
+            "HAPPYRELAY_REPO": "bryet/happyrelay", "GH_PROXY": "", "HAPPYRELAY_VERSION": ""}
 
 
 def cleanup():
@@ -146,7 +175,7 @@ def main():
                 n64 = bd / "node"
             narm = bd / "node_linux_arm64"
             if not narm.exists():
-                narm = n64
+                raise SystemExit("--build-dir must contain node_linux_arm64")
         else:
             env = {**os.environ, "CGO_ENABLED": "0", "GOOS": "linux"}
             m_bin = work / "master"
@@ -158,16 +187,17 @@ def main():
 
         t1 = work / "v1.tar.gz"
         t2 = work / "v2.tar.gz"
-        build_tarball(t1, "v1.0.0-e2e", m_bin, n64, narm)
-        build_tarball(t2, "v1.0.1-e2e", m_bin, n64, narm)
+        build_tarball(t1, "v1.0.0-e2e", m_bin)
+        build_tarball(t2, "v1.0.1-e2e", m_bin)
+        install_env = release_download_fixture(work, n64, narm)
 
         # 2. Fresh install with IP self-signed cert
         run([
             "bash", str(REPO_ROOT / "install.sh"),
             "--tarball", str(t1), "--tls-mode", "self-signed", "--tls-ip", host_ip,
             "--port", str(port), "--admin", "admin", "--admin-pass", "InitRelPass_2026!", "--yes",
-        ])
-        assert pathlib.Path("/opt/happyrelay/VERSION").read_text().strip() == "v1.0.0-e2e"
+        ], env=install_env)
+        assert pathlib.Path("/opt/happyrelay/master/VERSION").read_text().strip() == "v1.0.0-e2e"
         key_sha_1 = subprocess.check_output(["sha256sum", "/opt/happyrelay/master/keys/release-signing.key"], text=True).split()[0]
 
         st_cert = subprocess.check_output(["happyrelay", "cert", "status"], text=True)
@@ -233,8 +263,8 @@ def main():
         print("[PASS] 5. happyrelay cert http <-> self-signed toggle", flush=True)
 
         # 6. In-place upgrade preserving sentinel user, reset password, and RSA-4096 signing key
-        run(["bash", str(REPO_ROOT / "install.sh"), "--tarball", str(t2), "--yes"])
-        assert pathlib.Path("/opt/happyrelay/VERSION").read_text().strip() == "v1.0.1-e2e"
+        run(["bash", str(REPO_ROOT / "install.sh"), "--tarball", str(t2), "--yes"], env=install_env)
+        assert pathlib.Path("/opt/happyrelay/master/VERSION").read_text().strip() == "v1.0.1-e2e"
         key_sha_2 = subprocess.check_output(["sha256sum", "/opt/happyrelay/master/keys/release-signing.key"], text=True).split()[0]
         assert key_sha_1 == key_sha_2, "Signing private key changed during in-place upgrade!"
         ctx2 = ssl.create_default_context(cafile="/opt/happyrelay/node/certs/master-ca.crt")

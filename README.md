@@ -6,12 +6,12 @@
 
 **happyrelay** 是一套完全自主可控的分布式网络流量转发与隧道调度系统，由 **纯 Go 控制面（Master）**、**高性能数据面（Node）** 以及 **React + TypeScript 控制台（Frontend）** 组成，内置去中心化运行能力、多节点链路调度、可靠原始流量计量、探针监控与运维工具。
 
-项目的 Go 模块、控制台名称、安装命令和新安装目录统一为 `happyrelay`；默认目录是 `/opt/happyrelay/master` 和 `/opt/happyrelay/node`。远端由维护者另行设置；在线安装/更新必须显式指定 `HAPPYRELAY_REPO=owner/repository`，也可通过 `--tarball` 安装本地发布包。仅支持 happyrelay 的配置、协议及文件名，详见 [更名说明](docs/PROJECT_RENAME.md)。
+项目的 Go 模块、控制台名称、安装命令和新安装目录统一为 `happyrelay`；默认目录是 `/opt/happyrelay/master` 和 `/opt/happyrelay/node`。默认发布仓库为 [bryet/happyrelay](https://github.com/bryet/happyrelay)，安装和 `happyrelay update` 无需额外设置仓库；`HAPPYRELAY_REPO=owner/repository` 可覆盖默认值，也可通过 `--tarball` 使用本地主控发布包，节点程序仍需从同版本 Release 下载。仅支持 happyrelay 的配置、协议及文件名，详见 [更名说明](docs/PROJECT_RENAME.md)。
 
 ### 一键安装 / 原地升级（Linux `amd64` / `arm64`）
 
 ```bash
-HAPPYRELAY_REPO="owner/repository" bash install.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh)
 ```
 
 > 安装完成后输入 **`happyrelay`** 即可呼出交互式管理菜单（查看状态、启停、实时日志、重置密码、数据库备份、节点签名公钥、一键在线升级与卸载）。国内服务器可前置镜像代理：`GH_PROXY=https://gh-proxy.com bash <(curl -Ls ...)`。
@@ -22,7 +22,7 @@ HAPPYRELAY_REPO="owner/repository" bash install.sh
 
 ### 控制面（Master）
 - **零外部商业授权依赖**：内置独立鉴权、配额与配置体系，支持内网、专线、私有云及公网服务器独立部署。
-- **双引擎持久层与可选缓存**：基于 **Gin + GORM**，默认内嵌纯 Go SQLite3，支持切换至 MySQL；支持可选 Redis 缓存并在不可用时自动平滑降级。
+- **SQLite 持久层与可选缓存**：基于 **Gin + GORM**，仅使用纯 Go SQLite3；支持可选 Redis 缓存并在不可用时自动平滑降级。
 - **Telegram Bot 与事件通知**：支持 Telegram Bot 绑定、Webhook 回调、身份消息以及节点掉线/恢复主动告警推送。
 - **内置在线文档站点**：提供统一使用手册（`/docs/`），覆盖转发规则、单端隧道、节点管理与运维排障。
 
@@ -47,7 +47,7 @@ HAPPYRELAY_REPO="owner/repository" bash install.sh
 ```mermaid
 flowchart LR
     Browser["浏览器控制台<br/>/console/ & /docs/ & /tz.html"] -->|HTTP API / WebSocket| Master["Master 控制面"]
-    Master --> DB[("SQLite / MySQL")]
+    Master --> DB[("SQLite")]
     Master -.可选缓存.-> Redis[("Redis")]
     Master <-->|"控制信道 / 心跳 / 遥测 / 终端"| Ingress["Node 入口设备组 (1..N 台)"]
     Master <-->|"控制信道 / 加权授权"| Egress["Node 出口设备组 (1..M 台)"]
@@ -64,7 +64,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Go 版本** | Go `1.26.11` | 见 [go.mod](go.mod) |
 | **Web 与 API** | `gin-gonic/gin`、`go-captcha` | RESTful API、登录/注册限流与点选验证码 |
-| **数据存储** | `gorm.io/gorm`、`glebarez/sqlite`、`gorm.io/driver/mysql` | 纯 Go 嵌入式 SQLite 或 MySQL |
+| **数据存储** | `gorm.io/gorm`、`glebarez/sqlite` | 纯 Go 嵌入式 SQLite |
 | **缓存（可选）** | `redis/go-redis/v9` | 未启用或不可用时自动降级为内存模式 |
 | **隧道与转发** | `quic-go`、`xtaci/smux`、`gorilla/websocket`、`go-proxyproto` | 多路复用隧道、UDP/TCP 转发与 PROXY Protocol |
 | **监控与运维** | `shirou/gopsutil/v3`、`creack/pty`、`maxminddb-golang/v2` | 节点探针指标、远程终端、GeoIP 国家识别 |
@@ -127,22 +127,24 @@ flowchart LR
 | **Arch Linux / openSUSE** | `amd64` / `arm64` | 完整支持 | 完整支持 | 一键脚本 / 原生二进制 |
 | **无 systemd 的 Linux 环境** | `amd64` / `arm64` | 不适用 | 自行配置证书与 TLS | 直接运行原生二进制 |
 
+主控节点分发目录为 `/opt/happyrelay/master/public/download`。主控安装脚本先部署并启动主控，通过健康检查后，从 `bryet/happyrelay` 同版本 GitHub Release 下载 `node_linux_amd64` 和 `node_linux_arm64`，校验 SHA-256 与架构，再生成本机签名、公钥和离线包，由主控 `/download/` 提供下载。两份程序校验通过前不会替换已有节点分发文件；下载或校验失败时安装脚本报错。节点在线安装从主控获取二进制和签名。主控发布包不再携带节点程序；使用 `--tarball` 时仍需联网下载对应版本的节点文件。
+
 首次安装时会在本机生成站长专属 RSA-4096 节点签名私钥并打包 `amd64/arm64` 节点在线/离线安装包；重复执行自动热备数据库并执行平滑原地升级（完整保留配置、数据与节点签名私钥）：
 
 ```bash
 # 交互式安装（内置 3 选 1 HTTPS 菜单：域名自动证书 / 公网 IP 正式证书或 IP 自签证书 / 仅 HTTP）
-HAPPYRELAY_REPO="owner/repository" bash install.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh)
 
 # 非交互：绑定域名并通过 Caddy 自动申请/续签 HTTPS 证书
-HAPPYRELAY_REPO="owner/repository" bash install.sh \
+bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh) \
   --domain panel.example.com --port 18888 --yes
 
 # 非交互：申请公网 IP 正式 HTTPS 证书（Let's Encrypt shortlived，需 80 端口，每 12h 自动巡检续签；失败自动降级 IP 自签）
-HAPPYRELAY_REPO="owner/repository" bash install.sh \
+bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh) \
   --tls-mode ip-acme --port 18888 --yes
 
 # 非交互：生成带 IP SAN 的自签证书（无需 80 端口，节点安装传 --ca-cert /opt/happyrelay/node/certs/master-ca.crt 自动导入信任根）
-HAPPYRELAY_REPO="owner/repository" bash install.sh \
+bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh) \
   --tls-mode self-signed --port 18888 --yes
 ```
 

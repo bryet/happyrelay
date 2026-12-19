@@ -2,7 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const { execRemote, uploadFile } = require('./remote.js');
 
 const root = path.resolve(__dirname, '..');
 const app = '/opt/happyrelay/master';
@@ -10,18 +9,36 @@ const service = 'happyrelay-master.service';
 const q = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
 async function checked(command) {
+  const { execRemote } = require('./remote.js');
   const result = await execRemote(command);
   if (result.code !== 0) throw new Error('Native deployment command failed: ' + result.stderr);
   return result;
 }
 
+function stageNodeBinaries(publicDir, binaryDir = path.join(root, 'release/bin')) {
+  const releases = ['amd64', 'arm64'].map(arch => {
+    const source = path.join(binaryDir, 'node_linux_' + arch);
+    if (!fs.existsSync(source)) throw new Error('Build the ' + arch + ' Node binary before deploying the Master.');
+    const image = fs.readFileSync(source);
+    if (image.length < 20 || image.subarray(0, 6).toString('hex') !== '7f454c460201' || image.readUInt16LE(18) !== (arch === 'amd64' ? 62 : 183)) {
+      throw new Error('Node binary architecture mismatch: ' + arch);
+    }
+    return { arch, source, sha256: crypto.createHash('sha256').update(image).digest('hex') };
+  });
+  const download = path.join(publicDir, 'download');
+  fs.mkdirSync(download, { recursive: true });
+  for (const release of releases) fs.copyFileSync(release.source, path.join(download, 'node_linux_' + release.arch));
+  return Object.fromEntries(releases.map(release => [release.arch, release.sha256]));
+}
+
 async function deploy() {
-  await checked('test -f ' + app + '/config/config.yml && systemctl cat ' + service + ' >/dev/null');
+  const { uploadFile } = require('./remote.js');
+  await checked('test -f ' + app + '/config/config.yml && test -f ' + app + '/keys/release-signing.key && systemctl cat ' + service + ' >/dev/null');
   const platform = (await checked('uname -m')).stdout.trim();
   const arch = { x86_64: 'amd64', aarch64: 'arm64', arm64: 'arm64' }[platform];
   if (!arch) throw new Error('Unsupported Linux architecture: ' + platform);
   const preferred = path.join(root, 'release/bin/master_linux_' + arch);
-  const binary = process.env.HAPPYRELAY_MASTER_BINARY || (fs.existsSync(preferred) ? preferred : path.join(root, 'release/bin/master_linux_amd64'));
+  const binary = process.env.HAPPYRELAY_MASTER_BINARY || preferred;
   if (!fs.existsSync(binary)) throw new Error('Build the native Master binary first.');
   const consoleDir = path.join(root, 'frontend/dist');
   if (!fs.existsSync(path.join(consoleDir, 'index.html'))) throw new Error('Build the console frontend first.');
@@ -46,6 +63,7 @@ async function deploy() {
     });
     fs.cpSync(consoleDir, path.join(publicDir, 'console'), { recursive: true });
     fs.cpSync(path.join(root, 'docs/manual/site'), path.join(publicDir, 'docs'), { recursive: true });
+    const nodeDigests = stageNodeBinaries(publicDir);
     fs.copyFileSync(path.join(root, 'scripts/release/offline.sh'), path.join(local, 'offline.sh'));
     const archive = path.join(local, 'public.tar.gz');
     execFileSync('tar', ['-czf', archive, '-C', local, 'public', 'offline.sh']);
@@ -64,20 +82,25 @@ async function deploy() {
       'install -m 0755 ' + q(remote + '/master.next') + ' ' + app + '/bin/master',
       'for directory in assets console docs; do rm -rf ' + app + '/public/$directory; cp -a ' + remote + '/public/$directory ' + app + '/public/$directory; done',
       'for file in index.html tz.html tz2.html terminal.html favicon.ico; do if [ -f ' + remote + '/public/$file ]; then cp -a ' + remote + '/public/$file ' + app + '/public/$file; fi; done',
+      'mkdir -p ' + app + '/public/download',
       'cp -a ' + remote + '/public/download/. ' + app + '/public/download/',
+      'openssl pkey -in ' + app + '/keys/release-signing.key -pubout -out ' + app + '/public/download/release-signing.pub.new',
+      'mv ' + app + '/public/download/release-signing.pub.new ' + app + '/public/download/release-signing.pub',
+      'sha256sum ' + app + '/public/download/release-signing.pub | awk \'{print $1}\' > ' + app + '/public/download/release-signing.pub.sha256',
       'package=$(mktemp -d ' + app + '/.node-package.XXXXXXXX)',
       'cp ' + remote + '/offline.sh "$package/offline.sh"',
       'cp ' + app + '/public/download/happyrelay-install.sh "$package/happyrelay-install.sh"',
-      'if [ -f ' + app + '/public/download/release-signing.pub ]; then',
       'cp ' + app + '/public/download/release-signing.pub "$package/release-signing.pub"',
       'for arch in amd64 arm64; do',
       'binary=' + app + '/public/download/node_linux_$arch',
-      'if [ -f "$binary" ] && [ -f "$binary.sig" ]; then',
-      'openssl dgst -sha256 -verify "$package/release-signing.pub" -signature "$binary.sig" "$binary" >/dev/null',
-      'cp "$binary" "$package/rel_nodeclient"; cp "$binary.sig" "$package/rel_nodeclient.sig"',
-      'tar -czf ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz.new -C "$package" offline.sh happyrelay-install.sh release-signing.pub rel_nodeclient rel_nodeclient.sig',
+      'test -s "$binary"',
+      'openssl dgst -sha256 -sign ' + app + '/keys/release-signing.key -out "$binary.sig.new" "$binary"',
+      'openssl dgst -sha256 -verify "$package/release-signing.pub" -signature "$binary.sig.new" "$binary" >/dev/null',
+      'mv "$binary.sig.new" "$binary.sig"',
+      'cp "$binary" "$package/node"; cp "$binary.sig" "$package/node.sig"',
+      'tar -czf ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz.new -C "$package" offline.sh happyrelay-install.sh release-signing.pub node node.sig',
       'mv ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz.new ' + app + '/public/download/happyrelay-offline-linux-$arch.tar.gz',
-      'fi; done; fi',
+      'done',
       'rm -rf "$package"',
       'systemctl start ' + service,
       'python3 - <<\'PY\'',
@@ -98,11 +121,11 @@ async function deploy() {
       'test "$(sha256sum /proc/$pid/exe | awk \'{print $1}\')" = ' + q(digest),
       'trap - ERR',
     ].join('\n'));
-    console.log(JSON.stringify({ service, architecture: arch, sha256: digest, backup, deployed: true }));
+    console.log(JSON.stringify({ service, architecture: arch, sha256: digest, node_sha256: nodeDigests, node_download_directory: app + '/public/download', backup, deployed: true }));
   } finally {
     fs.rmSync(local, { recursive: true, force: true });
   }
 }
 
-module.exports = { deploy };
+module.exports = { deploy, stageNodeBinaries };
 if (require.main === module) deploy().catch(error => { console.error(error.message); process.exitCode = 1; });

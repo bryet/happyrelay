@@ -277,7 +277,7 @@ func Apply(db *gorm.DB, a *Archive, configPath string) error {
 	})
 }
 
-// Cleanup is explicit and resumable. MySQL DDL commits individually; archive/full DB backup is required.
+// Cleanup is explicit and resumable; an archive and consistent SQLite backup are required.
 func Cleanup(db *gorm.DB, a *Archive) error {
 	var marker model.KV
 	if err := db.Where("`key` = ?", Version).Take(&marker).Error; err != nil {

@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"gorm.io/gorm"
 	"os"
-	"strings"
+
+	"happyrelay/pkg/storage"
 
 	"happyrelay/internal/master/middleware"
 	"happyrelay/internal/master/migration"
@@ -16,7 +17,7 @@ import (
 
 func main() {
 	command := flag.String("command", "check", "check, dry-run, archive, apply, verify, cleanup, accounts, account")
-	dsn := flag.String("database", "", "database DSN (required)")
+	dsn := flag.String("database", "", "SQLite database path or URI (required)")
 	archive := flag.String("archive", "", "private archive filename")
 	configuration := flag.String("export-config", "", "private deployment configuration export filename")
 	cleanupApproved := flag.Bool("approve-cleanup", false, "operator approval of irreversible cleanup after backup/financial reconciliation")
@@ -32,15 +33,16 @@ func main() {
 	if *dsn == "" {
 		fail(fmt.Errorf("-database is required"))
 	}
-	if !strings.HasPrefix(*dsn, "mysql://") {
-		file := strings.TrimPrefix(strings.TrimPrefix(*dsn, "sqlite3://"), "sqlite://")
-		if file != ":memory:" && !strings.HasPrefix(file, "file:") {
-			if _, err := os.Stat(file); err != nil {
-				fail(fmt.Errorf("maintenance requires an existing database: %w", err))
-			}
+	name, err := storage.SQLiteDSN(*dsn)
+	if err != nil {
+		fail(err)
+	}
+	if file, backed := storage.SQLiteFilePath(name); backed {
+		if _, err := os.Stat(file); err != nil {
+			fail(fmt.Errorf("maintenance requires an existing SQLite database: %w", err))
 		}
 	}
-	db, err := model.InitDB(*dsn, false)
+	db, err := model.InitDB(name, false)
 	if err != nil {
 		fail(err)
 	}

@@ -1,5 +1,9 @@
 # Node Deployment and Operations
 
+The Master stores Node distribution files in `/opt/happyrelay/master/public/download/` and serves them through `/download/`. This includes `node_linux_amd64`, `node_linux_arm64`, matching `.sig` files, `release-signing.pub` and both offline packages. After deploying the Master and passing its startup health check, the installer downloads both Node binaries from the same GitHub Release, verifies SHA-256 checksums and architectures, then signs them with the Master's local private key and publishes them. Failed downloads or validation leave existing Node distribution files unchanged and cause the script to fail. Master archives no longer contain Node binaries; installing a local Master archive still requires network access to its corresponding Release.
+
+Online Node installation downloads `/download/node_linux_<arch>` and its signature from the Master specified by `-u`, rather than fetching the binary directly from GitHub. The first-install public key is also obtained automatically over HTTPS from that Master. The verified binary is installed in the Node's own `bin/node`.
+
 The Node binary is `/opt/happyrelay/node/bin/node`, with environment settings in `/opt/happyrelay/node/config/node.env`. Its signing key, certificates and logs live under the Node's own `keys/`, `certs/` and `logs/`, separate from the Master.
 
 Copy deployment instructions from Node Management and verify Master address, token, ports and protocol. Online commands execute the installer only after a successful download. The installer verifies the Node signature and Linux amd64/arm64 architecture.

@@ -62,7 +62,7 @@
       <article class="doc-article">
         <h1 id="部署配置与升级">部署配置与升级<a class="anchor-link" href="#部署配置与升级" aria-label="本节链接">#</a></h1>
 <p>主控目录为 <code>/opt/happyrelay/master</code>：配置在 <code>config/config.yml</code>，管理员凭据在 <code>config/admin.env</code>，数据库在 <code>data/data.db</code>，备份在 <code>backups/</code>，密钥在 <code>keys/</code>。节点独立使用 <code>/opt/happyrelay/node</code>，配置、签名公钥和 journal 分别位于 <code>config/</code>、<code>keys/</code> 和 <code>data/state/</code>。</p>
-<p>配置以 <code>config.yml</code> 为唯一来源，修改后重启。非商业配置放在 <code>operations</code> 下，键包括 <code>site_info</code>、<code>site_notice</code>、<code>telegram-bot-config</code>、<code>device-offline-notify-config</code>、<code>auto_backup_config</code> 和 <code>metrics_config</code>。公开站点信息只返回必要字段。</p>
+<p>数据库仅支持 SQLite 文件路径或 <code>sqlite://</code>、<code>sqlite3://</code>、<code>file:</code> URI。配置以 <code>config.yml</code> 为唯一来源，修改后重启。非商业配置放在 <code>operations</code> 下，键包括 <code>site_info</code>、<code>site_notice</code>、<code>telegram-bot-config</code>、<code>device-offline-notify-config</code>、<code>auto_backup_config</code> 和 <code>metrics_config</code>。公开站点信息只返回必要字段。</p>
 <div class="code-block"><div class="code-head"><span class="code-lang">YAML</span><button type="button" class="copy-btn" data-copy>复制</button></div><pre><code>operations:
   site_info:
     title: happyrelay
@@ -82,7 +82,7 @@
 <p>包含秘密的文件权限设为 <code>0600</code>。可用 <code>TELEGRAM_BOT_TOKEN</code>、<code>TELEGRAM_WEBHOOK_SECRET</code>、<code>METRICS_TOKEN</code> 覆盖秘密。站点主题可选 obsidian、infra、emerald、swiss。默认关闭公开注册。</p>
 <p>初始化管理员使用 <code>ADMIN</code>、<code>ADMIN_PASS</code> 或 <code>-admin-pass</code>。本地维护工具 <code>maintenance -command account -database &lt;DSN&gt; -uid &lt;UID&gt;</code> 可修改封禁、角色和直接技术策略；改密通过 <code>MAINTENANCE_PASSWORD</code> 环境变量，避免命令历史存储密码。</p>
 <p>升级前停写并取得一致数据库备份、配置和旧发布文件。执行 <code>maintenance -command check</code> 或 <code>dry-run</code>；随后 <code>archive -archive &lt;私有文件&gt;</code> 保存历史与 SHA-256，<code>apply -archive &lt;文件&gt; -export-config &lt;新文件&gt;</code> 展开 ACL 并导出配置。审阅并合并配置后启动验证。工具不覆盖现有生产配置。</p>
-<p>数据清理须单独批准，备份与资金核对完成后才执行 <code>cleanup -approve-cleanup</code>，随后 <code>verify</code>。MySQL DDL 逐步提交，失败需依据归档和完整备份恢复；SQLite 应使用一致性备份而非复制活跃主文件。清理后旧二进制不能直接使用新库。恢复必须匹配数据库、配置、Master、Node 和静态资源版本。</p>
+<p>数据清理须单独批准，备份与资金核对完成后才执行 <code>cleanup -approve-cleanup</code>，随后 <code>verify</code>。仅支持 SQLite；备份应取得包含 WAL 的一致状态，不能复制活跃主文件代替备份。失败后需依据归档与一致备份恢复。清理后旧二进制不能直接使用新库。恢复必须匹配数据库、配置、Master、Node 和静态资源版本。</p>
 <p>用 <code>maintenance -command accounts -database &lt;DSN&gt;</code> 核对本机 UID、账号名、角色与封禁状态；输出不含凭据。</p>
       </article>
       <nav class="doc-pager" aria-label="章节翻页">

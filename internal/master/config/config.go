@@ -7,6 +7,7 @@ import (
 
 	"happyrelay/pkg/apppath"
 	"happyrelay/pkg/cache"
+	"happyrelay/pkg/storage"
 
 	"gopkg.in/yaml.v3"
 )
@@ -48,6 +49,9 @@ func LoadConfig(path string) (*Config, error) {
 
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, err
+	}
+	if _, err := storage.SQLiteDSN(cfg.DatabasePath); err != nil {
+		return nil, fmt.Errorf("database-path: %w", err)
 	}
 	allowed := map[string]bool{"site_info": true, "site_notice": true, "telegram-bot-config": true, "device-offline-notify-config": true, "auto_backup_config": true, "metrics_config": true}
 	for key, value := range cfg.Operations {

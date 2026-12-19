@@ -100,7 +100,7 @@ func resolveBackupDir(cfg AutoBackupConfig) (string, error) {
 			}
 		}
 	}
-	return "", errors.New("当前数据库不是本地 SQLite 文件，请先在备份设置中指定绝对备份目录或使用外部数据库备份")
+	return "", errors.New("当前 SQLite 数据库没有可用的本地文件，请在备份设置中指定绝对备份目录")
 }
 
 // RunDatabaseBackup 执行一次 SQLite 在线一致性热备并按 keep_count 轮转清理旧备份
@@ -112,7 +112,7 @@ func RunDatabaseBackup(ctx context.Context, trigger string) (BackupFileInfo, err
 		return BackupFileInfo{}, errors.New("数据库未初始化")
 	}
 	if model.DB.Dialector.Name() != "sqlite" {
-		return BackupFileInfo{}, errors.New("内置热备仅支持 SQLite 数据库，MySQL 请使用 mysqldump")
+		return BackupFileInfo{}, errors.New("内置热备仅支持 SQLite 数据库")
 	}
 
 	cfg := GetAutoBackupConfig(ctx)
