@@ -1,8 +1,0 @@
-{
-  "code": 0,
-  "tools": {
-    "go": null,
-    "gcc": null
-  },
-  "race_detector_executed": false
-}

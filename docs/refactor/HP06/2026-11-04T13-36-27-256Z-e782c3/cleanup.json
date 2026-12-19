@@ -1,9 +1,0 @@
-{
-  "cleaned": true,
-  "stopped_by_user": true,
-  "restored_current": true,
-  "performance_started": false,
-  "database_restored": false,
-  "journal_restored": false,
-  "errors": []
-}

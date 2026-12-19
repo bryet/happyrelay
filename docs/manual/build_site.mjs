@@ -1,9 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url);
 const MANUAL_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.join(MANUAL_ROOT, "site");
 const SHOTS_SRC = path.join(MANUAL_ROOT, "assets", "screenshots");
@@ -13,143 +11,23 @@ const ASSETS_DST = path.join(SITE_ROOT, "assets");
 const DOC_PAGES = [
   {
     "lang": "zh",
-    "src": "README.md",
+    "src": "../MANUAL_DEPLOYMENT.md",
     "out": "index.html",
     "altOut": "en/index.html",
     "group": "manual",
     "groupLabel": "使用手册",
-    "shortTitle": "使用手册",
+    "shortTitle": "手动部署指南",
     "order": 0
   },
   {
-    "lang": "zh",
-    "src": "user/01-account-and-overview.md",
-    "out": "user/01-account-and-overview.html",
-    "altOut": "en/user/01-account-and-overview.html",
-    "group": "manual",
-    "groupLabel": "使用手册",
-    "shortTitle": "账号、概览与个人资料",
-    "order": 2
-  },
-  {
-    "lang": "zh",
-    "src": "user/02-forward-rules.md",
-    "out": "user/02-forward-rules.html",
-    "altOut": "en/user/02-forward-rules.html",
-    "group": "manual",
-    "groupLabel": "使用手册",
-    "shortTitle": "转发规则",
-    "order": 3
-  },
-  {
-    "lang": "zh",
-    "src": "user/03-single-tunnel-and-tools.md",
-    "out": "user/03-single-tunnel-and-tools.html",
-    "altOut": "en/user/03-single-tunnel-and-tools.html",
-    "group": "manual",
-    "groupLabel": "使用手册",
-    "shortTitle": "单端隧道与探针",
-    "order": 4
-  },
-  {
-    "lang": "zh",
-    "src": "admin/02-device-groups-and-json.md",
-    "out": "admin/02-device-groups-and-json.html",
-    "altOut": "en/admin/02-device-groups-and-json.html",
-    "group": "manual",
-    "groupLabel": "使用手册",
-    "shortTitle": "节点管理与技术 ACL",
-    "order": 6
-  },
-  {
-    "lang": "zh",
-    "src": "admin/03-node-deployment-and-ops.md",
-    "out": "admin/03-node-deployment-and-ops.html",
-    "altOut": "en/admin/03-node-deployment-and-ops.html",
-    "group": "manual",
-    "groupLabel": "使用手册",
-    "shortTitle": "节点部署与维护",
-    "order": 7
-  },
-  {
-    "lang": "zh",
-    "src": "admin/04-deployment-config.md",
-    "out": "admin/04-deployment-config.html",
-    "altOut": "en/admin/04-deployment-config.html",
-    "group": "manual",
-    "groupLabel": "使用手册",
-    "shortTitle": "部署配置与升级",
-    "order": 8
-  },
-  {
     "lang": "en",
-    "src": "en/README.md",
+    "src": "../MANUAL_DEPLOYMENT.md",
     "out": "en/index.html",
     "altOut": "index.html",
     "group": "manual",
     "groupLabel": "User Guide",
-    "shortTitle": "User Guide",
+    "shortTitle": "Manual Deployment",
     "order": 0
-  },
-  {
-    "lang": "en",
-    "src": "en/user/01-account-and-overview.md",
-    "out": "en/user/01-account-and-overview.html",
-    "altOut": "user/01-account-and-overview.html",
-    "group": "manual",
-    "groupLabel": "User Guide",
-    "shortTitle": "Account and Overview",
-    "order": 2
-  },
-  {
-    "lang": "en",
-    "src": "en/user/02-forward-rules.md",
-    "out": "en/user/02-forward-rules.html",
-    "altOut": "user/02-forward-rules.html",
-    "group": "manual",
-    "groupLabel": "User Guide",
-    "shortTitle": "Forward Rules",
-    "order": 3
-  },
-  {
-    "lang": "en",
-    "src": "en/user/03-single-tunnel-and-tools.md",
-    "out": "en/user/03-single-tunnel-and-tools.html",
-    "altOut": "user/03-single-tunnel-and-tools.html",
-    "group": "manual",
-    "groupLabel": "User Guide",
-    "shortTitle": "Single Tunnels and Probes",
-    "order": 4
-  },
-  {
-    "lang": "en",
-    "src": "en/admin/02-device-groups-and-json.md",
-    "out": "en/admin/02-device-groups-and-json.html",
-    "altOut": "admin/02-device-groups-and-json.html",
-    "group": "manual",
-    "groupLabel": "User Guide",
-    "shortTitle": "Node Management and Technical ACL",
-    "order": 6
-  },
-  {
-    "lang": "en",
-    "src": "en/admin/03-node-deployment-and-ops.md",
-    "out": "en/admin/03-node-deployment-and-ops.html",
-    "altOut": "admin/03-node-deployment-and-ops.html",
-    "group": "manual",
-    "groupLabel": "User Guide",
-    "shortTitle": "Node Deployment and Operations",
-    "order": 7
-  },
-  {
-    "lang": "en",
-    "src": "en/admin/04-deployment-config.md",
-    "out": "en/admin/04-deployment-config.html",
-    "altOut": "admin/04-deployment-config.html",
-    "group": "manual",
-    "groupLabel": "User Guide",
-    "shortTitle": "Deployment Configuration and Upgrades",
-    "order": 8
   }
 ];
 
@@ -651,82 +529,6 @@ function parseMarkdown(mdText, srcFilePath, currentOut, mermaidSvgs, lang = "zh"
 
   const htmlBody = parseBlocks(0);
   return { htmlBody, toc, title: pageTitle };
-}
-
-async function preRenderMermaid(diagrams) {
-  const result = new Map();
-  if (diagrams.length === 0) return result;
-  let puppeteer;
-  try {
-    puppeteer = require(path.resolve(MANUAL_ROOT,"../../frontend/node_modules/puppeteer-core"));
-  } catch {
-    console.log("puppeteer-core not found; skipping Mermaid pre-render.");
-    return result;
-  }
-
-  const chromePath = fs.existsSync(
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-  )
-    ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-    : "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-
-  let browser;
-  try {
-    browser = await puppeteer.launch({
-      executablePath: chromePath,
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    });
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 2 });
-    const html = `<!doctype html><html><head><meta charset="utf-8" />
-    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-    </head><body style="background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;">
-    <div id="stage"></div>
-    <script>
-      window.renderAll = async (items) => {
-        if (!window.mermaid) return { error: 'no mermaid' };
-        window.mermaid.initialize({
-          startOnLoad: false,
-          theme: 'dark',
-          themeVariables: {
-            background: 'transparent',
-            primaryColor: '#1e3a8a',
-            primaryTextColor: '#f8fafc',
-            primaryBorderColor: '#60a5fa',
-            lineColor: '#94a3b8',
-            secondaryColor: '#1e293b',
-            tertiaryColor: '#0f172a',
-            fontFamily: "system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif"
-          }
-        });
-        const out = {};
-        for (let idx = 0; idx < items.length; idx++) {
-          const { svg } = await window.mermaid.render('mmd-' + idx, items[idx]);
-          out[idx] = svg;
-        }
-        return out;
-      };
-    </script></body></html>`;
-    await page.setContent(html, { waitUntil: "networkidle0", timeout: 15000 });
-    const rendered = await page.evaluate(
-      (items) => window.renderAll(items),
-      diagrams
-    );
-    if (rendered && !rendered.error) {
-      diagrams.forEach((src, idx) => {
-        if (rendered[idx]) result.set(src, rendered[idx]);
-      });
-      console.log(`Pre-rendered ${result.size}/${diagrams.length} Mermaid SVGs.`);
-    } else {
-      console.log("Mermaid CDN unavailable during build; using fallback.");
-    }
-  } catch (err) {
-    console.log("Mermaid pre-render skipped:", err.message);
-  } finally {
-    if (browser) await browser.close();
-  }
-  return result;
 }
 
 function buildSidebar(currentOut, lang = "zh") {
@@ -1720,13 +1522,6 @@ async function main() {
   fs.mkdirSync(path.join(SITE_ROOT, "en", "user"), { recursive: true });
   fs.mkdirSync(path.join(SITE_ROOT, "en", "admin"), { recursive: true });
 
-  // Keep previous handbook bookmarks pointing at the unified guide.
-  for (const directory of ["user", "admin", "en/user", "en/admin"]) {
-    const title = directory.startsWith("en/") ? "User Guide" : "使用手册";
-    fs.writeFileSync(path.join(SITE_ROOT, directory, "index.html"),
-      `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../"><title>${title}</title></head><body><a href="../">${title}</a></body></html>`, "utf8");
-  }
-
   // Copy screenshots
   for (const file of fs.existsSync(SHOTS_SRC) ? fs.readdirSync(SHOTS_SRC) : []) {
     if (file.endsWith(".png") || file.endsWith(".jpg")) {
@@ -1747,7 +1542,7 @@ async function main() {
     }
   }
 
-  const mermaidSvgs = await preRenderMermaid(mermaidBlocks);
+  const mermaidSvgs = new Map();
 
   const searchIndexZh = [];
   const searchIndexEn = [];

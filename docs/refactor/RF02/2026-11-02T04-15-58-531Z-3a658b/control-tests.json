@@ -1,4 +1,0 @@
-{
-  "passed": true,
-  "scope": "real control loop, latest ACK, pause barriers, bounded mailbox, cancellation and invalid snapshot"
-}

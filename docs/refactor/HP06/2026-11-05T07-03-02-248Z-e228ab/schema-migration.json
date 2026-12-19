@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "added_order_columns": [],
-  "verified_binding_columns": [
-    "payment_gateway",
-    "payment_p_id",
-    "payment_amount"
-  ]
-}
