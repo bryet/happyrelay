@@ -5,6 +5,7 @@ import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Me
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
 import { nodeType, nodeTypeLabel, nodeTypes } from './NodeTypes'
+import { loadMasterCA, nodeInstallCommand, nodeOfflineCommand } from './NodeDeployment'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
 const name: Field = { key: 'name', label: '名称', required: true }
@@ -30,6 +31,8 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const [dist, setDist] = useState<Row>({})
   const [showConfig, setShowConfig] = useState(false)
   const [privateTransport, setPrivateTransport] = useState(false)
+  const [ca, setCA] = useState<{ loading: boolean; fingerprint?: string | null; error?: string }>({ loading: true })
+  const [caAttempt, setCAAttempt] = useState(0)
   const token = string(row.token)
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
@@ -40,6 +43,14 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
       .catch(() => { /* The default installer remains available. */ })
     return () => controller.abort()
   }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    setCA({ loading: true })
+    loadMasterCA(location.origin, controller.signal)
+      .then(fingerprint => { if (!controller.signal.aborted) setCA({ loading: false, fingerprint }) })
+      .catch(error => { if (!controller.signal.aborted) setCA({ loading: false, error: errorText(error) }) })
+    return () => controller.abort()
+  }, [caAttempt])
   const allowTargets = string(row.allow_targets).trim()
   const args = [
     ...(row.type === 'DeviceGroupType_Inbound' ? ['--inbound'] : ['-o']),
@@ -49,11 +60,9 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   ].join(' ')
   const script = downloadURL(dist.clientScript) ?? new URL('/download/happyrelay-install.sh', location.origin)
   const overseas = downloadURL(dist.clientScriptOverseas)
-  const command = (url: URL) => {
-    const protocol = url.protocol === 'https:' ? '=https' : '=http'
-    const tls = url.protocol === 'https:' ? ' --tlsv1.2' : ''
-    return `(mkdir -p /opt/happyrelay && installer=$(mktemp /opt/happyrelay/.node-installer.XXXXXXXX) && trap 'rm -f "$installer"' EXIT && curl --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls} --fail --location --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$installer" && bash "$installer" ${args})`
-  }
+  const master = new URL(location.origin)
+  const command = (url: URL) => nodeInstallCommand(url, args, master, ca.fingerprint)
+  const commandsReady = !ca.loading && !ca.error
   const downloads = Object.entries(object(dist.offlinePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
@@ -68,14 +77,17 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         允许私网 HTTP 安装（仅限已建立信任的节点）
       </label>}
       <p className="muted">安装脚本会自动获取公钥和节点签名并完成验证，无需手动下载。</p>
-      <CopyText label="在线安装命令" value={command(script)} multiline />
-      {overseas && overseas.href !== script.href && <CopyText label="海外线路安装命令" value={command(overseas)} multiline />}
+      {ca.loading && <p className="muted">正在检查主控证书…</p>}
+      {ca.error && <div role="alert"><p>{ca.error}</p><button className="button" onClick={() => setCAAttempt(value => value + 1)}>重新获取证书</button></div>}
+      {ca.fingerprint && <p className="muted">已识别主控自签证书，部署命令会自动下载并校验证书，无需手动复制。</p>}
+      {commandsReady && <CopyText label="在线安装命令" value={command(script)} multiline />}
+      {commandsReady && overseas && overseas.href !== script.href && <CopyText label="海外线路安装命令" value={command(overseas)} multiline />}
       {downloads.length > 0 && <>
         <h3>离线下载</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
         {hasOfflineArchive && <>
           <p className="muted">将对应架构的离线包上传到节点并重命名为 offline.tar.gz，在同一目录执行安装命令。</p>
-          <CopyText label="离线安装命令" value={'(mkdir -p /opt/happyrelay && work_dir=$(mktemp -d /opt/happyrelay/.node-offline.XXXXXXXX) && trap \'rm -rf "$work_dir"\' EXIT && tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$work_dir" && bash "$work_dir/offline.sh" ' + args + ')'} multiline />
+          {commandsReady && <CopyText label="离线安装命令" value={nodeOfflineCommand(args, master, ca.fingerprint)} multiline />}
         </>}
       </>}
       <div><button className="button" type="button" aria-expanded={showConfig} onClick={() => setShowConfig(value => !value)}>

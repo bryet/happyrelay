@@ -11,8 +11,8 @@ Verifies:
   3. RSA-4096 signing key generation + amd64/arm64 signed node binaries & offline tarballs
   4. happyrelay CLI: status, pubkey, backup, reset-pass (with live login verification)
   5. happyrelay cert: status (IP SAN + expiry), http <-> self-signed live toggle
-  6. Real Node installation via happyrelay-install.sh --ca-cert (strict TLS without -k,
-     OS CA trust store import, RSA-4096 signature verify, WSS online connection is_online=true)
+  6. Real Node installation with automatic fingerprint-pinned CA bootstrap,
+     strict executable-download TLS, RSA-4096 verification and WSS online connection
   7. In-place upgrade via install.sh --tarball (preserves sentinel DB user, password, and RSA signing key)
   8. Full cleanup restoring the host to its pre-test state
 """
@@ -23,6 +23,7 @@ import io
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import socket
 import ssl
@@ -121,6 +122,17 @@ shutil.copyfile(pathlib.Path({str(fixture)!r}) / asset, args[args.index('-o') + 
             "HAPPYRELAY_REPO": "bryet/happyrelay", "GH_PROXY": "", "HAPPYRELAY_VERSION": ""}
 
 
+def node_bootstrap_command(host_ip, port, token):
+    source = (REPO_ROOT / "scripts/release/cert.sh").read_text()
+    helper = "print_self_signed_node_command() {" + source.split("print_self_signed_node_command() {", 1)[1].split("\ncmd_self_signed() {", 1)[0]
+    output = subprocess.check_output([
+        "bash", "-c", "set -euo pipefail\n" + helper +
+        f"\nprint_self_signed_node_command {shlex.quote(host_ip)} {port}",
+    ], text=True, env={**os.environ, "MASTER_CA": "/opt/happyrelay/master/certs/master-ca.crt", "ROOT_DIR": "/opt/happyrelay"})
+    command = next(line.strip() for line in output.splitlines() if line.strip().startswith("(mkdir"))
+    return command.replace("'TOKEN'", shlex.quote(token))
+
+
 def cleanup():
     subprocess.run(
         "systemctl stop happyrelay-node happyrelay-master 2>/dev/null || true; "
@@ -215,7 +227,7 @@ def main():
         run(["happyrelay", "reset-pass", "NewRelPass_2026!"])
         time.sleep(2.0)
 
-        ctx = ssl.create_default_context(cafile="/opt/happyrelay/node/certs/master-ca.crt")
+        ctx = ssl.create_default_context(cafile="/opt/happyrelay/master/certs/master-ca.crt")
         req_login = urllib.request.Request(
             f"https://{host_ip}:{port}/api/v1/auth/login",
             json.dumps({"username": "admin", "password": "NewRelPass_2026!"}).encode(),
@@ -235,16 +247,12 @@ def main():
         node_token = dgs[0]["token"]
         print("[PASS] 3. happyrelay CLI status/pubkey/backup/reset-pass & strict TLS API login", flush=True)
 
-        # 4. Real Node installation via happyrelay-install.sh --ca-cert (strict TLS, NO -k!)
-        run([
-            "bash", "-c",
-            f"NET_MODE=1 bash <(curl --cacert /opt/happyrelay/node/certs/master-ca.crt -fLSs 'https://{host_ip}:{port}/download/happyrelay-install.sh') "
-            f"--ca-cert /opt/happyrelay/node/certs/master-ca.crt -t '{node_token}' -u 'https://{host_ip}:{port}'",
-        ])
+        # 4. No preinstalled Node CA: download the pinned CA, then use strict TLS.
+        run(["bash", "-c", node_bootstrap_command(host_ip, port, node_token)])
         dl = time.time() + 25
         while time.time() < dl:
             res = subprocess.run(
-                ["curl", "-fsS", f"https://{host_ip}:{port}/api/v1/client/config_v2?token={node_token}"],
+                ["curl", "--cacert", "/opt/happyrelay/node/certs/node-ca-bundle.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/client/config_v2?token={node_token}"],
                 capture_output=True, text=True,
             )
             if res.returncode == 0 and '"is_online": true' in res.stdout:
@@ -252,14 +260,14 @@ def main():
             time.sleep(1.0)
         else:
             raise AssertionError("Node failed to connect online over strict self-signed IP TLS")
-        print("[PASS] 4. Node installed via --ca-cert (zero -k) & connected online over strict WSS", flush=True)
+        print("[PASS] 4. Node CA bootstrapped with fingerprint pinning; strict downloads & WSS connection", flush=True)
 
         # 5. happyrelay cert http <-> self-signed live toggle
         subprocess.run(["systemctl", "stop", "happyrelay-node"], check=False)
         run(["happyrelay", "cert", "http", str(port)])
         run(["curl", "-fsS", f"http://127.0.0.1:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
         run(["happyrelay", "cert", "self-signed", host_ip, str(port)])
-        run(["curl", "--cacert", "/opt/happyrelay/node/certs/master-ca.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
+        run(["curl", "--cacert", "/opt/happyrelay/master/certs/master-ca.crt", "-fsS", f"https://{host_ip}:{port}/api/v1/system/info"], stdout=subprocess.DEVNULL)
         print("[PASS] 5. happyrelay cert http <-> self-signed toggle", flush=True)
 
         # 6. In-place upgrade preserving sentinel user, reset password, and RSA-4096 signing key
@@ -267,7 +275,7 @@ def main():
         assert pathlib.Path("/opt/happyrelay/master/VERSION").read_text().strip() == "v1.0.1-e2e"
         key_sha_2 = subprocess.check_output(["sha256sum", "/opt/happyrelay/master/keys/release-signing.key"], text=True).split()[0]
         assert key_sha_1 == key_sha_2, "Signing private key changed during in-place upgrade!"
-        ctx2 = ssl.create_default_context(cafile="/opt/happyrelay/node/certs/master-ca.crt")
+        ctx2 = ssl.create_default_context(cafile="/opt/happyrelay/master/certs/master-ca.crt")
         tok2 = json.load(urllib.request.urlopen(urllib.request.Request(
             f"https://{host_ip}:{port}/api/v1/auth/login",
             json.dumps({"username": "admin", "password": "NewRelPass_2026!"}).encode(),

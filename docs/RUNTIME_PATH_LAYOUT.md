@@ -24,6 +24,8 @@ systemd、系统命令 PATH 和 sysctl 的注册入口仍由操作系统管理�
 
 主控安装器先验证主控发布包及分发脚本，部署并启动主控，通过健康检查后，从同版本 GitHub Release 下载两个架构的节点程序。默认分发目录为 `/opt/happyrelay/master/public/download`，两份程序均通过 SHA-256/ELF 架构校验后才签名并发布，由主控提供 `/download` 路由。主控发布包不携带节点程序；本地 `--tarball` 安装也需要访问对应 Release。节点安装器保留当前 journal，变更显式目录需使用 `node traffic-migrate`，失败恢复保留最新确认状态。
 
+自签 HTTPS 的节点部署命令自动获取主控 CA，先验证由控制台提供的 SHA-256 指纹，再进行严格 TLS 下载；安装器将持久信任包存放在 `/opt/happyrelay/node/certs/node-ca-bundle.crt`，并通过 `SSL_CERT_FILE` 提供给节点进程。临时证书与脚本在 `/opt/happyrelay/.node-bootstrap.*` 中暂存，命令结束即清理，无需事先准备节点 CA 文件。
+
 主控卸载操作仅处理主控组件，保留节点目录；主控备份与签名材料仍按卸载命令的说明保留。彻底清空全部数据须另行明确要求。
 
 2026-12-18 22:01 UTC 的本机部署使用更名前的 `/opt/hyperrelay` 布局，尚未因本次源码更名重新部署。原始运行记录见 [本机部署记录](LOCAL_HTTPS_DEPLOYMENT.md)。

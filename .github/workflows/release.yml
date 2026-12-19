@@ -69,6 +69,7 @@ jobs:
           node docs/manual/build_site.mjs
           node frontend/tests/noncommercial_static.mjs
           node scripts/tests/node_distribution_test.js
+          node frontend/tests/node_deployment.mjs
           python3 scripts/tests/master_node_release_test.py
 
       - name: Cross-compile static Linux binaries (amd64 & arm64)

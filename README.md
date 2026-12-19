@@ -143,7 +143,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/instal
 bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh) \
   --tls-mode ip-acme --port 18888 --yes
 
-# 非交互：生成带 IP SAN 的自签证书（无需 80 端口，节点安装传 --ca-cert /opt/happyrelay/node/certs/master-ca.crt 自动导入信任根）
+# 非交互：生成带 IP SAN 的自签证书（无需 80 端口，节点部署命令自动下载并校验证书）
 bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh) \
   --tls-mode self-signed --port 18888 --yes
 ```

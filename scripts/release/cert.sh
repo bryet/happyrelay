@@ -413,6 +413,15 @@ cmd_ip_acme() {
     print_cert_info "$TLS_CERT"
 }
 
+print_self_signed_node_command() {
+    local ip="$1" port="$2" fingerprint
+    fingerprint=$(sha256sum "$MASTER_CA" | awk '{print $1}')
+    cat << EOF
+  从节点管理复制部署命令，或使用以下命令（替换 TOKEN；隧道出口及单端隧道附加 -o）：
+  (mkdir -p ${ROOT_DIR} && work_dir=\$(mktemp -d ${ROOT_DIR}/.node-bootstrap.XXXXXXXX) && trap 'rm -rf "\$work_dir"' EXIT && curl --insecure --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error --connect-timeout 10 --max-time 120 'https://${ip}:${port}/download/master-ca.crt' -o "\$work_dir/master-ca.crt" && { printf '%s  %s\n' '${fingerprint}' "\$work_dir/master-ca.crt" | sha256sum --check --status || { printf '%s\n' '主控证书指纹不匹配，安装已停止' >&2; exit 1; }; } && openssl x509 -in "\$work_dir/master-ca.crt" -noout >/dev/null && curl --cacert "\$work_dir/master-ca.crt" --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error --connect-timeout 10 --max-time 120 'https://${ip}:${port}/download/happyrelay-install.sh' -o "\$work_dir/installer.sh" && bash "\$work_dir/installer.sh" --ca-cert "\$work_dir/master-ca.crt" -t 'TOKEN' -u 'https://${ip}:${port}')
+EOF
+}
+
 cmd_self_signed() {
     require_root
     local ip="${1:-}"
@@ -486,12 +495,8 @@ EOF
     log_ok "IP 自签 HTTPS 证书已生效: https://${ip}:${port}/console/"
     print_cert_info "$TLS_CERT"
     echo ""
-    echo -e "${YELLOW}>>> 节点接入自签主控说明（确保节点严格校验 TLS 且不跳过校验）：${NC}"
-    echo "  1. 将主控的两个只读公钥/证书文件复制到节点机器 /opt/happyrelay/node/ 对应目录："
-    echo "     - ${APP_DIR}/keys/release-signing.pub  (节点签名公钥)"
-    echo "     - ${MASTER_CA}          (主控自签根证书)"
-    echo "  2. 在节点机器执行一键安装命令时附加 --ca-cert /opt/happyrelay/node/certs/master-ca.crt（首次拉脚本也加 --cacert）："
-    echo -e "     ${CYAN}bash <(curl --cacert /opt/happyrelay/node/certs/master-ca.crt -fLSs 'https://${ip}:${port}/download/happyrelay-install.sh') --ca-cert /opt/happyrelay/node/certs/master-ca.crt -t <TOKEN> -u 'https://${ip}:${port}'${NC}"
+    echo -e "${YELLOW}>>> 节点接入自签主控（自动下载并校验证书，无需手动复制证书或签名公钥）：${NC}"
+    print_self_signed_node_command "$ip" "$port"
 }
 
 cmd_renew() {

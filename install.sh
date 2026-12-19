@@ -640,7 +640,7 @@ EOF
         if [ "$effective_tls" = "http" ]; then
             echo -e "  ${YELLOW}提示: 当前为纯 HTTP，接入节点若未前置 HTTPS 反代需加 --trust-private-network；随时可运行 happyrelay cert 启用 HTTPS。${NC}"
         elif [ "$effective_tls" = "self-signed" ]; then
-            echo -e "  ${YELLOW}提示: 自签根证书位于 ${APP_DIR}/certs/master-ca.crt，节点安装请附带 --ca-cert /opt/happyrelay/node/certs/master-ca.crt。${NC}"
+            echo -e "  ${YELLOW}提示: 从节点管理复制部署命令，会自动下载并校验主控自签证书，无需手动准备 CA 文件。${NC}"
         fi
     fi
     echo -e "  节点签名公钥: ${PUB_DIR}/release-signing.pub"
