@@ -61,9 +61,10 @@
       </div>
       <article class="doc-article">
         <h1 id="节点管理与技术-acl">节点管理与技术 ACL<a class="anchor-link" href="#节点管理与技术-acl" aria-label="本节链接">#</a></h1>
-<p>在 <code>/admin/device_group</code> 添加隧道入口、隧道出口和单端隧道节点。使用三种类型按钮筛选节点，添加时默认选中当前类型。维护连接地址、令牌、端口范围、协议、排序、备用出口及允许的入口/出口。</p>
+<p>节点管理中的节点类型只提供“隧道入口”“隧道出口”；单端隧道在左侧独立页面管理。</p>
+<p>在 <code>/admin/device_group</code> 添加隧道入口、隧道出口节点。使用两种类型按钮筛选，添加时默认选中当前类型。维护连接地址、令牌、端口范围、协议和排序。单端隧道的创建、编辑和部署均在左侧“单端隧道”页面进行。</p>
 <p><code>access_mode: shared</code> 允许已认证用户；<code>restricted</code> 仅允许 <code>allowed_user_ids</code> 中的 UID，使用逗号分隔。受限模式空列表拒绝所有普通用户，管理员可维护设备。UID 可通过本地维护工具核对。单端隧道仍强制所有权。</p>
-<p>节点类型、隐藏状态、拓扑策略、目标授权和备用路径均参与校验。变更后检查下发状态并验证实际转发，不能只检查页面可见性。JSON 配置需有效且满足全局准入预算。</p>
+<p>节点类型、隐藏状态、拓扑策略和目标授权均参与校验。变更后检查下发状态并验证实际转发，不能只检查页面可见性。JSON 配置需有效且满足全局准入预算。</p>
 <p>原设备组访问限制必须先通过离线迁移展开成 UID ACL。不要在迁移前删除旧身份映射。</p>
       </article>
       <nav class="doc-pager" aria-label="章节翻页">
@@ -89,7 +90,7 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="全站搜索">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="输入关键字，如 备用设备组、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="输入关键字，如 连接端口、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">

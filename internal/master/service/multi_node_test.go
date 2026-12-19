@@ -24,9 +24,11 @@ func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) 
 	inKey2 := tunnel.NewIdentity().PublicKey()
 	outKey1 := tunnel.NewIdentity().PublicKey()
 	outKey2 := tunnel.NewIdentity().PublicKey()
-	fbKey := tunnel.NewIdentity().PublicKey()
 
-	groups := []model.DeviceGroup{model.DeviceGroup{ID: 10, Type: model.DGTypeInbound, Token: "tok-in", PortRange: "10000-20000", DownSec: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 20, Type: model.DGTypeOutboundBySite, Token: "tok-out", FallbackGroup: 30, Config: `{"protocol":"tls_simple"}`, DownSec: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 30, Type: model.DGTypeOutboundBySite, Token: "tok-fb", Config: `{"protocol":"tls_simple"}`, DownSec: 30, AccessMode: "shared"}}
+	groups := []model.DeviceGroup{
+		{ID: 10, Type: model.DGTypeInbound, Token: "tok-in", PortRange: "10000-20000", DownSec: 30, AccessMode: "shared"},
+		{ID: 20, Type: model.DGTypeOutboundBySite, Token: "tok-out", Config: `{"protocol":"tls_simple"}`, DownSec: 30, AccessMode: "shared"},
+	}
 	users := []model.User{model.User{ID: 1, Username: "alice"}}
 	rules := []model.ForwardRule{{
 		ID: 101, UID: 1, Name: "multi-out-rule", ListenPort: 12000,
@@ -54,15 +56,6 @@ func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) 
 				Online: true, LastSeen: now, ProbeIP: netip.MustParseAddr("198.51.100.2"), TunnelPort: 28889,
 				BootID: "boot-out-2", SecurityVersion: 1, TunnelPublicKey: outKey2,
 				OutboundVersion: 1, Outbound: protocol.OutboundStatus{Generation: 2, Fingerprint: fp},
-				Weight: 1,
-			},
-		},
-		"tok-fb": {
-			{
-				InstanceID: "fb1111111111", InstanceKey: "tok-fb#fb1111111111",
-				Online: true, LastSeen: now, ProbeIP: netip.MustParseAddr("198.51.100.9"), TunnelPort: 28890,
-				BootID: "boot-fb-1", SecurityVersion: 1, TunnelPublicKey: fbKey,
-				OutboundVersion: 1, Outbound: protocol.OutboundStatus{Generation: 1, Fingerprint: fp},
 				Weight: 1,
 			},
 		},
@@ -98,7 +91,7 @@ func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) 
 		}
 	}
 
-	// 3. Draining ONLY out-1 (weight=0) keeps traffic on out-2 without triggering fallback_group
+	// 3. Draining ONLY out-1 (weight=0) keeps traffic on out-2 within the selected egress group
 	nodes["tok-out"][0].Weight = 0
 	nodes["tok-out"][0].Disabled = true
 	planDrain1, err := compileRulePlanForNodes(snap, 10, "tok-in#in1111111111", nodes, startedAt, now)
@@ -115,27 +108,15 @@ func TestMultiNode_InboundAndOutboundWeightedCompilationAndGrants(t *testing.T) 
 		t.Fatalf("healthy out-2 should still have 2 grants, got %d", len(g2))
 	}
 
-	// 4. Draining BOTH out-1 and out-2 triggers fallback_group (fb-1)
+	// All instances unavailable: report failure rather than route to another group.
 	nodes["tok-out"][1].Weight = 0
 	nodes["tok-out"][1].Disabled = true
-	planFB, err := compileRulePlanForNodes(snap, 10, "tok-in#in1111111111", nodes, startedAt, now)
+	planPaused, err := compileRulePlanForNodes(snap, 10, "tok-in#in1111111111", nodes, startedAt, now)
 	if err != nil {
-		t.Fatalf("compileRulePlanForNodes fallback failed: %v", err)
+		t.Fatalf("compileRulePlanForNodes unavailable egress failed: %v", err)
 	}
-	if len(planFB.rules[0].TunnelBackends) != 1 || planFB.rules[0].TunnelBackends[0].Addr != "198.51.100.9:28890" || planFB.rules[0].Paused {
-		t.Fatalf("expected fallback backend fb-1, got %+v", planFB.rules[0])
-	}
-
-	// 5. Without fallback_group, draining all outbound instances pauses the rule
-	groupsNoFB := append([]model.DeviceGroup(nil), groups...)
-	groupsNoFB[1].FallbackGroup = 0
-	snapNoFB := indexPlanSnapshot(rules, groupsNoFB, users)
-	planPaused, err := compileRulePlanForNodes(snapNoFB, 10, "tok-in#in1111111111", nodes, startedAt, now)
-	if err != nil {
-		t.Fatalf("compileRulePlanForNodes no-fb failed: %v", err)
-	}
-	if !planPaused.rules[0].Paused || planPaused.rules[0].RouteError != "egress disabled by weight" {
-		t.Fatalf("expected paused rule when all outbounds weight=0, got %+v", planPaused.rules[0])
+	if !planPaused.rules[0].Paused || planPaused.rules[0].RouteError != "egress disabled by weight" || len(planPaused.rules[0].TunnelBackends) != 0 {
+		t.Fatalf("expected unavailable rule when all selected instances have weight=0: %+v", planPaused.rules[0])
 	}
 }
 

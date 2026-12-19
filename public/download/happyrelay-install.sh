@@ -211,9 +211,11 @@ elif [[ -r "$CA_BUNDLE" ]]; then
 fi
 download() {
     command -v curl >/dev/null || fail '在线下载需要 curl'
+    [[ "$1" == "$DOWNLOAD_URL/"* ]] || fail '安装资源仅允许从指定主控下载'
     local protocol='=https'
     [[ "$URL" == https://* ]] || protocol='=http'
-    curl "${CURL_CA_ARGS[@]}" --proto "$protocol" --fail --silent --show-error \
+    curl --disable "${CURL_CA_ARGS[@]}" --proto "$protocol" --proto-redir "$protocol" \
+        --fail --location --max-redirs 0 --silent --show-error \
         --connect-timeout 10 --max-time 120 --retry 2 "$1" -o "$2"
 }
 

@@ -17,7 +17,7 @@ async function req(path, method = 'GET', body, token) {
 
 async function runStation19Test() {
   console.log('================================================================');
-  console.log('>>> [STATION 19] Outbound Proxy, Fallback & Docs Flow  <<<');
+  console.log('>>> [STATION 19] Outbound Proxy & Docs Flow  <<<');
   console.log('================================================================');
 
   const results = [];
@@ -67,14 +67,6 @@ async function runStation19Test() {
     }, adminToken)).json?.data;
     if (outSock?.id) cleanup.dgIds.push(outSock.id);
 
-    const outBackup = (await req('/api/v1/admin/devicegroup', 'PUT', {
-      name: `${tag}-out-bak`,
-      type: 'DeviceGroupType_OutboundBySite',
-      connect_host: '203.0.113.11',
-      config: { protocol: 'tls_simple' },
-    }, adminToken)).json?.data;
-    if (outBackup?.id) cleanup.dgIds.push(outBackup.id);
-
     const outHttp = (await req('/api/v1/admin/devicegroup', 'PUT', {
       name: `${tag}-out-http`,
       type: 'DeviceGroupType_OutboundBySite',
@@ -98,24 +90,7 @@ async function runStation19Test() {
       Boolean(outSock?.id) && !seenByUser.includes('s19-secret-password') && outSock.config.includes('server_ips'),
       `redacted=${!seenByUser.includes('s19-secret-password')}`);
 
-    // 4. fallback_group outbound-only auto-clear and unsupported node type rejection
-    await req(`/api/v1/admin/devicegroup/${outSock.id}`, 'POST', {
-      name: `${tag}-out-s5`,
-      type: 'DeviceGroupType_Inbound',
-      fallback_group: outBackup.id,
-      config: { direct_policy: 0 },
-    }, adminToken);
-    const afterConvert = (await req('/api/v1/admin/devicegroup', 'GET', undefined, adminToken)).json?.data?.find(d => d.id === outSock.id);
-    check('Fallback Auto-Clear Non-Outbound', 'POST /admin/devicegroup/:id', 'fallback_group=0', afterConvert?.fallback_group === 0, `fallback=${afterConvert?.fallback_group}`);
-
-    await req(`/api/v1/admin/devicegroup/${outSock.id}`, 'POST', {
-      name: `${tag}-out-s5`,
-      type: 'DeviceGroupType_OutboundBySite',
-      connect_host: '203.0.113.10',
-      fallback_group: outBackup.id,
-      config: { protocol: 'tls_simple', outbound_type: 'socks5', outbound_config: 'socks5://s19u:s19-secret-password@203.0.113.20:1080' },
-    }, adminToken);
-
+    // 4. Unsupported node types are rejected.
     for (const type of ['chain', 'agent']) {
       const rejected = await req('/api/v1/admin/devicegroup', 'PUT', { name: `${tag}-unsupported-${type}`, type }, adminToken);
       if (rejected.json?.data?.id) cleanup.dgIds.push(rejected.json.data.id);

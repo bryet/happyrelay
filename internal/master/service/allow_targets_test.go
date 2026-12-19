@@ -19,15 +19,16 @@ func TestComputeDeviceGroupAllowTargets(t *testing.T) {
 	db.Create(userB)
 
 	inDG := &model.DeviceGroup{Name: "In", Type: model.DGTypeInbound, Token: "tok-in", ConnectHost: "23.27.48.198", AccessMode: "shared"}
-	outFallback := &model.DeviceGroup{Name: "OutFallback", Type: model.DGTypeOutboundBySite, Token: "tok-fb", ConnectHost: "198.51.100.2", AccessMode: "shared"}
+	outOther := &model.DeviceGroup{Name: "OutOther", Type: model.DGTypeOutboundBySite, Token: "tok-other", ConnectHost: "198.51.100.2", AccessMode: "shared"}
 	db.Create(inDG)
-	db.Create(outFallback)
+	db.Create(outOther)
 
-	outSite := &model.DeviceGroup{Name: "OutSite", Type: model.DGTypeOutboundBySite, Token: "tok-out", ConnectHost: "61.15.36.73", FallbackGroup: int64(outFallback.ID), AccessMode: "shared"}
+	outSite := &model.DeviceGroup{Name: "OutSite", Type: model.DGTypeOutboundBySite, Token: "tok-out", ConnectHost: "61.15.36.73", AccessMode: "shared"}
 	outTunnel := &model.DeviceGroup{Name: "UserATunnel", Type: model.DGTypeOutboundByUser, UID: int64(userA.ID), Token: "tok-tun", ConnectHost: "203.0.113.10", AccessMode: "shared"}
 	db.Create(outSite)
 	db.Create(outTunnel)
-	// 1. User rule via site outbound: public IPv4 + IPv6 allowed; loopback, link-local, and private IP excluded.
+	// User rule targets include local services; link-local and private targets
+	// continue to follow their separate policy restrictions.
 	db.Create(&model.ForwardRule{
 		Name:           "user-site-rule",
 		UID:            int64(userA.ID),
@@ -75,11 +76,11 @@ func TestComputeDeviceGroupAllowTargets(t *testing.T) {
 		byID[item.ID] = item
 	}
 
-	if got := byID[outSite.ID].AllowTargets; got != "10.0.0.8/32@9000,2001:db8::1/128@8443,61.15.36.73/32@1445" {
+	if got := byID[outSite.ID].AllowTargets; got != "10.0.0.8/32@9000,127.0.0.1/32@1445,2001:db8::1/128@8443,61.15.36.73/32@1445" {
 		t.Fatalf("unexpected outSite allow_targets: %q", got)
 	}
-	if got := byID[outFallback.ID].AllowTargets; got != "10.0.0.8/32@9000,2001:db8::1/128@8443,61.15.36.73/32@1445" {
-		t.Fatalf("unexpected outFallback allow_targets: %q", got)
+	if got := byID[outOther.ID].AllowTargets; got != "" {
+		t.Fatalf("unselected egress received allow_targets: %q", got)
 	}
 	if got := byID[inDG.ID].AllowTargets; got != "23.27.48.198/32@7777" {
 		t.Fatalf("unexpected inDG allow_targets: %q", got)

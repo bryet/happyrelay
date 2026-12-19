@@ -153,15 +153,15 @@ func TestPlanSnapshotTextBudgetBeforeMaterialization(t *testing.T) {
 	}
 }
 
-func TestPlanBanAndFallbackUseCompilationClock(t *testing.T) {
+func TestPlanBanUsesCompilationClock(t *testing.T) {
 	now := time.Unix(1700000000, 0)
-	input := indexPlanSnapshot([]model.ForwardRule{{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"]}`}}, []model.DeviceGroup{model.DeviceGroup{ID: 10, Type: "in", Token: "in", AccessMode: "shared"}, model.DeviceGroup{ID: 20, Type: "out", Token: "out", FallbackGroup: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 30, Type: "out", Token: "backup", AccessMode: "shared"}}, []model.User{model.User{ID: 1, Banned: true}})
-	nodes := map[string]routeNode{"in": {Online: true, SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey()}, "out": {Online: true, LastSeen: now.Add(-time.Minute), SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey()}, "backup": {Online: true, LastSeen: now, SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey(), BootID: "backup"}}
+	input := indexPlanSnapshot([]model.ForwardRule{{ID: 1, UID: 1, ListenPort: 20000, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"]}`}}, []model.DeviceGroup{{ID: 10, Type: "in", Token: "in", AccessMode: "shared"}, {ID: 20, Type: "out", Token: "out", AccessMode: "shared"}}, []model.User{{ID: 1, Banned: true}})
+	nodes := map[string]routeNode{"in": {Online: true, SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey()}, "out": {Online: true, LastSeen: now.Add(-time.Minute), SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey()}}
 	p, err := compileRulePlan(input, 10, nodes, now.Add(-time.Hour), now)
 	if err != nil || !p.rules[0].Paused {
-		t.Fatal("expiry/fallback clock mismatch", err)
+		t.Fatal("ban/compilation clock mismatch", err)
 	}
-	if grants := compileTunnelPolicy(input, input.groups[30], nodes, now.Add(-time.Hour), now).Grants; len(grants) != 0 {
+	if grants := compileTunnelPolicy(input, input.groups[20], nodes, now.Add(-time.Hour), now).Grants; len(grants) != 0 {
 		t.Fatal("banned owner still authorized")
 	}
 }
@@ -267,32 +267,40 @@ func TestPlanRevokesExistingRouteAndTunnelGrantOnGroupChange(t *testing.T) {
 	}
 }
 
-func TestPlanWeightZeroUsesBackupOrPauses(t *testing.T) {
+func TestPlanWeightZeroNeverRoutesToUnselectedEgress(t *testing.T) {
 	now := time.Now()
-	groups := []model.DeviceGroup{model.DeviceGroup{ID: 10, Type: "in", Token: "traffic-in", AccessMode: "shared"}, model.DeviceGroup{ID: 20, Type: "out", Token: "traffic-out", FallbackGroup: 30, AccessMode: "shared"}, model.DeviceGroup{ID: 30, Type: "out", Token: "backup", AccessMode: "shared"}}
-	rules := []model.ForwardRule{{ID: 1, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"],"protocol":"all"}`}}
-	snapshot := indexPlanSnapshot(rules, groups, []model.User{model.User{ID: 1}})
+	groups := []model.DeviceGroup{{ID: 10, Type: "in", Token: "traffic-in", AccessMode: "shared"}, {ID: 20, Type: "out", Token: "traffic-out", AccessMode: "shared"}, {ID: 30, Type: "out", Token: "unrelated", AccessMode: "shared"}}
+	rules := []model.ForwardRule{{ID: 1, UID: 1, ListenPort: 20000, DeviceGroupIn: 10, DeviceGroupOut: 20, Config: `{"targets":["127.0.0.1:53"],"protocol":"all"}`}}
+	snapshot := indexPlanSnapshot(rules, groups, []model.User{{ID: 1}})
 	nodes := planTestNodes()
-	primary := nodes["traffic-out"]
-	primary.Disabled = true
-	nodes["traffic-out"] = primary
-	backup := routeNode{Online: true, LastSeen: now, RemoteIP: "127.0.0.1:28889", SecurityVersion: 1,
-		TunnelPublicKey: tunnel.NewIdentity().PublicKey(), BootID: "backup-boot"}
-	nodes["backup"] = backup
+	selected := nodes["traffic-out"]
+	selected.Disabled = true
+	nodes["traffic-out"] = selected
+	nodes["unrelated"] = routeNode{Online: true, LastSeen: now, RemoteIP: "127.0.0.1:28889", SecurityVersion: 1, TunnelPublicKey: tunnel.NewIdentity().PublicKey(), BootID: "unrelated-boot"}
 	plan, err := compileRulePlan(snapshot, 10, nodes, now.Add(-time.Minute), now)
-	if err != nil || plan.rules[0].Paused || plan.rules[0].TunnelEpoch != backup.BootID {
-		t.Fatalf("weight-zero primary did not select backup: %v, %+v", err, plan)
+	if err != nil || !plan.rules[0].Paused || len(plan.rules[0].TunnelBackends) != 0 || plan.rules[0].RouteError == "" {
+		t.Fatalf("unavailable selected egress did not fail: %v, %+v", err, plan)
 	}
-	if policy := compileTunnelPolicy(snapshot, groups[1], nodes, now.Add(-time.Minute), now); len(policy.Grants) != 0 {
-		t.Fatalf("weight-zero primary retained grants: %+v", policy.Grants)
+	for _, group := range groups[1:] {
+		if policy := compileTunnelPolicy(snapshot, group, nodes, now.Add(-time.Minute), now); len(policy.Grants) != 0 {
+			t.Fatalf("unavailable or unselected egress received grants: %+v", policy.Grants)
+		}
 	}
-	backup.Disabled = true
-	nodes["backup"] = backup
+	selected.Disabled = false
+	selected.Online = false
+	nodes["traffic-out"] = selected
 	plan, err = compileRulePlan(snapshot, 10, nodes, now.Add(-time.Minute), now)
-	if err != nil || !plan.rules[0].Paused || plan.rules[0].RouteError == "" {
-		t.Fatalf("both weight-zero outlets must pause the route: %v, %+v", err, plan)
+	if err != nil || len(plan.rules[0].TunnelBackends) != 0 || plan.rules[0].RouteError == "" {
+		t.Fatal("offline selected egress routed to another group", err)
+	}
+	selected.Online = true
+	nodes["traffic-out"] = selected
+	plan, err = compileRulePlan(snapshot, 10, nodes, now.Add(-time.Minute), now)
+	if err != nil || plan.rules[0].Paused || plan.rules[0].TunnelPeerKey != selected.TunnelPublicKey {
+		t.Fatal("selected egress did not resume after recovery", err)
 	}
 }
+
 func TestPlanAppliesUpdatedDevicePolicyToExistingRules(t *testing.T) {
 	direct := model.ForwardRule{ID: 1, UID: 1, DeviceGroupIn: 10, ListenPort: 19436}
 	relayed := model.ForwardRule{ID: 2, UID: 1, DeviceGroupIn: 10, DeviceGroupOut: 20, ListenPort: 19437}

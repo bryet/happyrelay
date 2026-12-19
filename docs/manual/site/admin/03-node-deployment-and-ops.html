@@ -63,6 +63,8 @@
         <h1 id="节点部署与维护">节点部署与维护<a class="anchor-link" href="#节点部署与维护" aria-label="本节链接">#</a></h1>
 <p>主控默认将节点分发文件存放在 <code>/opt/happyrelay/master/public/download/</code>，通过 <code>/download/</code> 提供下载。目录包含 <code>node_linux_amd64</code>、<code>node_linux_arm64</code>、对应的 <code>.sig</code>、<code>release-signing.pub</code> 和两种架构的离线包。主控安装脚本先部署并启动主控，通过健康检查后，从同版本 GitHub Release 下载两份节点程序，校验 SHA-256 和架构，再使用主控本机私钥签名并发布。下载或校验失败时脚本报错，保留原有节点分发文件。主控发布包不再携带节点程序；使用本地主控发布包也需要联网获取对应版本的节点文件。</p>
 <p>节点在线安装根据本机架构，从 <code>-u</code> 指定的主控下载 <code>/download/node_linux_&lt;arch&gt;</code> 和对应签名，不直接从 GitHub 获取节点二进制。首次安装的公钥也自动从主控 HTTPS 下载；程序经签名和 ELF 架构校验后安装到节点自己的 <code>bin/node</code>。</p>
+<p>节点在线安装所需的脚本、CA、签名公钥、节点程序及签名只从指定主控获取。在线脚本固定为主控 <code>/download/happyrelay-install.sh</code>，分发配置不能指定外站脚本，海外线路入口已移除。证书和脚本下载、安装器资源下载均拒绝重定向，并忽略本机 curl 配置文件；主控配置请求也拒绝重定向。节点不需要访问 GitHub 或软件仓库，缺少本机依赖时安装器提示错误，由管理员准备。</p>
+<p>节点管理页面只管理“隧道入口”和“隧道出口”。单端隧道通过左侧“单端隧道”页面创建、编辑和部署，节点管理不再重复提供其分类、列表或创建选项。</p>
 <p>节点程序位于 <code>/opt/happyrelay/node/bin/node</code>，环境配置位于 <code>/opt/happyrelay/node/config/node.env</code>；签名公钥、证书和日志分别位于节点的 <code>keys/</code>、<code>certs/</code>、<code>logs/</code>，与主控目录分开。</p>
 <p>从节点管理复制部署命令，确认 Master 地址、令牌、端口和协议。在线命令先下载脚本，下载成功后才执行；安装程序校验节点签名和 Linux amd64/arm64 架构。</p>
 <p>使用主控自签证书时，节点部署页面会读取主控证书并把 SHA-256 指纹写入命令。命令先自动下载证书，核对指纹后才用该证书下载和执行安装脚本；在线及离线安装均无需手动复制 CA 文件。安装器将证书加入 <code>/opt/happyrelay/node/certs/node-ca-bundle.crt</code>，供下载、WSS 回连及后续更新使用。指纹不符时停止安装，不下载或执行脚本；页面无法读取证书时暂不生成命令，点击“重新获取证书”重试。主控地址须与证书中的 IP 匹配；重新签发自签证书后需重新复制部署命令并更新节点信任配置。</p>
@@ -70,7 +72,7 @@
 <p>在线和离线包使用同一套安装程序。离线包已包含节点二进制及签名；首次安装的公钥仍由脚本自动从 HTTPS 主控取得，无需手动准备。已有可信公钥或显式公钥 SHA-256 的场景也可使用本地文件。不要将配置密钥与令牌公开。</p>
 <p>节点令牌和连接参数保存在 <code>/opt/happyrelay/node/config/node.env</code>，权限为 <code>0600</code>；systemd 服务引用该文件。升级保留 journal 目录、环境中的技术资源策略及原服务设置，安装失败时恢复原二进制和配置。</p>
 <p><code>--state-dir</code> 可指定持久目录。变更已有 journal 目录前，先停服并用 <code>node traffic-migrate</code> 显式迁移。默认 <code>--mode preserve</code> 保留宿主机网络策略；仅在明确需要时选择 <code>--mode 1</code>（Cubic）或 <code>--mode 2</code>（BBR）。</p>
-<p>Node 回连后检查心跳、硬件指标、配置计划回执和真实转发。支持多实例、备用出口及 mTLS；失联会撤销短期安全租约。令牌重置后旧节点须重新登记。</p>
+<p>Node 回连后检查心跳、硬件指标、配置计划回执和真实转发。支持多实例及 mTLS；失联会撤销短期安全租约。令牌重置后旧节点须重新登记。</p>
 <p>通过探针维护节点权重、断连、更新和受控终端。终端需要节点显式允许。审计日志从管理员设备组页面进入。备份接口和 <code>/metrics</code> 继续受鉴权保护。</p>
 <p>滚动升级期间，新 Node 对旧独立拨测请求返回明确拒绝。规则诊断仍可使用。保留 journal、流量收据、水位和 ACK，升级不得清空这些可靠性数据。</p>
       </article>
@@ -97,7 +99,7 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="全站搜索">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="输入关键字，如 备用设备组、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="输入关键字，如 连接端口、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">

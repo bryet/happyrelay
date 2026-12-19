@@ -47,7 +47,7 @@ func loadPlanSnapshot(db *gorm.DB) (*planSnapshot, error) {
 				return tx.Select("id,name,uid,paused,listen_port,device_group_in,device_group_out,config").Order("id ASC").Limit(maxPlanRules + 1).Find(&rules).Error
 			},
 			func() error {
-				return tx.Select("id,type,uid,token,connect_host,config,down_sec,fallback_group,access_mode,allowed_user_ids,allowed_in,allowed_out,port_range").Order("id ASC").Limit(maxPlanGroups + 1).Find(&groups).Error
+				return tx.Select("id,type,uid,token,connect_host,config,down_sec,access_mode,allowed_user_ids,allowed_in,allowed_out,port_range").Order("id ASC").Limit(maxPlanGroups + 1).Find(&groups).Error
 			},
 			func() error {
 				return tx.Select("id,admin,speed_limit,ip_limit,connection_limit,banned").Order("id ASC").Limit(maxPlanUsers + 1).Find(&users).Error
@@ -88,23 +88,6 @@ func (s *planSnapshot) ruleDeviceError(r model.ForwardRule) string {
 		return "listen port outside the current ingress range"
 	}
 	return ""
-}
-
-func (s *planSnapshot) fallbackAllowed(r model.ForwardRule, primary, fallback model.DeviceGroup) bool {
-	if !fallback.IsOutbound() || fallback.ID == primary.ID {
-		return false
-	}
-	if primary.IsSingleTunnel() && fallback.IsSingleTunnel() && fallback.UID != primary.UID {
-		return false
-	}
-	in := s.groups[uint(r.DeviceGroupIn)]
-	if r.UID > 0 {
-		user, exists := s.users[r.UID]
-		if !exists || checkForwardDeviceAccess(&user, r.UID, fallback, "出口") != nil {
-			return false
-		}
-	}
-	return checkDeviceGroupPolicy(in, fallback, r.DeviceGroupIn, int64(fallback.ID), true) == nil
 }
 
 func indexPlanSnapshot(rules []model.ForwardRule, groups []model.DeviceGroup, users []model.User) *planSnapshot {

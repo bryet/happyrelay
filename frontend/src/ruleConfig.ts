@@ -61,3 +61,18 @@ export function entryEndpoint(connectHost: string | undefined, port: number) {
   const host = entryHost(connectHost)
   return host && port > 0 ? `${host}:${port}` : ''
 }
+
+export function natMappingPort(rule?: Rule): number {
+  const config = rule ? ruleConfig(rule).config : {}
+  const port = Number(config.tunnel_public_port)
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : 0
+}
+
+export function natMappingPortChange(fields: FormData, previous: Record<string, unknown>, enabled: boolean) {
+  const text = enabled ? String(fields.get('tunnel_public_port') ?? '').trim() : ''
+  const port = text ? Number(text) : 0
+  if (!Number.isInteger(port) || port < 0 || port > 65535 || (text && port === 0)) {
+    throw new Error('连接端口须为 1 至 65535 的整数')
+  }
+  return port === Number(previous.tunnel_public_port ?? 0) ? {} : { tunnel_public_port: port }
+}

@@ -199,7 +199,7 @@ func (d *ruleReconciler) dispatchClose() {
 		d.closeQueue <- r
 	}
 }
-func (d *ruleReconciler) fallbackAllowed(item protocol.RuleItem, old *RunningRule) bool {
+func (d *ruleReconciler) canRestorePreviousRule(item protocol.RuleItem, old *RunningRule) bool {
 	if old == nil || old.item.UserID != item.UserID || old.parent != d.parent(item) {
 		return false
 	}
@@ -231,7 +231,7 @@ func (d *ruleReconciler) dispatchBuild(item protocol.RuleItem) {
 		}
 	}
 	old := d.previous[item.ID]
-	rollback := d.fallbackAllowed(item, old)
+	rollback := d.canRestorePreviousRule(item, old)
 	if rollback {
 		for _, p := range ruleListeners(old.item) {
 			found := false
@@ -357,7 +357,7 @@ func (d *ruleReconciler) handleBuilt(event ruleBuilt) {
 	if event.err != nil && job.revision != d.revision {
 		valid = false
 	}
-	if event.rollback && !d.fallbackAllowed(job.item, job.previous) {
+	if event.rollback && !d.canRestorePreviousRule(job.item, job.previous) {
 		valid = false
 	}
 	if !valid {

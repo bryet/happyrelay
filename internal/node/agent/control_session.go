@@ -303,7 +303,8 @@ func fetchDeviceGroupMeta(ctx context.Context, masterURL, token string) (uint, s
 	if err != nil {
 		return 0, "", err
 	}
-	resp, err := (&http.Client{}).Do(req)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
 	if err != nil {
 		return 0, "", err
 	}

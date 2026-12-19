@@ -1,8 +1,16 @@
 const shellArg = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'"
 const caFile = '"$work_dir/master-ca.crt"'
 
+function validateMaster(master: URL): void {
+  if (!['https:', 'http:'].includes(master.protocol) || master.username || master.password ||
+      master.pathname !== '/' || master.search || master.hash) {
+    throw new Error('主控地址必须是 HTTP 或 HTTPS 服务器地址')
+  }
+}
+
 export async function loadMasterCA(origin: string, signal?: AbortSignal): Promise<string | null> {
   const master = new URL(origin)
+  validateMaster(master)
   if (master.protocol !== 'https:') return null
   const response = await fetch(new URL('/download/master-ca.crt', master), {
     signal, cache: 'no-store', mode: 'same-origin', redirect: 'error',
@@ -18,6 +26,7 @@ export async function loadMasterCA(origin: string, signal?: AbortSignal): Promis
 }
 
 function bootstrap(master: URL, caFingerprint?: string | null): string[] {
+  validateMaster(master)
   const commands = [
     'mkdir -p /opt/happyrelay',
     'work_dir=$(mktemp -d /opt/happyrelay/.node-bootstrap.XXXXXXXX)',
@@ -31,7 +40,7 @@ function bootstrap(master: URL, caFingerprint?: string | null): string[] {
     // The browser supplies the trusted fingerprint. Only this certificate fetch
     // skips TLS verification; every executable download uses the verified CA.
     commands.push(
-      `curl --insecure --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o ${caFile}`,
+      `curl --disable --insecure --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --max-redirs 0 --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o ${caFile}`,
       `{ printf '%s  %s\\n' ${shellArg(caFingerprint)} ${caFile} | sha256sum --check --status || { printf '%s\\n' '主控证书指纹不匹配，安装已停止' >&2; exit 1; }; }`,
       `openssl x509 -in ${caFile} -noout >/dev/null`,
     )
@@ -39,14 +48,15 @@ function bootstrap(master: URL, caFingerprint?: string | null): string[] {
   return commands
 }
 
-export function nodeInstallCommand(url: URL, args: string, master: URL, caFingerprint?: string | null): string {
+export function nodeInstallCommand(master: URL, args: string, caFingerprint?: string | null): string {
   const commands = bootstrap(master, caFingerprint)
+  const url = new URL('/download/happyrelay-install.sh', master)
   const protocol = url.protocol === 'https:' ? '=https' : '=http'
   const tls = url.protocol === 'https:' ? ' --tlsv1.2' : ''
-  const ca = caFingerprint && url.origin === master.origin ? ` --cacert ${caFile}` : ''
+  const ca = caFingerprint ? ` --cacert ${caFile}` : ''
   const installerCA = caFingerprint ? ` --ca-cert ${caFile}` : ''
   commands.push(
-    `curl --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls}${ca} --fail --location --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$work_dir/installer.sh"`,
+    `curl --disable --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls}${ca} --fail --location --max-redirs 0 --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$work_dir/installer.sh"`,
     `bash "$work_dir/installer.sh" ${args}${installerCA}`,
   )
   return '(' + commands.join(' && ') + ')'

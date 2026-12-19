@@ -18,7 +18,7 @@ print(json.dumps({'users':q("select id,username from users where username like '
  const old=JSON.parse(JSON.parse(fs.readFileSync('docs/benchmarks/2026-10-27/forwarding-review/S02-final-database-audit.json')).stdout).retained_rejections;
  if(db.retained_rejections.some(row=>!old.some(prior=>JSON.stringify(row)===JSON.stringify(prior))))throw Error('New traffic rejection audit');
  const results=await Promise.allSettled([hosts.master,hosts.ingress,hosts.egress,hosts.target].map(async host=>{
-  const service=host===hosts.target?'nyanpass-backup':'nyanpass-node';
+  const service=host===hosts.target?'nyanpass-node':'nyanpass-node';
   const script=`import subprocess,json,hashlib,os,pathlib
 run=lambda args:subprocess.check_output(args,text=True).strip()
 units=run(['systemctl','list-units','--all','--state=running','--no-legend','--no-pager','nyanpass-review-*'])

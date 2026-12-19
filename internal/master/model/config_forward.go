@@ -22,6 +22,7 @@ type ForwardRuleConfig struct {
 	IPLimit             int      `json:"ip_limit,omitempty"`
 	ConnectionLimit     int64    `json:"connection_limit,omitempty"`
 	TunnelType          string   `json:"tunnel_type,omitempty"`
+	TunnelPublicPort    int      `json:"tunnel_public_port,omitempty"`
 }
 
 // GetParsedConfig 解析当前规则的 Config 字段并返回标准化配置
@@ -130,6 +131,9 @@ func ParseForwardRuleConfig(raw string) *ForwardRuleConfig {
 	if tt, ok := m["tunnel_type"].(string); ok && tt != "" {
 		cfg.TunnelType = tt
 	}
+	if port, ok := m["tunnel_public_port"].(float64); ok {
+		cfg.TunnelPublicPort = int(port)
+	}
 	if app, ok := m["accept_proxy_protocol"].(float64); ok {
 		cfg.AcceptProxyProtocol = int(app)
 	}
@@ -192,6 +196,9 @@ func (c *ForwardRuleConfig) mergeWithMap(req map[string]interface{}, depth int) 
 	}
 	if tt, ok := req["tunnel_type"].(string); ok && tt != "" {
 		c.TunnelType = tt
+	}
+	if port, ok := req["tunnel_public_port"].(float64); ok {
+		c.TunnelPublicPort = int(port)
 	}
 	if app, ok := req["accept_proxy_protocol"].(float64); ok {
 		c.AcceptProxyProtocol = int(app)
@@ -275,5 +282,8 @@ func (c *ForwardRuleConfig) overlayWith(other *ForwardRuleConfig) {
 	}
 	if other.TunnelType != "" {
 		c.TunnelType = other.TunnelType
+	}
+	if other.TunnelPublicPort > 0 {
+		c.TunnelPublicPort = other.TunnelPublicPort
 	}
 }

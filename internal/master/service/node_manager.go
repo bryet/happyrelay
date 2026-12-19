@@ -203,16 +203,16 @@ func (m *NodeManager) findNodeByKeyLocked(key string) *ConnectedNode {
 		}
 		return nil
 	}
-	var fallback *ConnectedNode
+	var firstMatch *ConnectedNode
 	for _, n := range m.nodesByTokenLocked(key) {
 		if n.Online {
 			return n
 		}
-		if fallback == nil {
-			fallback = n
+		if firstMatch == nil {
+			firstMatch = n
 		}
 	}
-	return fallback
+	return firstMatch
 }
 
 // GetNodeWeightForNode 返回指定节点实例的权重（优先实例级，缺省回退设备组级，默认 1）
@@ -415,7 +415,7 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 		close(node.done)
 		if m.disconnectNode(node) {
 			logrus.Warnf("节点下线: [%s] (ID: %d, Instance: %s)", dg.Name, dg.ID, node.InstanceID)
-			m.CheckAndPushFailoverRules(dg.ID)
+			m.ScheduleAllRulePlans()
 		}
 	}()
 	tunnelPolicy, policyErr := m.serverTunnelPolicyForNode(dg, nodeKey, m.routeSnapshot())
@@ -536,7 +536,7 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 			if json.Unmarshal(ackBytes, &ack) == nil {
 				before := m.outboundStatus(node)
 				if m.acceptRuleAck(node, ack) && before != m.outboundStatus(node) {
-					m.CheckAndPushFailoverRules(dg.ID)
+					m.ScheduleAllRulePlans()
 				}
 			}
 		case protocol.MsgTypeTerminal:
@@ -555,9 +555,6 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 	}
 
 }
-
-// CheckAndPushFailoverRules 当节点上线或下线时，检查是否有规则需要故障转移或恢复并推送
-func (m *NodeManager) CheckAndPushFailoverRules(changedDgID uint) { m.ScheduleAllRulePlans() }
 
 func gormExprAdd(bytes uint64) interface{} {
 	return gorm.Expr("traffic_used + ?", bytes)
@@ -820,7 +817,7 @@ func (m *NodeManager) KickNode(key string) bool {
 	if node.Conn != nil {
 		_ = node.Conn.Close()
 	}
-	m.CheckAndPushFailoverRules(node.ID)
+	m.ScheduleAllRulePlans()
 	return true
 }
 

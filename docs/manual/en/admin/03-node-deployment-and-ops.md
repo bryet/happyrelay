@@ -4,6 +4,10 @@ The Master stores Node distribution files in `/opt/happyrelay/master/public/down
 
 Online Node installation downloads `/download/node_linux_<arch>` and its signature from the Master specified by `-u`, rather than fetching the binary directly from GitHub. The first-install public key is also obtained automatically over HTTPS from that Master. The verified binary is installed in the Node's own `bin/node`.
 
+All online installation downloads come from the specified Master: the installer, CA certificate, signing public key, Node binary and signature. The online script is fixed to the Master's `/download/happyrelay-install.sh`; distribution metadata cannot select external scripts, and the overseas installer option has been removed. Certificate, script and Node resource downloads reject redirects and ignore local curl configuration files. Node configuration requests also reject redirects. Nodes need no access to GitHub or package repositories; administrators must provide missing local dependencies reported by the installer.
+
+Node Management only manages Tunnel Ingress and Tunnel Egress. Create, edit and deploy single tunnels from the left navigation “Single Tunnel” page; Node Management no longer duplicates that category, listing or creation option.
+
 The Node binary is `/opt/happyrelay/node/bin/node`, with environment settings in `/opt/happyrelay/node/config/node.env`. Its signing key, certificates and logs live under the Node's own `keys/`, `certs/` and `logs/`, separate from the Master.
 
 Copy deployment instructions from Node Management and verify Master address, token, ports and protocol. Online commands execute the installer only after a successful download. The installer verifies the Node signature and Linux amd64/arm64 architecture.
@@ -18,7 +22,7 @@ The token and connection settings are stored in `/opt/happyrelay/node/config/nod
 
 Use `--state-dir` for an explicit persistent directory. Stop services and perform an explicit `node traffic-migrate` before changing an existing journal directory. The default `--mode preserve` retains host network policy; select `--mode 1` (Cubic) or `--mode 2` (BBR) only when desired.
 
-Inspect heartbeat, hardware metrics, plan receipts and actual traffic. Multiple instances, fallback egress and mTLS remain supported. Offline nodes lose short security leases. Token resets require re-enrollment.
+Inspect heartbeat, hardware metrics, plan receipts and actual traffic. Multiple instances and mTLS remain supported. Offline nodes lose short security leases. Token resets require re-enrollment.
 
 Use probes for weights, disconnection, signed updates and controlled terminals. Nodes must explicitly permit terminals. Audit logs are linked from device management; backup APIs and `/metrics` retain authentication.
 

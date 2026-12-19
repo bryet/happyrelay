@@ -19,10 +19,10 @@ func TestSecurityHandshakeRegistersAdvertisedIdentity(t *testing.T) {
 	}
 }
 
-func TestSecurityMasterScopesFallbackAndRevocation(t *testing.T) {
+func TestSecurityMasterScopesAndRevocation(t *testing.T) {
 	db := trafficTestDB(t)
-	db.Model(&model.DeviceGroup{AccessMode: "shared"}).Where("id = ?", 901).Updates(map[string]interface{}{"type": "out", "fallback_group": 902})
-	db.Create(&model.DeviceGroup{ID: 902, Type: "out", Token: "backup", AccessMode: "shared"})
+	db.Model(&model.DeviceGroup{AccessMode: "shared"}).Where("id = ?", 901).Update("type", "out")
+	db.Create(&model.DeviceGroup{ID: 902, Type: "out", Token: "unrelated", AccessMode: "shared"})
 	db.Model(&model.ForwardRule{}).Where("id = ?", 900).Update("config", `{"target_host":"127.0.0.1","target_port":53533,"protocol":"tcp"}`)
 	alice, bob := tunnel.NewIdentity(), tunnel.NewIdentity()
 	nodes := map[string]routeNode{"traffic-in": {Online: true, SecurityVersion: 1, TunnelPublicKey: alice.PublicKey()}, "traffic-out": {Online: true, SecurityVersion: 1, TunnelPublicKey: bob.PublicKey()}}
@@ -33,11 +33,11 @@ func TestSecurityMasterScopesFallbackAndRevocation(t *testing.T) {
 	if e != nil || len(policy.Grants) != 1 || policy.Grants[0].Peer != alice.PublicKey() || policy.Grants[0].Scope != 900 {
 		t.Fatal(policy, e)
 	}
-	var fallback model.DeviceGroup
-	db.First(&fallback, 902)
-	policy, e = manager.serverTunnelPolicy(fallback, nodes)
-	if e != nil || len(policy.Grants) != 1 {
-		t.Fatal("fallback missing scoped authorization", policy, e)
+	var unrelated model.DeviceGroup
+	db.First(&unrelated, 902)
+	policy, e = manager.serverTunnelPolicy(unrelated, nodes)
+	if e != nil || len(policy.Grants) != 0 {
+		t.Fatal("unselected egress received a tunnel grant", policy, e)
 	}
 	db.Model(&model.User{}).Where("id = ?", 900).Update("banned", true)
 	policy, e = manager.serverTunnelPolicy(out, nodes)

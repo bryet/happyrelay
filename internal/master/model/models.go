@@ -96,7 +96,6 @@ type DeviceGroup struct {
 	AllowedOut         string    `gorm:"column:allowed_out" json:"allowed_out"`
 	Config             string    `gorm:"column:config" json:"config"`
 	DownSec            int       `gorm:"column:down_sec;default:30" json:"down_sec"`
-	FallbackGroup      int64     `gorm:"column:fallback_group" json:"fallback_group"`
 	AllowedIn          string    `gorm:"column:allowed_in" json:"allowed_in"`
 	Note               string    `gorm:"column:note" json:"note"`
 	ShowOrder          int       `gorm:"column:show_order;default:0" json:"show_order"`

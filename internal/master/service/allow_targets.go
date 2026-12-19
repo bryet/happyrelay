@@ -14,22 +14,20 @@ import (
 )
 
 type allowTargetGroupMeta struct {
-	ID            uint
-	UID           int64
-	Type          string
-	ConnectHost   string
-	Token         string
-	FallbackGroup int64
+	ID          uint
+	UID         int64
+	Type        string
+	ConnectHost string
+	Token       string
 }
 
 func (m allowTargetGroupMeta) deviceGroup() model.DeviceGroup {
 	return model.DeviceGroup{
-		ID:            m.ID,
-		UID:           m.UID,
-		Type:          m.Type,
-		ConnectHost:   m.ConnectHost,
-		Token:         m.Token,
-		FallbackGroup: m.FallbackGroup,
+		ID:          m.ID,
+		UID:         m.UID,
+		Type:        m.Type,
+		ConnectHost: m.ConnectHost,
+		Token:       m.Token,
 	}
 }
 
@@ -49,7 +47,7 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 
 	var allGroups []allowTargetGroupMeta
 	if err := model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).
-		Select("id, uid, type, connect_host, token, fallback_group").
+		Select("id, uid, type, connect_host, token").
 		Find(&allGroups).Error; err != nil {
 		return nil
 	}
@@ -90,16 +88,7 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 		if !modelDG.IsOutbound() {
 			return nil
 		}
-		out := []uint{dg.ID}
-		if dg.FallbackGroup > 0 {
-			if fb, ok := groupByID[uint(dg.FallbackGroup)]; ok {
-				fbModel := fb.deviceGroup()
-				if fbModel.IsOutbound() {
-					out = append(out, fb.ID)
-				}
-			}
-		}
-		return out
+		return []uint{dg.ID}
 	}
 
 	targetSets := make(map[uint]map[string]struct{})

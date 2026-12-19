@@ -67,8 +67,11 @@ func NewDestinationPolicy(allow, block string) (DestinationPolicy, error) {
 // AlwaysDeniedDestination covers address classes that private exceptions cannot open.
 func AlwaysDeniedDestination(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	if !ip.IsValid() || !ip.IsGlobalUnicast() || ip.Zone() != "" {
+	if !ip.IsValid() || (!ip.IsGlobalUnicast() && !ip.IsLoopback()) || ip.Zone() != "" {
 		return true
+	}
+	if ip.IsLoopback() {
+		return false
 	}
 	for _, prefix := range nonPublicIPv4 {
 		if prefix.Contains(ip) {
@@ -104,7 +107,7 @@ func (p DestinationPolicy) hasExplicitPortException(ip netip.Addr, port uint16) 
 
 func (p DestinationPolicy) permits(ip netip.Addr, port uint16, protected ProtectedDestinations) bool {
 	ip = ip.Unmap()
-	if AlwaysDeniedDestination(ip) {
+	if port == 0 || AlwaysDeniedDestination(ip) {
 		return false
 	}
 	for _, prefix := range p.blocked {
@@ -116,6 +119,11 @@ func (p DestinationPolicy) permits(ip netip.Addr, port uint16, protected Protect
 		if address.Unmap() == ip {
 			return false
 		}
+	}
+	// Local services are valid forwarding targets. Explicit blocks and protected
+	// Master addresses still take precedence, including mapped IPv4 addresses.
+	if ip.IsLoopback() {
+		return true
 	}
 	for _, address := range protected.Local {
 		if address.Unmap() == ip {
@@ -142,7 +150,9 @@ func (p DestinationPolicy) Resolve(ctx context.Context, host string, port uint16
 // ResolveProtected evaluates host resolution against separate master and local protected address sets.
 func (p DestinationPolicy) ResolveProtected(ctx context.Context, host string, port uint16, protected ProtectedDestinations) ([]netip.Addr, error) {
 	var addresses []netip.Addr
-	if ip, err := netip.ParseAddr(host); err == nil {
+	if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
+		addresses = []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("::1")}
+	} else if ip, err := netip.ParseAddr(host); err == nil {
 		addresses = []netip.Addr{ip}
 	} else {
 		addresses, err = net.DefaultResolver.LookupNetIP(ctx, "ip", host)

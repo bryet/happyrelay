@@ -61,9 +61,14 @@
       </div>
       <article class="doc-article">
         <h1 id="转发规则">转发规则<a class="anchor-link" href="#转发规则" aria-label="本节链接">#</a></h1>
-<p>在 <code>/forward_rules</code> 新建规则，选择有访问权限的入口和出口，填写监听端口及目标地址。直连是否允许由设备组策略决定。目标地址还受私网隔离与技术资源预算校验。</p>
-<p>支持 TCP、UDP、入口出口隧道、备用出口、PROXY Protocol，以及 QUIC、TLS、smux、WS、HTTP 等受支持的隧道协议。协议和网络策略需与节点配置一致。</p>
-<p>列表支持编辑、暂停恢复、删除、批量创建/修改、文件夹、导入导出和原始流量统计。诊断入口显示节点在线状态、下发与转发状态；失败时先检查监听端口、目标、节点日志及设备访问策略。</p>
+<p>在 <code>/forward_rules</code> 新建规则，选择有访问权限的“隧道入口”和“隧道出口”，填写监听端口和目标地址。可选填写“连接端口”，让入口连接出口映射后的公网端口；新建、编辑和复制均支持。留空保持原连接方式，出口继续使用原有共享隧道监听端口，默认是 <code>28888</code> 或节点既有配置。直接转发不使用 NAT 出口映射字段，是否允许由节点策略决定。目标地址还受私网隔离与技术资源预算校验。</p>
+<p>弹窗按两行展示：第一行左侧为“隧道入口”，右侧为“监听端口”；第二行左侧为“隧道出口”，右侧为“连接端口”。新建、编辑和复制规则使用同一布局。</p>
+<p>目标可填写 <code>127.0.0.1:8080</code>、<code>[::1]:8080</code> 或 <code>localhost:8080</code>。回环地址属于实际执行目标拨号的节点：通过出口转发时为出口节点本机，直接转发时为入口节点本机；不是浏览器或主控的本机。新建、编辑和复制规则均保留回环目标，无需额外的回环地址白名单。显式目标阻止列表、主控受保护地址以及无效/链路本地/组播地址限制仍生效。</p>
+<p>例如 NAT 公网 <code>40000</code> 映射到出口本地 <code>28888</code>：隧道出口的连接地址提供公网主机，在规则中填 连接端口 <code>40000</code>。主控向入口下发 <code>公网主机:40000</code>，出口仍按原来的启动参数监听 <code>28888</code>。修改或清空该字段只影响入口连接地址，不修改出口监听或新增本地端口。NAT 网关映射仍需管理员配置，QUIC 使用 UDP，TLS 使用 TCP；当前未实现反向隧道或主控业务数据中转。</p>
+<p>多条规则选择同一出口时，继续共用该出口的隧道监听端口，各规则的入站监听和目标地址独立。使用同一 NAT 映射的规则填写相同公网映射端口即可。原来的隧道连接池、多路复用、授权和流量统计流程保持不变。</p>
+<p>仅使用规则选定的隧道出口。选定出口的全部实例不可用时，规则报告失败或暂停，不切换到其他出口，也不向其他出口下发该规则授权。</p>
+<p>支持 TCP、UDP、入口出口隧道、PROXY Protocol，以及 QUIC、TLS、smux、WS、HTTP 等受支持的隧道协议。协议和网络策略需与节点配置一致。</p>
+<p>列表支持编辑、暂停恢复、删除、批量创建/修改、导入导出和原始流量统计。诊断入口显示节点在线状态、下发与转发状态；失败时先检查监听端口、目标、节点日志及设备访问策略。</p>
 <p>账号只能操作自己的规则。暂停规则会撤销相应授权。节点离线后会撤销安全租约；重新连接后重新编译下发。可靠流量批次支持重试、去重和 ACK，不要清除节点 journal。</p>
       </article>
       <nav class="doc-pager" aria-label="章节翻页">
@@ -89,7 +94,7 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="全站搜索">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="输入关键字，如 备用设备组、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="输入关键字，如 连接端口、--allow-targets、访问模式、TG 推送…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">

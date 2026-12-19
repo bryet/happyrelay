@@ -36,9 +36,6 @@ func ValidateForwardDestination(raw string) error {
 	if err != nil || numberErr != nil || number == 0 || host == "" || strings.ContainsAny(host, " /\\\t\r\n") {
 		return ErrForwardDestination
 	}
-	if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
-		return forwarder.ErrDestinationDenied
-	}
 	if ip, parseErr := netip.ParseAddr(host); parseErr == nil && forwarder.AlwaysDeniedDestination(ip) {
 		return forwarder.ErrDestinationDenied
 	}
@@ -91,6 +88,12 @@ func ValidateForwardInput(input map[string]interface{}, depth int) error {
 			return ErrForwardDestination
 		}
 	}
+	if value, present := input["tunnel_public_port"]; present {
+		port, ok := value.(float64)
+		if !ok || math.IsNaN(port) || math.IsInf(port, 0) || port < 0 || port > 65535 || port != math.Trunc(port) {
+			return errors.New("连接端口必须为 1–65535 的整数，或 0 表示保留原连接方式")
+		}
+	}
 	return nil
 }
 
@@ -108,6 +111,9 @@ func DecodeForwardConfig(raw string, depth int) (map[string]interface{}, error) 
 
 // ValidateForwardTargets 校验 ForwardRuleConfig 中 targets 的合法性
 func ValidateForwardTargets(config *model.ForwardRuleConfig) error {
+	if config.TunnelPublicPort < 0 || config.TunnelPublicPort > 65535 {
+		return errors.New("连接端口超出允许范围")
+	}
 	if len(config.Targets) == 0 {
 		if config.TargetPort < 1 || config.TargetPort > 65535 {
 			return ErrForwardDestination

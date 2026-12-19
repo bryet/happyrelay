@@ -7,7 +7,7 @@ assert re.fullmatch(r'[0-9TZ-]+-[0-9a-f]{6}',p.parent.name)
 assert p.stat().st_mode&0o077==0
 c=json.loads(p.read_text());assert c['task']==p.parent.parent.name
 action=sys.argv[2];assert action in ('candidate','restore')
-assert (c['role'],c['destination'],c['service']) in [('egress','/opt/happyrelay/node/bin/node','nyanpass-node'),('ingress','/opt/happyrelay/node/bin/node','nyanpass-node'),('target','/opt/happyrelay/node/bin/node','nyanpass-backup')]
+assert (c['role'],c['destination'],c['service']) in [('egress','/opt/happyrelay/node/bin/node','nyanpass-node'),('ingress','/opt/happyrelay/node/bin/node','nyanpass-node'),('target','/opt/happyrelay/node/bin/node','nyanpass-node')]
 dest=pathlib.Path(c['destination']);assert not dest.is_symlink()
 source=p.parent/'node.next' if action=='candidate' else pathlib.Path(c['backup'])
 assert pathlib.Path(c['backup'])==pathlib.Path('/opt/happyrelay/review-backups',c['task'],p.parent.name,'node')

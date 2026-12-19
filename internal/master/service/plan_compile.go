@@ -5,6 +5,8 @@ import (
 	"errors"
 	"happyrelay/internal/master/model"
 	"happyrelay/pkg/protocol"
+	"net"
+	"strconv"
 	"time"
 )
 
@@ -38,7 +40,7 @@ func clampEndpointWeight(w int) int {
 }
 
 // resolveOutboundBackends 汇总指定出口设备组下全部健康在线物理节点实例，生成加权端点列表。
-// 仅当该组内全部实例均离线、超时或权重为 0 时才无健康端点（进而触发 fallback_group 或暂停）。
+// 该组全部实例离线、超时或权重为 0 时，不提供健康端点。
 func resolveOutboundBackends(outDG model.DeviceGroup, peers []routeNode, network string, startedAt, now time.Time, allowPending bool) (endpoints []protocol.TunnelEndpoint, pending bool, routeError string, allDisabled bool) {
 	timeout := controlTimeout(outDG.DownSec)
 	if len(peers) == 0 {
@@ -189,20 +191,6 @@ func compileRulePlanForNodes(input *planSnapshot, dgID uint, selfKey string, nod
 				if pending {
 					return nil, errPlanPeerPending
 				}
-				// 仅当主出口组内全部节点均不可用时，才切入备用出口组
-				if len(endpoints) == 0 && value.FallbackGroup > 0 {
-					if fallback, exists := input.groups[uint(value.FallbackGroup)]; exists {
-						if !input.fallbackAllowed(r, value, fallback) {
-							routeError = "fallback egress group is unauthorized"
-						} else {
-							outDG = fallback
-							fbEndpoints, _, fbErr, fbAllDisabled := resolveOutboundBackends(outDG, nodes[outDG.Token], network, startedAt, now, false)
-							endpoints, resolveErr, allDisabled = fbEndpoints, fbErr, fbAllDisabled
-						}
-					} else {
-						routeError = "fallback egress group is unavailable"
-					}
-				}
 				config := outDG.GetParsedConfig()
 				tunnelType = config.Protocol
 				if tunnelType == "" {
@@ -249,6 +237,22 @@ func compileRulePlanForNodes(input *planSnapshot, dgID uint, selfKey string, nod
 		// 检查单条规则是否显式指定专属隧道协议 (优先覆盖)
 		if ruleCfg.TunnelType != "" {
 			tunnelType = ruleCfg.TunnelType
+		}
+		// Only the ingress connection endpoint changes for a public NAT mapping.
+		// Egress keeps its original shared tunnel listener.
+		publicPort := ruleCfg.TunnelPublicPort
+		if publicPort > 0 && publicPort <= 65535 && r.DeviceGroupOut > 0 {
+			withPort := func(address string) string {
+				host, _, err := net.SplitHostPort(address)
+				if err != nil {
+					return address
+				}
+				return net.JoinHostPort(host, strconv.Itoa(publicPort))
+			}
+			tunnelAddr = withPort(tunnelAddr)
+			for i := range tunnelBackends {
+				tunnelBackends[i].Addr = withPort(tunnelBackends[i].Addr)
+			}
 		}
 
 		items = append(items, protocol.RuleItem{

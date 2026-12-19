@@ -18,7 +18,7 @@ if role!='client':
         pid=command(['systemctl','show','happyrelay-master.service','-p','MainPID','--value'])
         result['active']=command(['systemctl','is-active','happyrelay-master.service'])=='active'
     else:
-        service='nyanpass-backup' if role=='target' else 'nyanpass-node'
+        service='nyanpass-node' if role=='target' else 'nyanpass-node'
         pid=command(['systemctl','show',service,'-p','MainPID','--value'])
         result['active']=command(['systemctl','is-active',service])=='active'
     assert int(pid)>1

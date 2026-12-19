@@ -788,7 +788,7 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         footerRight: "Press <kbd>Ctrl K</kbd> to search docs anytime",
         tocTitle: "On This Page",
         searchDialogAria: "Search documentation",
-        searchPlaceholder: "Search keywords, e.g. fallback_group, --allow-targets, access_mode, Telegram…",
+        searchPlaceholder: "Search keywords, e.g. --allow-targets, access_mode, Telegram…",
         searchEmpty: "Type 1 or more keywords to search across all User Guide chapters.",
         lightboxCloseAria: "Close image preview",
       }
@@ -809,7 +809,7 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         footerRight: "按 <kbd>Ctrl K</kbd> 随时检索全站内容",
         tocTitle: "本页目录",
         searchDialogAria: "全站搜索",
-        searchPlaceholder: "输入关键字，如 备用设备组、--allow-targets、访问模式、TG 推送…",
+        searchPlaceholder: "输入关键字，如 连接端口、--allow-targets、访问模式、TG 推送…",
         searchEmpty: "输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。",
         lightboxCloseAria: "关闭大图",
       };

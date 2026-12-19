@@ -87,7 +87,7 @@ func InstallPlanAdmission(db *gorm.DB) error {
 			if changes, ok := tx.Statement.Dest.(map[string]interface{}); ok {
 				for column := range changes {
 					switch strings.ToLower(column) {
-					case "config", "name", "listen_port", "device_group_in", "device_group_out", "uid", "type", "token", "connect_host", "fallback_group", "access_mode", "allowed_user_ids":
+					case "config", "name", "listen_port", "device_group_in", "device_group_out", "uid", "type", "token", "connect_host", "access_mode", "allowed_user_ids":
 						return true
 					}
 				}
@@ -159,7 +159,7 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 	if largestName > protocol.MaxConfigNameBytes {
 		return ErrPlanConfigurationLimit
 	}
-	if err := tx.Select("id,name,type,uid,token,connect_host,config,fallback_group").Limit(MaxPlanGroups + 1).Find(&rows).Error; err != nil {
+	if err := tx.Select("id,name,type,uid,token,connect_host,config").Limit(MaxPlanGroups + 1).Find(&rows).Error; err != nil {
 		return err
 	}
 	if err := tx.Select("id,name,device_group_in,device_group_out,config").Limit(MaxPlanRules + 1).Find(&rules).Error; err != nil {
@@ -248,11 +248,6 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 		}
 		if err := add(out.ID, r.ID, len(grant)+1, len(cfg.Targets), true); err != nil {
 			return err
-		}
-		if out.FallbackGroup > 0 && uint(out.FallbackGroup) != out.ID {
-			if err := add(uint(out.FallbackGroup), r.ID, len(grant)+1, len(cfg.Targets), true); err != nil {
-				return err
-			}
 		}
 	}
 	return nil

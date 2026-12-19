@@ -4,7 +4,7 @@ import { errorText, request, SessionExpired } from './api'
 import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Metrics, numeric, object, PageTitle, string, useOperations, useResource, type Column, type Context, type Field, type Row } from './PageParts'
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
-import { nodeType, nodeTypeLabel, nodeTypes } from './NodeTypes'
+import { isManagedNode, managedNodeTypes, nodeType, nodeTypeLabel } from './NodeTypes'
 import { loadMasterCA, nodeInstallCommand, nodeOfflineCommand } from './NodeDeployment'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
@@ -19,7 +19,7 @@ function downloadURL(value: unknown) {
   if (typeof value !== 'string' || !value.trim()) return null
   try {
     const url = new URL(value, location.origin)
-    return !url.username && !url.password && (url.origin === location.origin || url.protocol === 'https:') ? url : null
+    return !url.username && !url.password && url.origin === location.origin && url.pathname.startsWith('/download/') && !url.search && !url.hash ? url : null
   } catch {
     return null
   }
@@ -37,7 +37,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/download/happyrelay_config.json', { signal: controller.signal, cache: 'no-store', mode: 'same-origin' })
+    fetch('/download/happyrelay_config.json', { signal: controller.signal, cache: 'no-store', mode: 'same-origin', redirect: 'error' })
       .then(response => response.ok ? response.json() : null)
       .then(value => { if (!controller.signal.aborted) setDist(object(value)) })
       .catch(() => { /* The default installer remains available. */ })
@@ -58,10 +58,8 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     ...(allowTargets ? ['--allow-targets', shellArg(allowTargets)] : []),
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
-  const script = downloadURL(dist.clientScript) ?? new URL('/download/happyrelay-install.sh', location.origin)
-  const overseas = downloadURL(dist.clientScriptOverseas)
   const master = new URL(location.origin)
-  const command = (url: URL) => nodeInstallCommand(url, args, master, ca.fingerprint)
+  const command = nodeInstallCommand(master, args, ca.fingerprint)
   const commandsReady = !ca.loading && !ca.error
   const downloads = Object.entries(object(dist.offlinePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
@@ -76,12 +74,11 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />
         允许私网 HTTP 安装（仅限已建立信任的节点）
       </label>}
-      <p className="muted">安装脚本会自动获取公钥和节点签名并完成验证，无需手动下载。</p>
+      <p className="muted">安装脚本、证书、公钥、节点程序及签名均从当前主控下载并验证。</p>
       {ca.loading && <p className="muted">正在检查主控证书…</p>}
       {ca.error && <div role="alert"><p>{ca.error}</p><button className="button" onClick={() => setCAAttempt(value => value + 1)}>重新获取证书</button></div>}
       {ca.fingerprint && <p className="muted">已识别主控自签证书，部署命令会自动下载并校验证书，无需手动复制。</p>}
-      {commandsReady && <CopyText label="在线安装命令" value={command(script)} multiline />}
-      {commandsReady && overseas && overseas.href !== script.href && <CopyText label="海外线路安装命令" value={command(overseas)} multiline />}
+      {commandsReady && <CopyText label="在线安装命令" value={command} multiline />}
       {downloads.length > 0 && <>
         <h3>离线下载</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
@@ -99,7 +96,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
 }
 
 export function Devices({ context, admin, user }: { context: Context; admin: boolean; user: Row }) {
-  const [filterType, setFilterType] = useState<string>(nodeTypes[0].value)
+  const [filterType, setFilterType] = useState<string>(managedNodeTypes[0].value)
   const [setup, setSetup] = useState<Row | null>(null)
   const [more, setMore] = useState<Row | null>(null)
   const [selection, setSelection] = useState<number[]>([])
@@ -111,8 +108,8 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
   let siteAllowsCreation = false
   try { siteAllowsCreation = jsonObject(site.data).allow_single_tunnel === true } catch { /* Keep the server's fail-closed default. */ }
   const canCreate = hasDevicePermission || siteAllowsCreation
-  const rows = groups.data?.filter(row => admin ? nodeType(row.type) === filterType : row.type === 'DeviceGroupType_OutboundByUser' && row.uid === user.id)
-  const catalog = groups.data
+  const catalog = groups.data?.filter(row => !admin || isManagedNode(row.type))
+  const rows = catalog?.filter(row => admin ? nodeType(row.type) === filterType : row.type === 'DeviceGroupType_OutboundByUser' && row.uid === user.id)
   const selected = selection.filter(id => rows?.some(row => row.id === id))
   const offlineThreshold: Field = { key: 'down_sec', label: '离线阈值（秒）', type: 'number', min: 0, step: 1, fallback: 30 }
   const fields: Field[] = admin ? [
@@ -121,19 +118,13 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
     offlineThreshold,
   ] : [name, { key: 'connect_host', label: '连接地址' }, offlineThreshold]
   function edit(row?: Row) {
-    const otherGroups = (catalog ?? []).filter(group => group.id !== row?.id)
-    const backupGroups = (catalog ?? []).filter(group => group.id !== row?.id && ['DeviceGroupType_OutboundBySite', 'DeviceGroupType_OutboundByUser'].includes(string(group.type)))
-    const fallbackGroup = numeric(row?.fallback_group)
-    const backupOptions = [{ label: '未设置', value: 0 }, ...backupGroups.map(group => ({ label: `${string(group.name)} (#${string(group.id)})`, value: numeric(group.id) }))]
-    if (fallbackGroup && !backupOptions.some(group => group.value === fallbackGroup)) backupOptions.push({ label: `原备用节点 #${fallbackGroup}`, value: fallbackGroup })
     const protocol = string(row?.display_protocol)
     const protocols = protocol && !tunnelProtocols.some(option => option.value === protocol) ? [...tunnelProtocols, { value: protocol, label: protocol }] : tunnelProtocols
     operations.open({ title: row ? '编辑节点' : admin ? '添加节点' : '新建单端隧道', fields: [
       ...fields,
-      ...(!admin ? [{ key: 'fallback_group', label: '备用节点', type: 'number' as const, options: backupOptions, fallback: 0 }] : []),
       ...(!admin ? [{ key: 'tunnel_protocol', label: '隧道协议', options: protocols }] : []), config,
     ], initial: { ...row, ...(!admin ? { tunnel_protocol: protocol } : {}) },
-      extraFields: admin ? <DeviceRouteFields current={row} initialType={filterType} protocols={tunnelProtocols} groups={otherGroups} /> : undefined,
+      extraFields: admin ? <DeviceRouteFields current={row} initialType={filterType} protocols={tunnelProtocols} /> : undefined,
       readExtra: admin ? (form, values) => readDeviceRoute(form, values, row) : undefined,
       run: async ({ tunnel_protocol, ...data }) => {
         if (string(tunnel_protocol) && tunnel_protocol !== protocol) data.config = { ...jsonObject(data.config), protocol: tunnel_protocol }
@@ -168,7 +159,7 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
       groups.refresh()
     } })
   }
-  return <><PageTitle title={admin ? '节点管理' : '节点与单端隧道'}>
+  return <><PageTitle title={admin ? '节点管理' : '单端隧道'}>
     {canCreate && <button className="button primary" disabled={admin && !catalog} onClick={() => edit()}><Plus size={17} />{admin ? '添加节点' : '新建单端隧道'}</button>}
   </PageTitle>
     {setup && <DeviceSetup row={setup} context={context} close={() => setSetup(null)} />}
@@ -176,7 +167,7 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
     {site.error && <LoadState {...site} />}
     {rows && <DataTable rows={rows} columns={columns} refresh={groups.refresh}
       header={<>{admin && <div className="page-actions" role="group" aria-label="按节点类型筛选">
-        {nodeTypes.map(type => <button key={type.value} type="button" className={`button compact${filterType === type.value ? ' primary' : ''}`}
+        {managedNodeTypes.map(type => <button key={type.value} type="button" className={`button compact${filterType === type.value ? ' primary' : ''}`}
           aria-pressed={filterType === type.value} onClick={() => { setFilterType(type.value); setSelection([]) }}>{type.label}</button>)}
       </div>}
         {selected.length > 0 && <>

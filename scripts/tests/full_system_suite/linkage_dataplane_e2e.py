@@ -3,7 +3,7 @@
 happyrelay Cross-Module Linkage & Live Data-Plane E2E Regression Suite.
 
 Self-contained on a single Linux host (uses isolated ephemeral ports, temp SQLite DB,
-1 real Master, 3 real Node agents [ingress + primary egress + fallback egress],
+1 real Master, 3 real Node agents [ingress + selected egress + independent egress],
 2 tagged TCP/UDP echo targets, 1 iperf3 server, 1 mock Telegram Bot API server, and
 Linux loopback multi-IP 127.0.0.1 / 127.0.0.2 / 127.0.0.3).
 
@@ -18,7 +18,7 @@ Covers all 10 upstream->downstream runtime chains:
   6. User banned=true -> immediate live TCP+UDP stop + unban auto-recovery
   7. UserGroup delete -> member migrated to group #1 + immediate live TCP+UDP stop on restricted DeviceGroup
   8. DeviceGroup live policy mutations: port_range shrink, allowed_in/allowed_out, connect_host change,
-     weight=0 failover to fallback_group (TCP+UDP) & sole-exit weight=0 stop (TCP+UDP)
+     selected egress weight=0 stops TCP+UDP forwarding
   9. batch_change live data-plane target switch (TAG-A -> TAG-B on TCP & UDP)
  10. Personal balance Telegram notification end-to-end delivery (manual accounting -> mock Bot sendMessage)
 """
@@ -371,7 +371,7 @@ def main():
         admin_tok = adm.call("/auth/login", "POST", {"username": "admin", "password": admin_pass}, token="")["data"]
         adm.default_token = admin_tok
 
-        # Enable registration and configure Device Groups (Ingress + Primary Egress + Fallback Egress + VIP Egress)
+        # Enable registration and configure Device Groups (Ingress + Selected Egress + Independent Egress + VIP Egress)
         adm.call("/admin/kv/site_info", "PUT", {
             "title": "Linkage-QA", "allow_register": True,
             "allow_single_tunnel": True, "allow_looking_glass": True,
@@ -385,14 +385,14 @@ def main():
         port_r3 = rule_base + 3  # Echo-A secondary rule (cross-rule tests)
         port_r4 = rule_base + 4  # VIP restricted group test rule
 
-        dg_bak = adm.call("/admin/devicegroup", "PUT", {
-            "name": "qa-out-backup", "type": "DeviceGroupType_OutboundBySite",
+        dg_other = adm.call("/admin/devicegroup", "PUT", {
+            "name": "qa-out-independent", "type": "DeviceGroupType_OutboundBySite",
             "connect_host": f"127.0.0.1:{out_p2_ws}", "ratio": "1.0",
             "config": {"protocol": "tls_simple"},
         })["data"]
         dg_out = adm.call("/admin/devicegroup", "PUT", {
             "name": "qa-out-primary", "type": "DeviceGroupType_OutboundBySite",
-            "connect_host": f"127.0.0.1:{out_p1_ws}", "fallback_group": dg_bak["id"],
+            "connect_host": f"127.0.0.1:{out_p1_ws}",
             "ratio": "1.0", "config": {"protocol": "tls_simple"},
         })["data"]
         dg_in = adm.call("/admin/devicegroup", "PUT", {
@@ -406,7 +406,7 @@ def main():
         node_specs = [
             ("in", dg_in["token"], ["-t", dg_in["token"], "-u", root_url, "-trust-private-network", "-allow-targets", allow_targets]),
             ("out1", dg_out["token"], ["-o", "-ws-port", str(out_p1_ws), "-t", dg_out["token"], "-u", root_url, "-trust-private-network", "-allow-targets", allow_targets]),
-            ("out2", dg_bak["token"], ["-o", "-ws-port", str(out_p2_ws), "-t", dg_bak["token"], "-u", root_url, "-trust-private-network", "-allow-targets", allow_targets]),
+            ("out2", dg_other["token"], ["-o", "-ws-port", str(out_p2_ws), "-t", dg_other["token"], "-u", root_url, "-trust-private-network", "-allow-targets", allow_targets]),
         ]
         for label, _, n_args in node_specs:
             st_dir = work / f"state-{label}"
@@ -419,7 +419,7 @@ def main():
             procs.append(p)
 
         # Wait for all 3 nodes online
-        need_gids = {dg_in["id"], dg_out["id"], dg_bak["id"]}
+        need_gids = {dg_in["id"], dg_out["id"], dg_other["id"]}
         deadline = time.time() + 25
         while time.time() < deadline:
             st = adm.call("/system/node/status")["data"]
@@ -674,7 +674,7 @@ def main():
         adm.call(f"/admin/user/{uid}", "POST", {"group_id": vip_ug["id"]})
         adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
             "name": dg_out["name"], "type": dg_out["type"], "connect_host": dg_out["connect_host"],
-            "fallback_group": dg_bak["id"], "enable_for_gid": str(vip_ug["id"]),
+            "enable_for_gid": str(vip_ug["id"]),
             "ratio": "1.0", "config": {"protocol": "tls_simple"},
         })
         time.sleep(1.5)
@@ -686,14 +686,14 @@ def main():
         # Restore dg_out enable_for_gid="" -> immediately recovers!
         adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
             "name": dg_out["name"], "type": dg_out["type"], "connect_host": dg_out["connect_host"],
-            "fallback_group": dg_bak["id"], "enable_for_gid": "",
+            "enable_for_gid": "",
             "ratio": "1.0", "config": {"protocol": "tls_simple"},
         })
         wait_probe(port_r1, "both", True, timeout=20)
         record("7. usergroup_delete_revocation", "deleting VIP group migrates user->#1 and stops restricted live TCP+UDP rules")
 
         # =====================================================================
-        # 8. DEVICEGROUP LIVE MUTATIONS: port_range shrink, allowed_out, connect_host, weight=0 failover & sole stop
+        # 8. DEVICEGROUP LIVE MUTATIONS: port_range shrink, allowed_out, connect_host, weight=0 stop and recovery
         # =====================================================================
         # 8a. port_range shrink excludes port_r1 -> live TCP+UDP stop -> expand back -> recover!
         adm.call(f"/admin/devicegroup/{dg_in['id']}", "POST", {
@@ -711,7 +711,7 @@ def main():
         adm.call(f"/admin/devicegroup/{dg_in['id']}", "POST", {
             "name": dg_in["name"], "type": dg_in["type"], "connect_host": "127.0.0.1",
             "port_range": f"{rule_base}-{rule_base+50}", "ratio": "1.0",
-            "allowed_out": str(dg_bak["id"]), "config": {"direct_policy": 1},
+            "allowed_out": str(dg_other["id"]), "config": {"direct_policy": 1},
         })
         wait_probe(port_r1, "both", False, timeout=20)
         adm.call(f"/admin/devicegroup/{dg_in['id']}", "POST", {
@@ -722,51 +722,40 @@ def main():
         wait_probe(port_r1, "both", True, timeout=20)
         adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
             "name": dg_out["name"], "type": dg_out["type"], "connect_host": f"127.0.0.1:{out_p1_ws}",
-            "fallback_group": dg_bak["id"], "ratio": "1.0",
+            "ratio": "1.0",
             "allowed_in": "999999", "config": {"protocol": "tls_simple"},
         })
         wait_probe(port_r1, "both", False, timeout=20)
         adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
             "name": dg_out["name"], "type": dg_out["type"], "connect_host": f"127.0.0.1:{out_p1_ws}",
-            "fallback_group": dg_bak["id"], "ratio": "1.0",
+            "ratio": "1.0",
             "allowed_in": "", "config": {"protocol": "tls_simple"},
         })
         wait_probe(port_r1, "both", True, timeout=20)
 
-        # 8c. connect_host change -> point dg_out to dead port (with fallback=0) -> stops -> restore real port -> recovers!
+        # 8c. connect_host change -> point dg_out to dead port -> stops -> restore real port -> recovers!
         dead_port = free_port("tcp")
         adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
             "name": dg_out["name"], "type": dg_out["type"], "connect_host": f"127.0.0.1:{dead_port}",
-            "fallback_group": 0, "ratio": "1.0", "config": {"protocol": "tls_simple"},
+            "ratio": "1.0", "config": {"protocol": "tls_simple"},
         })
         wait_probe(port_r1, "both", False, timeout=20)
         adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
             "name": dg_out["name"], "type": dg_out["type"], "connect_host": f"127.0.0.1:{out_p1_ws}",
-            "fallback_group": dg_bak["id"], "ratio": "1.0", "config": {"protocol": "tls_simple"},
+            "ratio": "1.0", "config": {"protocol": "tls_simple"},
         })
         wait_probe(port_r1, "both", True, timeout=20)
 
-        # 8d. Node weight=0 WITH fallback_group -> TCP+UDP failover continues seamlessly!
-        #     Then remove fallback_group while weight=0 -> BOTH TCP & UDP stop! Restore weight=1 -> recovers!
+        # 8d. The selected egress has weight=0: TCP and UDP stop until it recovers.
         st_nodes = adm.call("/system/node/status")["data"]
         out_row = next(r for r in st_nodes if r["id"] == dg_out["id"])
         out_handle = out_row["servers"][0]["handle"]
         adm.call(f"/system/node/weight/{dg_out['id']}/{out_handle}", "PUT", {"value": 0})
         time.sleep(2.0)
-        wait_probe(port_r1, "both", True, timeout=15)  # Failing over to dg_bak!
-        # Remove fallback -> sole exit has weight=0 -> BOTH TCP & UDP must stop!
-        adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
-            "name": dg_out["name"], "type": dg_out["type"], "connect_host": f"127.0.0.1:{out_p1_ws}",
-            "fallback_group": 0, "ratio": "1.0", "config": {"protocol": "tls_simple"},
-        })
         wait_probe(port_r1, "both", False, timeout=20)
-        adm.call(f"/admin/devicegroup/{dg_out['id']}", "POST", {
-            "name": dg_out["name"], "type": dg_out["type"], "connect_host": f"127.0.0.1:{out_p1_ws}",
-            "fallback_group": dg_bak["id"], "ratio": "1.0", "config": {"protocol": "tls_simple"},
-        })
         adm.call(f"/system/node/weight/{dg_out['id']}/{out_handle}", "PUT", {"value": 1})
         wait_probe(port_r1, "both", True, timeout=20)
-        record("8. devicegroup_live_mutations", "port_range shrink + allowed_out + connect_host + weight=0 failover & sole-exit TCP/UDP stop")
+        record("8. devicegroup_live_mutations", "port_range shrink + allowed_out + connect_host + selected egress weight=0 stop/recovery")
 
         # =====================================================================
         # 9. BATCH_CHANGE REAL DATA-PLANE TARGET SWITCH (TAG-A -> TAG-B on TCP & UDP)

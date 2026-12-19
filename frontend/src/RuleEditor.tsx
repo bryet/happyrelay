@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import { errorText, type DeviceGroup, type Rule, type RuleChange } from './api'
-import { directPolicy, entryHost, protocolName, ruleConfig } from './ruleConfig'
+import { directPolicy, entryEndpoint, entryHost, natMappingPort, natMappingPortChange, protocolName, ruleConfig } from './ruleConfig'
 
 export function Dialog({ title, busy, children, onClose }: {
   title: string; busy: boolean; children: ReactNode; onClose: () => void
@@ -35,7 +35,7 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
   onClose: () => void
 }) {
   const template = rule ?? copy
-  const initial = template ? ruleConfig(template) : { protocol: 'tcp', targets: [] }
+  const initial = template ? ruleConfig(template) : { protocol: 'tcp', targets: [], config: {} }
   const inbounds = groups.filter(group => group.type === 'DeviceGroupType_Inbound')
   const outbounds = groups.filter(group => group.type.startsWith('DeviceGroupType_Outbound'))
   const [ingress, setIngress] = useState(() => template?.device_group_in || 0)
@@ -47,6 +47,11 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
   const canDirect = !!ingress && (policy !== 0 || (!inbound && rule?.device_group_out === 0))
   const permittedOutbounds = outbounds.filter(group => permittedPair(inbound, group))
   const outlet = policy === 2 ? '0' : egress
+  const outbound = outbounds.find(group => String(group.id) === outlet)
+  const [publicPort, setPublicPort] = useState(String(natMappingPort(template) || ''))
+  useEffect(() => {
+    setPublicPort(String(natMappingPort(template && String(template.device_group_out) === outlet ? template : undefined) || ''))
+  }, [outlet])
 
   function changeIngress(id: number) {
     const selected = inbounds.find(group => group.id === id)
@@ -70,6 +75,13 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
       return
     }
     const change: RuleChange = {}
+    try {
+      const ports = !outbound && outlet !== '0' ? {} : natMappingPortChange(fields, rule ? initial.config : {}, outlet !== '0')
+      if (Object.keys(ports).length) change.config = ports
+    } catch (error) {
+      setError(errorText(error))
+      return
+    }
     if (!rule || name !== rule.name) change.name = name
     if (port && port !== rule?.listen_port) change.listen_port = port
     if (ingress !== rule?.device_group_in) change.device_group_in = ingress
@@ -98,7 +110,7 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
           {error && <p className="notice" role="alert">{error}</p>}
           <label className="field">规则名称<input name="name" autoFocus required maxLength={160} defaultValue={rule?.name ?? (copy ? `${copy.name.slice(0, 156)} 副本` : undefined)} placeholder="例如：办公网关" /></label>
           <div className="field-grid">
-            <label className="field">入口设备组
+            <label className="field">隧道入口
               <span className="select-wrap">
                 <select value={ingress || ''} required onChange={event => changeIngress(Number(event.target.value))}>
                   <option value="" disabled>选择入口</option>
@@ -110,9 +122,15 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
               </span>
               {entryHost(inbound?.connect_host) && <small className="muted">入口地址 {entryHost(inbound?.connect_host)}</small>}
             </label>
-            <label className="field">出口设备组
+            <label className="field">监听端口
+              <input name="port" type="number" min={1} max={65535} defaultValue={rule?.listen_port || ''} required={!!rule} placeholder="留空自动分配" />
+              {inbound?.port_range && <small className="muted">允许范围 {inbound.port_range}</small>}
+            </label>
+          </div>
+          <div className="field-grid">
+            <label className="field">隧道出口
               <span className="select-wrap">
-                <select aria-label="出口设备组" value={outlet} required disabled={!ingress || policy === 2} onChange={event => setEgress(event.target.value)}>
+                <select aria-label="隧道出口" value={outlet} required disabled={!ingress || policy === 2} onChange={event => setEgress(event.target.value)}>
                   <option value="" disabled>选择出口</option>
                   {canDirect && <option value="0">直接转发</option>}
                   {rule && ingress === rule.device_group_in && rule.device_group_out > 0 && !permittedOutbounds.some(group => group.id === rule.device_group_out) &&
@@ -122,24 +140,24 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
                 <ChevronDown size={16} />
               </span>
             </label>
+            <label className="field">连接端口
+              <input name="tunnel_public_port" type="number" min={1} max={65535} value={outlet === '0' ? '' : publicPort} onChange={event => setPublicPort(event.target.value)} disabled={!outbound || outlet === '0'} placeholder="留空保持原连接方式" />
+              <small className="muted">选填；入口连接此端口，出口继续共用原隧道监听端口。</small>
+              {Number.isInteger(Number(publicPort)) && Number(publicPort) > 0 && entryEndpoint(outbound?.connect_host, Number(publicPort)) &&
+                <small className="muted">{entryEndpoint(outbound?.connect_host, Number(publicPort))}</small>}
+            </label>
           </div>
-          {!inbounds.length && !ingress && <p className="muted field-help">暂无可用入口，请联系管理员配置设备组。</p>}
+          {!inbounds.length && !ingress && <p className="muted field-help">暂无可用入口，请联系管理员添加节点。</p>}
           {inbound && permittedOutbounds.length < outbounds.length && <p className="muted field-help">出口列表已按出入口配对限制筛选。</p>}
-          <div className="field-grid">
-            <label className="field">监听端口
-              <input name="port" type="number" min={1} max={65535} defaultValue={rule?.listen_port || ''} required={!!rule} placeholder="留空自动分配" />
-              {inbound?.port_range && <small className="muted">允许范围 {inbound.port_range}</small>}
-            </label>
-            <label className="field">协议
-              <span className="select-wrap"><select name="protocol" defaultValue={initial.protocol}>
-                {!['tcp', 'udp', 'all'].includes(initial.protocol) && <option value={initial.protocol}>{protocolName(initial.protocol)}</option>}
-                <option value="tcp">TCP</option><option value="udp">UDP</option><option value="all">TCP + UDP</option>
-              </select><ChevronDown size={16} /></span>
-            </label>
-          </div>
+          <label className="field">协议
+            <span className="select-wrap"><select name="protocol" defaultValue={initial.protocol}>
+              {!['tcp', 'udp', 'all'].includes(initial.protocol) && <option value={initial.protocol}>{protocolName(initial.protocol)}</option>}
+              <option value="tcp">TCP</option><option value="udp">UDP</option><option value="all">TCP + UDP</option>
+            </select><ChevronDown size={16} /></span>
+          </label>
           <label className="field">目标地址
-            <textarea name="targets" rows={3} required defaultValue={initial.targets.join('\n')} placeholder="service.example.com:443" />
-            <small className="muted">每行一个主机和端口，IPv6 地址使用方括号。</small>
+            <textarea name="targets" rows={3} required defaultValue={initial.targets.join('\n')} placeholder="service.example.com:443 或 127.0.0.1:8080" />
+            <small className="muted">每行一个主机和端口，IPv6 地址使用方括号。回环地址指向出口节点本机；直接转发时指向入口节点本机。</small>
           </label>
         </div>
         <footer className="dialog-footer">

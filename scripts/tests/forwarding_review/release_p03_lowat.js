@@ -19,8 +19,8 @@ async function main(){
  try{
   const x=await deploy.nodes('P03','lowat');installed.push(...x.installed.map(x=>({...x,service:'nyanpass-node'})));
   // Register before dispatch: deployment may succeed before result validation.
-  installed.push({host:hosts.target,destination:'/opt/happyrelay/node/bin/node',backup:'/opt/happyrelay/review-backups/P03-lowat',service:'nyanpass-backup'});
-  await deploy.backupNode('P03','lowat');
+  installed.push({host:hosts.target,destination:'/opt/happyrelay/node/bin/node',backup:'/opt/happyrelay/review-backups/P03-lowat',service:'nyanpass-node'});
+  await deploy.targetNode('P03','lowat');
   const proof=await audit('P03');assert(proof.actual_hashes.every(x=>x.sha256===(x.host===hosts.master?old.master_sha256:node)));save('P03-lowat-post-deploy-audit',proof);
  }catch(e){
   const outcomes=await Promise.allSettled(installed.map(x=>deploy.checked(x.host,`systemctl stop ${x.service} && install -m 755 ${x.backup}/node ${x.destination} && systemctl start ${x.service}`)));

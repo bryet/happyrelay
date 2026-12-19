@@ -61,9 +61,10 @@
       </div>
       <article class="doc-article">
         <h1 id="node-management-and-technical-acl">Node Management and Technical ACL<a class="anchor-link" href="#node-management-and-technical-acl" aria-label="Section link">#</a></h1>
-<p>Add tunnel ingress, tunnel egress and single tunnel nodes at <code>/admin/device_group</code>. Filter nodes by the three type buttons; new nodes default to the selected type. Configure address, token, port range, protocol, ordering, fallback egress and allowed ingress/egress.</p>
+<p>Node Management offers Tunnel Ingress and Tunnel Egress; single tunnels are managed from their separate left-navigation page.</p>
+<p>Add tunnel ingress and tunnel egress nodes at <code>/admin/device_group</code>. Filter using the two type buttons; new nodes default to the selected type. Configure address, token, port range, protocol and ordering. Create, edit and deploy single tunnels from the separate left-navigation page.</p>
 <p><code>access_mode: shared</code> allows authenticated users. <code>restricted</code> permits only comma-separated <code>allowed_user_ids</code>. An empty restricted list denies every ordinary user. Administrators retain maintenance access; single tunnels still enforce ownership.</p>
-<p>Node types, hidden state, topology policy, target authorization and fallback paths remain checked. Inspect plan receipts and actual forwarding after changes. JSON must satisfy global admission budgets. Expand legacy membership to UID ACL using offline migration before removing the old mapping.</p>
+<p>Node types, hidden state, topology policy and target authorization remain checked. Inspect plan receipts and actual forwarding after changes. JSON must satisfy global admission budgets. Expand legacy membership to UID ACL using offline migration before removing the old mapping.</p>
       </article>
       <nav class="doc-pager" aria-label="Chapter navigation">
     <a class="pager-card pager-prev" href="../user/03-single-tunnel-and-tools.html"><span class="pager-dir">← Previous</span><strong>Single Tunnels and Probes</strong><small>User Guide</small></a>
@@ -88,7 +89,7 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search documentation">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="Search keywords, e.g. fallback_group, --allow-targets, access_mode, Telegram…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="Search keywords, e.g. --allow-targets, access_mode, Telegram…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">

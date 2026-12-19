@@ -33,7 +33,7 @@ async function main(){
  async function master(old){masterSwitched=true;await checked('master',`python3 ${masterRemote}/switch_master.py ${masterRemote}/master-config.json ${old?'restore':'candidate'}`);await ready();assert.equal((await snapshotLab()).find(h=>h.role==='master').sha256,old?masterRelease.before_master_sha256:reference.master_sha256)}
  try{
   await ready();
-  for(const [role,destination,service]of [['egress','/opt/happyrelay/node/bin/node','nyanpass-node'],['ingress','/opt/happyrelay/node/bin/node','nyanpass-node'],['target','/opt/happyrelay/node/bin/node','nyanpass-backup']]){
+  for(const [role,destination,service]of [['egress','/opt/happyrelay/node/bin/node','nyanpass-node'],['ingress','/opt/happyrelay/node/bin/node','nyanpass-node'],['target','/opt/happyrelay/node/bin/node','nyanpass-node']]){
    await checked(role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);
    await upload(hosts[role],previousFile,remote+'/node.next');await upload(hosts[role],path.join(__dirname,'switch_node.py'),remote+'/switch.py');
    const config={task:'RF10',role,destination,service,backup:backup+'/node',before_sha256:current,candidate_sha256:previous};

@@ -61,9 +61,14 @@
       </div>
       <article class="doc-article">
         <h1 id="forward-rules">Forward Rules<a class="anchor-link" href="#forward-rules" aria-label="Section link">#</a></h1>
-<p>Create rules at <code>/forward_rules</code>, selecting permitted ingress and egress groups, a listening port and destination. Direct forwarding depends on device policy; private destinations and resource budgets are checked.</p>
-<p>TCP, UDP, ingress/egress tunnels, fallback egress, PROXY Protocol and supported QUIC, TLS, smux, WS and HTTP tunnel modes remain available. Match node protocol and topology configuration.</p>
-<p>Edit, pause, resume, delete, batch create/update, organize folders, import/export and inspect raw counters. Use rule diagnostics to inspect online, configuration and forwarding state. Check ports, destinations, logs and access policy when a rule fails.</p>
+<p>Create rules at <code>/forward_rules</code> by choosing “Tunnel Ingress” and “Tunnel Egress”, a listening port and destinations. The optional “Connection Port” makes ingress connect to the mapped public port and supports create, edit and copy. Leave it blank to retain the existing connection. Egress keeps its original shared tunnel listener, normally <code>28888</code> or its existing Node configuration. Direct forwarding uses no NAT egress mapping and depends on Node policy; private destinations and resource budgets are checked.</p>
+<p>The dialog uses two rows: Tunnel Ingress beside Listen Port, then Tunnel Egress beside Connection Port. Create, edit and copy dialogs share this layout.</p>
+<p>Targets can use <code>127.0.0.1:8080</code>, <code>[::1]:8080</code> or <code>localhost:8080</code>. Loopback refers to the Node that dials the target: the egress Node for tunneled forwarding, or the ingress Node for direct forwarding, rather than the browser or Master. Create, edit and copy operations preserve local targets without an extra loopback allowlist. Explicit destination blocklists, protected Master addresses and invalid/link-local/multicast address restrictions remain active.</p>
+<p>For a NAT mapping from public <code>40000</code> to local <code>28888</code>, configure the egress public connection host and enter <code>40000</code> in the rule’s Connection Port field. The Master sends <code>public-host:40000</code> to ingress; egress continues listening on <code>28888</code> using its existing startup parameters. Changing or clearing this field changes only the ingress endpoint, without modifying egress listeners or adding local ports. Administrators still configure gateway mappings: UDP for QUIC or TCP for TLS. Reverse tunnels and business-data relay through the Master remain unavailable.</p>
+<p>Rules selecting the same egress continue sharing its tunnel listener, while each rule keeps its own ingress port and destinations. Rules using one NAT mapping should use the same public mapping port. Existing connection pooling, multiplexing, authorization and raw traffic accounting remain unchanged.</p>
+<p>Rules use only the selected egress. When all of its instances are unavailable, the rule fails or pauses; traffic and grants are not sent to another egress.</p>
+<p>TCP, UDP, ingress/egress tunnels, PROXY Protocol and supported QUIC, TLS, smux, WS and HTTP tunnel modes remain available. Match node protocol and topology configuration.</p>
+<p>Edit, pause, resume, delete, batch create/update, import/export and inspect raw counters. Use rule diagnostics to inspect online, configuration and forwarding state. Check ports, destinations, logs and access policy when a rule fails.</p>
 <p>Users can manage only their own rules. Pausing revokes relevant grants. Offline nodes lose security leases and receive recompiled plans after reconnection. Keep journals, receipts and ACK watermarks across upgrades.</p>
       </article>
       <nav class="doc-pager" aria-label="Chapter navigation">
@@ -89,7 +94,7 @@
     <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search documentation">
       <div class="search-input-wrap">
         <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="Search keywords, e.g. fallback_group, --allow-targets, access_mode, Telegram…" autocomplete="off" />
+        <input type="search" id="searchInput" placeholder="Search keywords, e.g. --allow-targets, access_mode, Telegram…" autocomplete="off" />
         <button type="button" class="search-close" data-close-search>Esc</button>
       </div>
       <div class="search-results" id="searchResults">

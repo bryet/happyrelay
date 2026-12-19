@@ -60,7 +60,6 @@ type DeviceGroupSaveRequest struct {
 	AllowedIn      string      `json:"allowed_in"`
 	Note           string      `json:"note"`
 	DownSec        *int        `json:"down_sec"`
-	FallbackGroup  *int64      `json:"fallback_group"`
 	HideStatus     *int        `json:"hide_status"`
 	ShowOrder      *int        `json:"show_order"`
 	Token          string      `json:"token"`
@@ -87,9 +86,6 @@ func (r *DeviceGroupSaveRequest) ToModel() model.DeviceGroup {
 		group.DownSec = *r.DownSec
 	} else {
 		group.DownSec = 30
-	}
-	if r.FallbackGroup != nil {
-		group.FallbackGroup = *r.FallbackGroup
 	}
 	if r.HideStatus != nil {
 		group.HideStatus = *r.HideStatus
@@ -123,7 +119,6 @@ type DeviceGroupUpdateRequest struct {
 	AllowedIn      *string     `json:"allowed_in"`
 	Note           *string     `json:"note"`
 	DownSec        *int        `json:"down_sec"`
-	FallbackGroup  *int64      `json:"fallback_group"`
 	HideStatus     *int        `json:"hide_status"`
 	ShowOrder      *int        `json:"show_order"`
 	Config         interface{} `json:"config"`
@@ -161,9 +156,6 @@ func (r *DeviceGroupUpdateRequest) ToUpdatesMap() map[string]interface{} {
 	}
 	if r.DownSec != nil {
 		updates["down_sec"] = *r.DownSec
-	}
-	if r.FallbackGroup != nil {
-		updates["fallback_group"] = *r.FallbackGroup
 	}
 	if r.HideStatus != nil {
 		updates["hide_status"] = *r.HideStatus
@@ -237,7 +229,7 @@ func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser 
 		// Keep administrative routing and telemetry settings at their defaults on self-service creation.
 		*group = model.DeviceGroup{
 			Name: group.Name, Type: model.DGTypeOutboundByUser, ConnectHost: group.ConnectHost,
-			Note: group.Note, DownSec: group.DownSec, FallbackGroup: group.FallbackGroup,
+			Note: group.Note, DownSec: group.DownSec,
 			ShowOrder: group.ShowOrder, Config: group.Config,
 		}
 	}
@@ -259,13 +251,6 @@ func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser 
 		return nil, err
 	}
 	group.Type = group.NormalizedType()
-	if !group.IsOutbound() {
-		group.FallbackGroup = 0
-	} else if group.FallbackGroup != 0 {
-		if err := validateFallbackGroup(ctx, currentUser, 0, group.FallbackGroup); err != nil {
-			return nil, err
-		}
-	}
 
 	if group.Token == "" {
 		group.Token = middleware.GenerateToken()
@@ -303,7 +288,7 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 	if currentUser != nil && !currentUser.Admin {
 		for field := range updates {
 			switch field {
-			case "name", "connect_host", "note", "down_sec", "fallback_group", "show_order", "config":
+			case "name", "connect_host", "note", "down_sec", "show_order", "config":
 			default:
 				delete(updates, field)
 			}
@@ -318,7 +303,6 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 		updates["name"] = nameStr
 	}
 
-	finalType := group.Type
 	if typeVal, exists := updates["type"]; exists {
 		if t, ok := typeVal.(string); ok && t != "" {
 			tmp := model.DeviceGroup{Type: t}
@@ -327,21 +311,7 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 				return nil, errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
 			}
 			updates["type"] = norm
-			finalType = norm
 		}
-	}
-	finalDG := model.DeviceGroup{Type: finalType}
-	if !finalDG.IsOutbound() {
-		updates["fallback_group"] = 0
-	} else if fbRaw, exists := updates["fallback_group"]; exists {
-		fbID, ok := parseFallbackGroupID(fbRaw)
-		if !ok {
-			return nil, ErrDeviceGroupUnauthorized
-		}
-		if err := validateFallbackGroup(ctx, currentUser, group.ID, fbID); err != nil {
-			return nil, err
-		}
-		updates["fallback_group"] = fbID
 	}
 
 	if cfgRaw, exists := updates["config"]; exists {
@@ -385,7 +355,7 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 	}
 	GlobalNodeManager.ScheduleAllRulePlans()
 	GlobalNodeManager.PushRulesForDeviceGroup(group.ID)
-	GlobalNodeManager.CheckAndPushFailoverRules(group.ID)
+	GlobalNodeManager.ScheduleAllRulePlans()
 
 	return &group, nil
 }
@@ -403,7 +373,7 @@ func (s *deviceGroupService) DeleteDeviceGroups(ctx context.Context, currentUser
 					return err
 				}
 				GlobalNodeManager.DisconnectDeviceGroup(group.ID)
-				GlobalNodeManager.CheckAndPushFailoverRules(group.ID)
+				GlobalNodeManager.ScheduleAllRulePlans()
 				model.DB.WithContext(ctx).Where("dg_id = ?", id).Delete(&model.DeviceGroupFolderRel{})
 				model.DB.WithContext(ctx).Where("device_group_id = ?", id).Delete(&model.TrafficStream{})
 			}
@@ -430,7 +400,7 @@ func (s *deviceGroupService) ResetToken(ctx context.Context, currentUser *model.
 		return "", errors.New("重置失败")
 	}
 	GlobalNodeManager.DisconnectDeviceGroup(group.ID)
-	GlobalNodeManager.CheckAndPushFailoverRules(group.ID)
+	GlobalNodeManager.ScheduleAllRulePlans()
 	return newToken, nil
 }
 
@@ -659,44 +629,4 @@ func (s *deviceGroupService) UpdateGroupOrder(ctx context.Context, user *model.U
 		db = db.Where("uid = ?", user.ID)
 	}
 	return db.Update("show_order", order).Error
-}
-
-func parseFallbackGroupID(raw interface{}) (int64, bool) {
-	switch v := raw.(type) {
-	case int64:
-		return v, true
-	case int:
-		return int64(v), true
-	case uint:
-		return int64(v), true
-	case float64:
-		if v != float64(int64(v)) {
-			return 0, false
-		}
-		return int64(v), true
-	default:
-		return 0, false
-	}
-}
-
-func validateFallbackGroup(ctx context.Context, currentUser *model.User, selfID uint, fallbackID int64) error {
-	if fallbackID == 0 {
-		return nil
-	}
-	if fallbackID < 0 || (selfID > 0 && uint(fallbackID) == selfID) {
-		return ErrDeviceGroupUnauthorized
-	}
-	var fallback model.DeviceGroup
-	if err := model.DB.WithContext(ctx).First(&fallback, fallbackID).Error; err != nil {
-		return ErrDeviceGroupUnauthorized
-	}
-	if !fallback.IsOutbound() {
-		return ErrDeviceGroupUnauthorized
-	}
-	if currentUser != nil && !currentUser.Admin {
-		if err := checkForwardDeviceAccess(currentUser, int64(currentUser.ID), fallback, "出口"); err != nil {
-			return ErrDeviceGroupUnauthorized
-		}
-	}
-	return nil
 }

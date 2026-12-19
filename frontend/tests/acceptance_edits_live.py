@@ -1134,7 +1134,6 @@ def rule_folders():
 def single_tunnel_fields():
     owner, other = live.actor('device-owner'), live.actor('device-outsider')
     device = live.fixtures_tunnel(owner, 'primary-tunnel')
-    fallback = live.fixtures_tunnel(owner, 'backup-tunnel')
     path = '/user/devicegroup'
     def read():
         return next(row for row in live.data(path, token=owner['token']) if row['id'] == device['id'])
@@ -1146,15 +1145,13 @@ def single_tunnel_fields():
         ('note', 'Linux 实验备注', 'note'),
         ('down_sec', 42, 'down_sec'),
         ('tunnel_protocol', 'tls_simple', 'display_protocol'),
-        ('fallback_group', fallback['id'], 'fallback_group'),
         ('note', '', 'note'),
-        ('fallback_group', 0, 'fallback_group'),
     ):
         live.visit(owner, '/device_group', '设备组与单端隧道')
         old = read()
         open_row(name, '编辑')
         if field != 'down_sec':
-            expected = old.get(key) or ('0' if field == 'fallback_group' else '')
+            expected = old.get(key) or ''
             assert dialog_value(field) == str(expected)
         live.dialog({field: value})
         current = read()
@@ -1168,7 +1165,7 @@ def single_tunnel_fields():
     assert live.request(path + f'/{device["id"]}', 'POST', {'name': 'other-user'},
                         other['token'], success=False)['code'] != 0
     assert read()['name'] == name
-    return f'单端设备 #{device["id"]} 逐项改名/地址/备注/阈值/协议/备用组，清空备注和撤销备用可读回；另一账号 UI 无记录且正常写接口拒绝'
+    return f'单端设备 #{device["id"]} 逐项改名/地址/备注/阈值/协议，清空备注可读回；另一账号 UI 无记录且正常写接口拒绝'
 
 
 def delete_ledger_records(*, affiliate):

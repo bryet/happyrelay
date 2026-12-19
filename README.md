@@ -129,6 +129,8 @@ flowchart LR
 
 主控节点分发目录为 `/opt/happyrelay/master/public/download`。主控安装脚本先部署并启动主控，通过健康检查后，从 `bryet/happyrelay` 同版本 GitHub Release 下载 `node_linux_amd64` 和 `node_linux_arm64`，校验 SHA-256 与架构，再生成本机签名、公钥和离线包，由主控 `/download/` 提供下载。两份程序校验通过前不会替换已有节点分发文件；下载或校验失败时安装脚本报错。节点在线安装从主控获取二进制和签名。主控发布包不再携带节点程序；使用 `--tarball` 时仍需联网下载对应版本的节点文件。
 
+节点在线安装的脚本、主控 CA、签名公钥、节点二进制和签名均从指定主控的 `/download/` 获取。在线脚本地址固定，已移除外部脚本线路；下载拒绝重定向，并忽略本机 curl 配置文件。节点接入时获取配置也拒绝重定向。主控负责从 GitHub Releases 下载并保存节点程序。
+
 首次安装时会在本机生成站长专属 RSA-4096 节点签名私钥并打包 `amd64/arm64` 节点在线/离线安装包；重复执行自动热备数据库并执行平滑原地升级（完整保留配置、数据与节点签名私钥）：
 
 ```bash
@@ -162,6 +164,8 @@ happyrelay log          # 查看主控实时日志
 ```
 
 > 转发节点（`node`）直接部署在目标宿主机上，通过「节点管理 → 部署」提供的脚本接入。
+
+需要逐项手工操作时，请查看[主控与节点纯手动部署指南](docs/MANUAL_DEPLOYMENT.md)：不执行安装脚本、不设置环境变量，使用配置文件、命令行参数和手工创建的 systemd 服务，包含自签 HTTPS、节点验签与升级步骤。
 
 ### 方式二：从源码构建
 
@@ -291,6 +295,7 @@ bash frontend/tests/run-linux.sh
 ```
 
 更多目录与验收文档请参阅：
+- [主控与节点纯手动部署指南](docs/MANUAL_DEPLOYMENT.md)
 - [目录结构说明](docs/DIRECTORY_STRUCTURE.md)
 - [项目交接与研发指南](docs/PROJECT_HANDOVER.md)
 - [测试说明指南](docs/TESTING_DOCUMENTATION_GUIDE.md)

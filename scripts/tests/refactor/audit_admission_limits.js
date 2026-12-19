@@ -29,7 +29,7 @@ for flag,key,default in settings:
  out[flag]={'effective':value,'source':source}
 print(json.dumps({'pid':pid,'binary_sha256':hashlib.sha256((proc/'exe').read_bytes()).hexdigest(),'numeric_settings':out}))
 `;
- const outcomes=await Promise.allSettled([['ingress','nyanpass-node'],['egress','nyanpass-node'],['target','nyanpass-backup']].map(async([role,service])=>{
+ const outcomes=await Promise.allSettled([['ingress','nyanpass-node'],['egress','nyanpass-node'],['target','nyanpass-node']].map(async([role,service])=>{
   const r=await exec(hosts[role],'python3 - '+service,source);assert.equal(r.code,0,role+' numeric audit failed');const row={role,...JSON.parse(r.stdout)};assert.equal(row.binary_sha256,summary.node_sha256);
   for(const [flag,expected]of [['process-tcp-limit',16384],['process-pending-limit',1024],['peer-pending-limit',128],['user-udp-buffer-bytes',67108864],['inbound-transport-limit',1024],['inbound-auth-limit',1024]])assert.equal(row.numeric_settings[flag].effective,expected);
   assert.equal(row.numeric_settings['authorized-udp-limit'].effective,4096);

@@ -243,11 +243,11 @@ def devices_and_probe(buyer):
     visit(token, '/device_group', '设备组与单端隧道')
     c.text(device['note'], 'tbody')
     c.row_action(device['name'], '编辑')
-    for label, value in {'note': c.PREFIX + '-changed-note', 'fallback_group': online['id'], 'down_sec': 52, 'tunnel_protocol': 'quic'}.items():
+    for label, value in {'note': c.PREFIX + '-changed-note', 'down_sec': 52, 'tunnel_protocol': 'quic'}.items():
         c.field(label, value)
     c.confirm()
     saved = next(row for row in user(token, '/user/devicegroup') if row['id'] == device['id'])
-    assert (saved['note'], saved['fallback_group'], saved['down_sec'], json.loads(saved['config'])['protocol']) == (c.PREFIX + '-changed-note', online['id'], 52, 'quic')
+    assert (saved['note'], saved['down_sec'], json.loads(saved['config'])['protocol']) == (c.PREFIX + '-changed-note', 52, 'quic')
     c.row(device['name'])
     visit(c.cfg['admin'], '/admin/device_group', '设备组管理')
     for heading in ('允许的用户组 ID', '流量倍率', '备注', '全局排序'):
@@ -285,7 +285,7 @@ def devices_and_probe(buyer):
     c.confirm(timeout=20)
     c.text(online['name'], 'main pre')
     assert re.search(r'\b0% packet loss', c.elements('main pre')[0].text)
-    c.check(True, '设备列表与单端备注、协议、阈值和备用组真实保存，批量移动成功，拨测分组与行内 Ping 通过')
+    c.check(True, '设备列表与单端备注、协议、阈值真实保存，批量移动成功，拨测分组与行内 Ping 通过')
 
 
 def rules_and_navigation(buyer):

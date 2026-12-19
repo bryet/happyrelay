@@ -12,7 +12,6 @@ const source = fs.readFileSync(path.join(repo, 'frontend/src/NodeDeployment.ts')
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
 const { loadMasterCA, nodeInstallCommand, nodeOfflineCommand } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'))
 const master = new URL('https://master.example.test:18888')
-const script = new URL('/download/happyrelay-install.sh', master)
 const args = "-o -t 'fixture-token' -u 'https://master.example.test:18888'"
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'happyrelay-ca-bootstrap-'))
 const certificate = path.join(root, 'master-ca.crt')
@@ -66,17 +65,21 @@ done
   const curl = path.join(mockBin, 'curl')
   fs.writeFileSync(curl, `#!/bin/bash
 set -euo pipefail
-url='' output='' ca='' insecure=0
+[[ "\${1:-}" == --disable ]] || exit 54
+url='' output='' ca='' insecure=0 redirects='' location=0
 printf '%s\\n' "$*" >> "$CURL_CALLS"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) output="$2"; shift 2 ;;
     --cacert) ca="$2"; shift 2 ;;
     --insecure) insecure=1; shift ;;
+    --max-redirs) redirects="$2"; shift 2 ;;
+    --location) location=1; shift ;;
     https://*) url="$1"; shift ;;
     *) shift ;;
   esac
 done
+[[ "$redirects" == 0 && "$location" == 1 ]] || exit 55
 case "$url" in
   https://master.example.test:18888/download/master-ca.crt)
     [[ "$insecure" == 1 ]] || exit 50
@@ -86,6 +89,18 @@ case "$url" in
     [[ "$insecure" == 0 && -n "$ca" ]] || exit 51
     cmp "$ca" "$TRUSTED_CA" || exit 52
     cp "$INSTALL_FIXTURE" "$output"
+    ;;
+  https://master.example.test:18888/download/release-signing.pub)
+    [[ "$insecure" == 0 ]] || exit 56
+    cp "$NODE_PUBLIC_KEY" "$output"
+    ;;
+  https://master.example.test:18888/download/node_linux_amd64|https://master.example.test:18888/download/node_linux_arm64)
+    [[ "$insecure" == 0 ]] || exit 56
+    cp "$NODE_BINARY" "$output"
+    ;;
+  https://master.example.test:18888/download/node_linux_amd64.sig|https://master.example.test:18888/download/node_linux_arm64.sig)
+    [[ "$insecure" == 0 ]] || exit 56
+    cp "$NODE_SIGNATURE" "$output"
     ;;
   *) exit 53 ;;
 esac
@@ -100,7 +115,7 @@ esac
   const runCommand = (command, extraEnv = {}) => spawnSync('bash', ['-c', command.replaceAll('/opt/happyrelay', runtime)], {
     cwd: root, env: { ...env, ...extraEnv }, encoding: 'utf8',
   })
-  const command = nodeInstallCommand(script, args, master, fingerprint)
+  const command = nodeInstallCommand(master, args, fingerprint)
   checked(['bash', '-n', '-c', command])
   const success = runCommand(command)
   assert.equal(success.status, 0, success.stderr)
@@ -131,19 +146,23 @@ esac
   assert.equal(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 1)
   assert.equal(fs.readdirSync(runtime).length, 0)
 
-  const publicTLS = nodeInstallCommand(script, args, master)
+  const publicTLS = nodeInstallCommand(master, args)
   assert.ok(!publicTLS.includes('--insecure'))
   assert.ok(!publicTLS.includes('--ca-cert'))
   assert.ok(publicTLS.includes("--proto '=https'"))
   const httpMaster = new URL('http://master.example.test:18888')
-  const http = nodeInstallCommand(new URL('/download/happyrelay-install.sh', httpMaster), args, httpMaster)
+  const http = nodeInstallCommand(httpMaster, args)
   assert.ok(http.includes("--proto '=http'"))
   assert.ok(!http.includes('--insecure'))
-  const overseas = nodeInstallCommand(new URL('https://downloads.example.test/install.sh'), args, master, fingerprint)
-  assert.equal(overseas.match(/--cacert/g), null, 'a public external script uses system roots')
-  assert.ok(overseas.includes('--ca-cert'))
-  assert.throws(() => nodeInstallCommand(script, args, master, 'bad-fingerprint'), /指纹无效/)
-  assert.throws(() => nodeInstallCommand(script, args, httpMaster, fingerprint), /指纹无效/)
+  assert.throws(() => nodeInstallCommand(master, args, 'bad-fingerprint'), /指纹无效/)
+  assert.throws(() => nodeInstallCommand(httpMaster, args, fingerprint), /指纹无效/)
+  for (const invalid of ['https://user:password@master.example.test', 'https://master.example.test/proxy',
+    'https://master.example.test?download=https://outside.example.test', 'https://master.example.test/#fragment', 'file:///tmp/master']) {
+    assert.throws(() => nodeInstallCommand(new URL(invalid), args), /主控地址/)
+  }
+  const pages = fs.readFileSync(path.join(repo, 'frontend/src/NodePages.tsx'), 'utf8')
+  assert.ok(!pages.includes('dist.clientScript'), 'online script URL cannot be overridden by distribution metadata')
+  assert.ok(!pages.includes('海外线路安装命令'))
 
   // Execute the command actually printed by the Master certificate tool too.
   const certSource = fs.readFileSync(path.join(repo, 'scripts/release/cert.sh'), 'utf8')
@@ -155,7 +174,54 @@ esac
   const cliResult = runCommand(printedCommand)
   assert.equal(cliResult.status, 0, cliResult.stderr)
   assert.deepEqual(fs.readFileSync(saved), fs.readFileSync(certificate))
-  console.log('Node CA bootstrap: browser fingerprint, online/offline and CLI commands, tamper rejection, TLS/HTTP and cleanup passed. No live installation performed.')
+
+  // Run the actual Node installer's download, signature and ELF checks without
+  // its deployment/systemd section. Every requested resource must come from Master.
+  const nodeSource = fs.readFileSync(path.join(repo, 'public/download/happyrelay-install.sh'), 'utf8')
+  const downloadFunction = 'download() {' + nodeSource.split('download() {')[1].split('\n\nif [[ -r "$PUBLIC_KEY" ]]')[0]
+  const nodeChecks = 'if [[ -r "$PUBLIC_KEY" ]]' + nodeSource.split('if [[ -r "$PUBLIC_KEY" ]]')[1].split('\n# Carry forward unrelated environment')[0]
+  const nodeKey = path.join(root, 'node-signing.pub')
+  const nodeBinary = path.join(root, 'node-binary')
+  const nodeSignature = path.join(root, 'node.sig')
+  checked(['openssl', 'pkey', '-in', path.join(root, 'key'), '-pubout', '-out', nodeKey])
+  const runNodeChecks = (arch, machine, command = nodeChecks) => {
+    const stage = path.join(root, 'node-stage-' + arch)
+    fs.mkdirSync(stage, { recursive: true })
+    return runCommand(`set -euo pipefail
+fail() { printf '%s\\n' "$*" >&2; exit 1; }
+${downloadFunction}
+URL=${quoted(master.origin)}
+DOWNLOAD_URL=${quoted(master.origin + '/download')}
+STAGE=${quoted(stage)}
+PUBLIC_KEY=${quoted(path.join(root, 'not-installed-key'))}
+KEY_EXPLICIT=0
+OFFLINE_DIR=''
+KEY_SHA256=''
+ARCH=${arch}
+ELF_MACHINE=${machine}
+CURL_CA_ARGS=(--cacert ${quoted(certificate)})
+${command}`, { NODE_PUBLIC_KEY: nodeKey, NODE_BINARY: nodeBinary, NODE_SIGNATURE: nodeSignature })
+  }
+  for (const [arch, machine] of [['amd64', 62], ['arm64', 183]]) {
+    const binary = Buffer.alloc(64)
+    Buffer.from('7f454c460201', 'hex').copy(binary)
+    binary.writeUInt16LE(machine, 18)
+    fs.writeFileSync(nodeBinary, binary)
+    checked(['openssl', 'dgst', '-sha256', '-sign', path.join(root, 'key'), '-out', nodeSignature, nodeBinary])
+    fs.rmSync(calls)
+    const result = runNodeChecks(arch, machine)
+    assert.equal(result.status, 0, result.stderr)
+    const urls = fs.readFileSync(calls, 'utf8').trim().split('\n').map(line => line.match(/https:\/\/\S+/)?.[0])
+    assert.deepEqual(urls, ['release-signing.pub', 'node_linux_' + arch, 'node_linux_' + arch + '.sig']
+      .map(asset => master.origin + '/download/' + asset))
+    assert.deepEqual(fs.readFileSync(path.join(root, 'node-stage-' + arch, 'node')), binary)
+  }
+  fs.rmSync(calls)
+  const foreign = runNodeChecks('amd64', 62, `download 'https://outside.example.test/node' ${quoted(path.join(root, 'foreign'))}`)
+  assert.notEqual(foreign.status, 0)
+  assert.match(foreign.stderr, /仅允许从指定主控下载/)
+  assert.equal(fs.existsSync(calls), false, 'foreign resources must be rejected before curl runs')
+  console.log('Node CA bootstrap: browser fingerprint, online/offline and CLI commands, tamper rejection, TLS/HTTP, Master-only resources and cleanup passed. No live installation performed.')
 } finally {
   fs.rmSync(root, { recursive: true, force: true })
 }

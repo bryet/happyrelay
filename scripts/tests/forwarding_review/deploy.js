@@ -63,7 +63,7 @@ async function nodes(task, phase = '') {
     throw error;
   }
 }
-async function backupNode(task, phase = '') {
+async function targetNode(task, phase = '') {
   if (!/^[A-Z][0-9]{2}$/.test(task)) throw new Error('Invalid task ID');
   if (phase && !/^[a-z0-9]+$/.test(phase)) throw new Error('Invalid deployment phase');
   const label = task + (phase ? '-' + phase : '');
@@ -72,26 +72,26 @@ async function backupNode(task, phase = '') {
   const remote = '/opt/happyrelay/review-tests/' + label;
   const binary = path.join(root, 'release/bin/node_linux_amd64');
   const sha256 = crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex');
-  const current = await checked(host, 'p=$(systemctl show nyanpass-backup -p MainPID --value); readlink /proc/$p/exe');
-  if (current.stdout.trim() !== destination) throw new Error('Existing backup service does not match inventory');
+  const current = await checked(host, 'p=$(systemctl show nyanpass-node -p MainPID --value); readlink /proc/$p/exe');
+  if (current.stdout.trim() !== destination) throw new Error('Existing target node service does not match inventory');
   await checked(host, `mkdir -p ${backup} ${remote} && if [ ! -f ${backup}/node ]; then cp ${destination} ${backup}/node; fi`);
-  await upload(host, binary, remote + '/backup-node.next');
+  await upload(host, binary, remote + '/target-node.next');
   try {
-    await checked(host, `systemctl stop nyanpass-backup && install -m 755 ${remote}/backup-node.next ${destination} && systemctl start nyanpass-backup`);
-    const actual = await checked(host, 'p=$(systemctl show nyanpass-backup -p MainPID --value); sha256sum /proc/$p/exe');
-    if (!actual.stdout.startsWith(sha256)) throw new Error('Backup node hash mismatch');
-    const result = { task, component: 'existing-backup-node', host, service: 'nyanpass-backup', sha256, backup, deployedAt: new Date().toISOString() };
-    save(label + '-backup-node-deployment', result);
+    await checked(host, `systemctl stop nyanpass-node && install -m 755 ${remote}/target-node.next ${destination} && systemctl start nyanpass-node`);
+    const actual = await checked(host, 'p=$(systemctl show nyanpass-node -p MainPID --value); sha256sum /proc/$p/exe');
+    if (!actual.stdout.startsWith(sha256)) throw new Error('Target node hash mismatch');
+    const result = { task, component: 'target-node', host, service: 'nyanpass-node', sha256, backup, deployedAt: new Date().toISOString() };
+    save(label + '-target-node-deployment', result);
     console.log(JSON.stringify(result));
     return result;
   } catch (error) {
-    await checked(host, `systemctl stop nyanpass-backup && install -m 755 ${backup}/node ${destination} && systemctl start nyanpass-backup`);
+    await checked(host, `systemctl stop nyanpass-node && install -m 755 ${backup}/node ${destination} && systemctl start nyanpass-node`);
     throw error;
   }
 }
-module.exports = { checked, master, nodes, backupNode };
+module.exports = { checked, master, nodes, targetNode };
 if (require.main === module) {
-  const deploy = { master, nodes, backupNode }[process.argv[2]];
+  const deploy = { master, nodes, targetNode }[process.argv[2]];
   if (!deploy) throw new Error('Expected: deploy.js master|nodes TASK');
   deploy(process.argv[3], process.argv[4]).catch(error => { console.error(error.message); process.exitCode = 1; });
 }

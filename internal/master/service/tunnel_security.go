@@ -201,7 +201,7 @@ func compileTunnelPolicyForNodes(input *planSnapshot, self model.DeviceGroup, se
 			targets = []string{net.JoinHostPort(cfg.TargetHost, strconv.Itoa(cfg.TargetPort))}
 		}
 		expires := int64(0)
-		if out.ID == self.ID || (out.FallbackGroup == int64(self.ID) && input.fallbackAllowed(r, out, self)) {
+		if out.ID == self.ID {
 			add(r.ID, uint(r.DeviceGroupIn), targets, cfg.Protocol, expires)
 		}
 	}

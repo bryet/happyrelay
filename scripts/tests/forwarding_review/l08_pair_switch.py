@@ -2,7 +2,7 @@
 import hashlib,json,pathlib,shutil,subprocess,sys,os
 p=pathlib.Path(sys.argv[1]).resolve();assert p.parent.parent==pathlib.Path('/opt/happyrelay/review-tests/L08') and p.parent.name.startswith('paired-') and p.stat().st_mode&0o077==0
 c=json.loads(p.read_text());version=sys.argv[2];assert version in ('A','B','restore');version='B' if version=='restore' else version
-assert (c['role'],c['destination'],c['service']) in [('ingress','/opt/happyrelay/node/bin/node','nyanpass-node'),('egress','/opt/happyrelay/node/bin/node','nyanpass-node'),('target','/opt/happyrelay/node/bin/node','nyanpass-backup')]
+assert (c['role'],c['destination'],c['service']) in [('ingress','/opt/happyrelay/node/bin/node','nyanpass-node'),('egress','/opt/happyrelay/node/bin/node','nyanpass-node'),('target','/opt/happyrelay/node/bin/node','nyanpass-node')]
 dest=pathlib.Path(c['destination']);source=p.parent/('node-'+version)
 sha=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
 assert sha(source)==c['hashes'][version] and sha(dest) in c['hashes'].values(),'Unknown binary; refuse overwrite'

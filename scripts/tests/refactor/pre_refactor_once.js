@@ -33,7 +33,7 @@ async function main(){
  function ownership(){run.write('ownership',{stages,guards,touched:[...touched],performance_run:performanceRun})}
  try{
   token=await login();await ready();
-  for(const [role,destination,service]of [['egress','/opt/happyrelay/node/bin/node','nyanpass-node'],['ingress','/opt/happyrelay/node/bin/node','nyanpass-node'],['target','/opt/happyrelay/node/bin/node','nyanpass-backup']]){
+  for(const [role,destination,service]of [['egress','/opt/happyrelay/node/bin/node','nyanpass-node'],['ingress','/opt/happyrelay/node/bin/node','nyanpass-node'],['target','/opt/happyrelay/node/bin/node','nyanpass-node']]){
    // Only report a boolean; never print argv, environment, or credentials.
    const compat=await checked(role,'python3 - '+service,`import json,pathlib,subprocess,sys\npid=subprocess.check_output(['systemctl','show',sys.argv[1],'-p','MainPID','--value'],text=True).strip()\nargs=(pathlib.Path('/proc')/pid/'cmdline').read_bytes().split(b'\\0')[1:]\nallowed={'t','u','ws-port','tunnel-type','o','version','state-dir','trust-private-network','pool-size','quic-udp-mode','no-prewarm'}\nunknown=[v for v in args if v.startswith(b'-') and v.decode().split('=')[0].lstrip('-') not in allowed]\nassert not unknown\nprint(json.dumps({'legacy_cli_compatible':True}))\n`);assert(JSON.parse(compat.stdout).legacy_cli_compatible);
    await checked(role,`mkdir -p ${remote} ${backup} && chmod 700 ${remote} ${backup}`);

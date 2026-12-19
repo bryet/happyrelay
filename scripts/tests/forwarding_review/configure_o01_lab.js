@@ -4,7 +4,7 @@ async function configure(enabled,scope='all'){
  if(!['all','ingress'].includes(scope))throw Error('Invalid scope');
  const changed=[];
  for(const host of (scope==='all'?[hosts.egress,hosts.ingress,hosts.target]:[hosts.ingress])){
-  const service=host===hosts.target?'nyanpass-backup':'nyanpass-node';
+  const service=host===hosts.target?'nyanpass-node':'nyanpass-node';
   await checked(host,'python3 -',`import pathlib,json,os
 p=pathlib.Path('/etc/systemd/system/${service}.service.d/60-review-diagnostics.conf')
 b=pathlib.Path('/opt/happyrelay/review-backups/O01');b.mkdir(parents=True,exist_ok=True);os.chmod(b,0o700)
