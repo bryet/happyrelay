@@ -14,7 +14,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/instal
 
 安装后的主控和节点目录分别为 `/opt/happyrelay/master`、`/opt/happyrelay/node`。节点安装脚本和二进制从指定主控获取；主控安装包内置两种架构的节点程序，安装脚本将它们发布到主控下载目录。
 
-纯手动操作请阅读[主控与节点手动部署指南](docs/MANUAL_DEPLOYMENT.md)，其中不执行安装脚本、不设置环境变量。
+纯手动操作请阅读[主控与节点手动部署指南](docs/MANUAL_DEPLOYMENT.md)，主控和节点均可直接解压发布包、修改预置配置并启动。
 
 ## 从源码构建
 
@@ -55,7 +55,7 @@ cp -a docs/manual/site/. public/docs/
 
 ## 发布
 
-[GitHub 工作流](.github/workflows/release.yml) 构建 Linux amd64/arm64 主控、节点、维护工具、控制台和使用手册。每个主控归档均内置两种架构的节点程序，Release 也单独附带两个节点二进制供手动部署。主控安装脚本从归档中读取节点程序并发布到主控下载目录。安装默认仓库为 `bryet/happyrelay`。
+[GitHub 工作流](.github/workflows/release.yml) 构建 Linux amd64/arm64 主控、节点、维护工具、控制台和使用手册。主控归档包含可直接编辑的配置文件和双架构节点程序。Release 同时提供节点部署包和独立节点二进制。主控安装脚本从归档中读取节点程序并发布到主控下载目录。安装默认仓库为 `bryet/happyrelay`。
 
 源码仓库不保存依赖缓存、编译产物、历史测试脚本或原始实验数据。`frontend/dist`、`docs/manual/site` 等目录由构建生成。
 

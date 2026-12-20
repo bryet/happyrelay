@@ -1,0 +1,19 @@
+[Unit]
+Description=happyrelay Node Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/happyrelay/node
+ExecStart=/opt/happyrelay/node/start-node.sh
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=1048576
+UMask=0077
+StandardOutput=append:/opt/happyrelay/node/logs/node.log
+StandardError=append:/opt/happyrelay/node/logs/node.log
+
+[Install]
+WantedBy=multi-user.target

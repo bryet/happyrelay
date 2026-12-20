@@ -1,0 +1,19 @@
+[Unit]
+Description=happyrelay Master
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/happyrelay/master
+ExecStart=/opt/happyrelay/master/start-master.sh
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=1048576
+UMask=0077
+StandardOutput=append:/opt/happyrelay/master/logs/master.log
+StandardError=append:/opt/happyrelay/master/logs/master.log
+
+[Install]
+WantedBy=multi-user.target

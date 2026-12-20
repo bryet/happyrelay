@@ -215,7 +215,7 @@ if [[ -n "$OFFLINE_DIR" ]]; then
     [[ "$OFFLINE_DIR" == /* ]] || fail '离线目录必须为绝对路径'
     cp -- "$OFFLINE_DIR/node" "$STAGE/node"
 else
-    printf '正在从主控下载 %s 节点程序: %s\n' "$ARCH" "$DOWNLOAD_URL"
+    printf '正在从主控下载 %s 节点程序: %s/node_linux_%s\n' "$ARCH" "$DOWNLOAD_URL" "$ARCH"
     download "$DOWNLOAD_URL/node_linux_$ARCH" "$STAGE/node"
 fi
 chmod 0755 "$STAGE/node"
@@ -307,7 +307,17 @@ for ((attempt=0; attempt<30; attempt++)); do
     fi
     sleep 1
 done
-((READY == 1)) || fail '未确认节点回连，请检查 journalctl -u happyrelay-node；已恢复原配置'
+if ((READY != 1)); then
+    printf '%s\n' '未检测到节点鉴权成功日志，以下是本次启动日志，便于定位主控地址、令牌或代理连接问题：' >&2
+    if command -v journalctl >/dev/null; then
+        journalctl -u "$SERVICE" -n 80 -o cat --no-pager >&2 || true
+    fi
+    if [[ -f "$APP_DIR/logs/node.log" ]]; then
+        printf '%s\n' '--- /opt/happyrelay/node/logs/node.log ---' >&2
+        tail -n 80 "$APP_DIR/logs/node.log" >&2 || true
+    fi
+    fail '未确认节点回连；已恢复原二进制与服务配置，journal 保留'
+fi
 systemctl enable "$SERVICE"
 rm -f "$LEGACY_KEY_FILE"
 rmdir "$(dirname "$LEGACY_KEY_FILE")" 2>/dev/null || true

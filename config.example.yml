@@ -21,8 +21,9 @@ user-rate-limit: 60
 # 同源面板无需跨域。独立 API 客户端可用逗号分隔列出允许的来源。
 allow-origins: ""
 
-# List only reverse proxies you operate. An empty list ignores forwarding headers.
-trusted-proxies: []
+# The manual deployment guide uses a same-host reverse proxy.
+trusted-proxies:
+  - "127.0.0.1"
 
 # 可在 Master 终止 TLS，或使用同机 HTTPS 反向代理。
 tls-cert: ""
@@ -30,7 +31,7 @@ tls-key: ""
 
 # Redis 缓存与分布式队列配置 (可选，未启用或连接失败自动平滑降级至高性能内存模式)
 redis:
-  enabled: true
+  enabled: false
   addr: "127.0.0.1:6379"
   password: ""
   db: 0
