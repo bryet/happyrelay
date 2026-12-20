@@ -50,7 +50,7 @@ previous_setting() {
 
 [[ $(id -u) == 0 ]] || fail '需要 root 权限，请使用 sudo 或切换到 root'
 [[ $(uname -s) == Linux ]] || fail '目前仅支持 Linux systemd 节点'
-for command in systemctl openssl install mktemp flock tr grep sed awk cp mv; do
+for command in systemctl openssl install mktemp flock tr grep sed awk cp mv tar; do
     command -v "$command" >/dev/null || fail "缺少命令: $command"
 done
 
@@ -215,8 +215,10 @@ if [[ -n "$OFFLINE_DIR" ]]; then
     [[ "$OFFLINE_DIR" == /* ]] || fail '离线目录必须为绝对路径'
     cp -- "$OFFLINE_DIR/node" "$STAGE/node"
 else
-    printf '正在从主控下载 %s 节点程序: %s/node_linux_%s\n' "$ARCH" "$DOWNLOAD_URL" "$ARCH"
-    download "$DOWNLOAD_URL/node_linux_$ARCH" "$STAGE/node"
+    archive="happyrelay-node-linux-${ARCH}.tar.gz"
+    printf '正在从主控下载 %s 节点压缩包: %s/%s\n' "$ARCH" "$DOWNLOAD_URL" "$archive"
+    download "$DOWNLOAD_URL/$archive" "$STAGE/node-package.tar.gz"
+    tar -xOzf "$STAGE/node-package.tar.gz" happyrelay/node/bin/node > "$STAGE/node" || fail '节点压缩包缺少 happyrelay/node/bin/node'
 fi
 chmod 0755 "$STAGE/node"
 

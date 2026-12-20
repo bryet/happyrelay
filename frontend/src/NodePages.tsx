@@ -5,7 +5,7 @@ import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Me
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
 import { isManagedNode, managedNodeTypes, nodeType, nodeTypeLabel } from './NodeTypes'
-import { nodeInstallCommand, nodeOfflineCommand } from './NodeDeployment'
+import { nodeInstallCommand } from './NodeDeployment'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
 const name: Field = { key: 'name', label: '名称', required: true }
@@ -35,7 +35,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/download/happyrelay_config.json', { signal: controller.signal, cache: 'no-store', mode: 'same-origin', redirect: 'error' })
+    fetch('/config/happyrelay_config.json', { signal: controller.signal, cache: 'no-store', mode: 'same-origin', redirect: 'error' })
       .then(response => response.ok ? response.json() : null)
       .then(value => { if (!controller.signal.aborted) setDist(object(value)) })
       .catch(() => { /* The default installer remains available. */ })
@@ -50,11 +50,10 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   ].join(' ')
   const master = new URL(location.origin)
   const command = nodeInstallCommand(master, args)
-  const downloads = Object.entries(object(dist.offlinePkgs)).flatMap(([label, value]) => {
+  const downloads = Object.entries(object(dist.nodePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
   })
-  const hasOfflineArchive = downloads.some(({ url }) => /\.(tar\.gz|tgz)$/.test(url.pathname))
   return <Dialog title="节点部署" busy={false} onClose={close}>
     <div className="dialog-body section-stack">
       <h3>{string(row.name)}</h3>
@@ -63,16 +62,13 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />
         允许私网 HTTP 安装（仅限已建立信任的节点）
       </label>}
-      <p className="muted">安装脚本和节点程序均从当前主控下载。</p>
+      <p className="muted">安装脚本和对应架构的节点压缩包均从当前主控下载。</p>
       {location.protocol === 'https:' && <p className="muted">节点通过系统 CA 校验主控 HTTPS 证书。</p>}
       <CopyText label="在线安装命令" value={command} />
       {downloads.length > 0 && <>
-        <h3>离线下载</h3>
+        <h3>节点部署包</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
-        {hasOfflineArchive && <>
-          <p className="muted">将对应架构的离线包上传到节点并重命名为 offline.tar.gz，在同一目录执行安装命令。</p>
-          <CopyText label="离线安装命令" value={nodeOfflineCommand(args, master)} multiline />
-        </>}
+        <p className="muted">手动部署时下载对应架构压缩包并解压到 /opt，再编辑 config/node.env 后启动节点服务。</p>
       </>}
       <div><button className="button" type="button" aria-expanded={showConfig} onClick={() => setShowConfig(value => !value)}>
         {showConfig ? '隐藏节点配置' : '查看节点配置'}

@@ -19,8 +19,3 @@ export function nodeInstallCommand(master: URL, args: string): string {
   const target = bootstrap(master)
   return `bash <(curl -fsSL ${shellArg(target.installer)}) ${args} -u ${shellArg(target.url)}`
 }
-
-export function nodeOfflineCommand(args: string, master: URL): string {
-  const target = bootstrap(master)
-  return `d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && mkdir "$d/package" && tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$d/package" && bash "$d/package/offline.sh" ${args} -u ${shellArg(target.url)}`
-}

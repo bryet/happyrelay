@@ -544,7 +544,6 @@ export const ZH_TO_EN: Record<string, string> = {
   '在线安装命令': 'Online Install Command',
   '离线安装命令': 'Offline Install Command',
   '离线下载': 'Offline Package',
-  '将对应架构的离线包上传到节点并重命名为 offline.tar.gz，在同一目录执行安装命令。': 'Upload the matching architecture tarball as offline.tar.gz and run the install command in the same directory.',
   '已根据关联规则目标地址自动附加目标白名单：': 'Automatically appended target allowlist from bound rules:',
   '查看令牌': 'View Token',
   '节点令牌': 'Node Token',

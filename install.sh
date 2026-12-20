@@ -55,7 +55,7 @@ happyrelay Master 一键安装 / 升级脚本
   --tls-ip <ip>         配合 ip-acme / self-signed 指定主控 IP（默认自动探测）
   --admin <username>    首次安装管理员用户名（默认 admin）
   --admin-pass <pass>   首次安装管理员密码（默认自动生成 18 位随机强密码）
-  --tarball <path>      使用本地主控发布包（含两种架构节点程序，部署时无需从 Release 下载）
+  --tarball <path>      使用本地主控发布包（含两种架构节点压缩包，无需另行下载）
   -y, --yes             非交互模式，直接采用参数或默认值
   -h, --help            显示帮助信息
 
@@ -208,7 +208,7 @@ validate_sqlite_config() {
 
 validate_release_payload() {
     local stage="$1" file
-    for file in master offline.sh happyrelay.sh cert.sh public/download/happyrelay-install.sh public/download/happyrelay_config.json public/download/happyrelay_update.json node-assets/node_linux_amd64 node-assets/node_linux_arm64; do
+    for file in master offline.sh happyrelay.sh cert.sh public/download/happyrelay-install.sh public/download/happyrelay-node-linux-amd64.tar.gz public/download/happyrelay-node-linux-arm64.tar.gz public/config/happyrelay_config.json public/config/happyrelay_update.json; do
         if [ ! -s "$stage/$file" ]; then
             log_error "发布包缺少安装/分发文件: ${file}"
             return 1
@@ -231,33 +231,21 @@ select_release_version() {
 }
 
 sync_node_downloads() {
-    local stage="$1" node_stage="${WORK_DIR}/node-releases"
-    local narch asset package="${WORK_DIR}/node-releases/package"
-    install -d -m 0700 "$node_stage" || return 1
-    install -d -m 0700 "$package" || return 1
-    install -m 0755 "$stage/offline.sh" "$package/offline.sh" || return 1
-    install -m 0755 "${DOWNLOAD_DIR}/happyrelay-install.sh" "$package/happyrelay-install.sh" || return 1
-    for narch in amd64 arm64; do
-        asset="node_linux_${narch}"
-        log_info "正在从主控发布包准备节点程序: ${asset}"
-        install -m 0755 "$stage/node-assets/$asset" "$node_stage/$asset" || return 1
-        install -m 0755 "$node_stage/$asset" "$package/node" || return 1
-        tar -C "$package" -czf "$node_stage/happyrelay-offline-linux-${narch}.tar.gz" offline.sh happyrelay-install.sh node || return 1
-    done
-
+    local stage="$1" file
     install -d -m 0755 "$DOWNLOAD_DIR" || return 1
-    local file mode
-    for file in node_linux_amd64 node_linux_arm64 happyrelay-offline-linux-amd64.tar.gz happyrelay-offline-linux-arm64.tar.gz; do
-        mode=0644
-        case "$file" in node_linux_amd64|node_linux_arm64) mode=0755 ;; esac
-        install -m "$mode" "$node_stage/$file" "$DOWNLOAD_DIR/$file.new" || return 1
+    for file in happyrelay-node-linux-amd64.tar.gz happyrelay-node-linux-arm64.tar.gz; do
+        install -m 0644 "$stage/public/download/$file" "$DOWNLOAD_DIR/$file.new" || return 1
         mv -f "$DOWNLOAD_DIR/$file.new" "$DOWNLOAD_DIR/$file" || return 1
     done
-    rm -f "$DOWNLOAD_DIR/node_linux_amd64.sig" "$DOWNLOAD_DIR/node_linux_arm64.sig" "$DOWNLOAD_DIR/release-signing.pub" "$DOWNLOAD_DIR/release-signing.pub.sha256" "$DOWNLOAD_DIR/SHA256SUMS.txt"
+    find "$DOWNLOAD_DIR" -mindepth 1 -maxdepth 1 \
+        ! -name happyrelay-install.sh \
+        ! -name happyrelay-node-linux-amd64.tar.gz \
+        ! -name happyrelay-node-linux-arm64.tar.gz \
+        -exec rm -rf -- {} + || return 1
     rm -f "$LEGACY_SIGNING_KEY" "$LEGACY_SIGNING_PUB"
     rmdir "$(dirname "$LEGACY_SIGNING_KEY")" 2>/dev/null || true
-    log_ok "主控发布包中的双架构节点程序已发布。"
-    log_info "主控节点分发目录: ${DOWNLOAD_DIR}（节点机器从主控 /download 下载）"
+    log_ok "主控下载目录已整理为两个节点压缩包和在线安装脚本。"
+    log_info "主控节点分发目录: ${DOWNLOAD_DIR}"
 }
 
 main() {
@@ -331,9 +319,10 @@ main() {
         log_info "主控发布包下载完成，正在检查压缩包内容..."
     fi
 
-    local stage="${WORK_DIR}/extract"
-    mkdir -p "$stage"
-    tar -xzf "$tarball_path" -C "$stage"
+    local extract_root="${WORK_DIR}/extract"
+    mkdir -p "$extract_root"
+    tar -xzf "$tarball_path" -C "$extract_root"
+    local stage="${extract_root}/happyrelay/master"
 
     validate_release_payload "$stage"
     select_release_version "$stage"
@@ -360,7 +349,7 @@ main() {
             install -m 0644 "${stage}/public/${f}" "${APP_DIR}/public/${f}"
         fi
     done
-    for dir in assets console docs; do
+    for dir in assets console docs config; do
         if [ -d "${stage}/public/${dir}" ]; then
             rm -rf "${APP_DIR}/public/${dir}.new" "${APP_DIR}/public/${dir}.old"
             cp -a "${stage}/public/${dir}" "${APP_DIR}/public/${dir}.new"
@@ -371,10 +360,7 @@ main() {
             rm -rf "${APP_DIR}/public/${dir}.old"
         fi
     done
-    for f in happyrelay-install.sh happyrelay_config.json happyrelay_update.json; do
-        install -m 0644 "${stage}/public/download/${f}" "${DOWNLOAD_DIR}/${f}"
-    done
-    chmod 0755 "${DOWNLOAD_DIR}/happyrelay-install.sh"
+    install -m 0755 "${stage}/public/download/happyrelay-install.sh" "${DOWNLOAD_DIR}/happyrelay-install.sh"
 
     # 3. Store the CLI with the Master; the system PATH entry is only a link
     local cli_source="${stage}/happyrelay.sh"

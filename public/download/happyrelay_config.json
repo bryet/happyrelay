@@ -1,8 +1,0 @@
-{
-  "clientScript": "/download/happyrelay-install.sh",
-  "enableFunctions": [],
-  "offlinePkgs": {
-    "Linux x86_64": "/download/happyrelay-offline-linux-amd64.tar.gz",
-    "Linux aarch64": "/download/happyrelay-offline-linux-arm64.tar.gz"
-  }
-}

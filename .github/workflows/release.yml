@@ -81,53 +81,59 @@ jobs:
           REL_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           mkdir -p dist/release
-          for arch in amd64 arm64; do
-            stage="dist/stage-${arch}"
-            rm -rf "$stage"
-            mkdir -p "$stage/public/console" "$stage/public/docs" "$stage/public/download" "$stage/node-assets" "$stage/data" "$stage/logs" "$stage/backups"
 
-            install -m 0755 "dist/bin/master_linux_${arch}" "$stage/master"
-            install -m 0755 "dist/bin/maintenance_linux_${arch}" "$stage/maintenance"
-            install -m 0755 scripts/release/start-master.sh "$stage/start-master.sh"
-            install -m 0644 scripts/release/happyrelay-master.service "$stage/happyrelay-master.service"
-            printf '%s\n' "$REL_VERSION" > "$stage/VERSION"
-            install -m 0755 scripts/release/offline.sh "$stage/offline.sh"
-            install -m 0755 scripts/release/happyrelay.sh "$stage/happyrelay.sh"
-            install -m 0755 scripts/release/cert.sh "$stage/cert.sh"
-            cp config.example.yml "$stage/config.yml"
-            cp LICENSE "$stage/LICENSE"
-
-            # Static public assets + freshly built console + online manual
-            cp -a public/. "$stage/public/"
-            rm -rf "$stage/public/console" "$stage/public/docs" \
-              "$stage/public/download/node_"* "$stage/public/download/"*.tar.gz \
-              "$stage/public/download/"*.sig "$stage/public/download/release-signing.pub" \
-              "$stage/public/download/SHA256SUMS.txt"
-            mkdir -p "$stage/public/console" "$stage/public/docs"
-            cp -a frontend/dist/. "$stage/public/console/"
-            cp -a docs/manual/site/. "$stage/public/docs/"
-
-            # Carry both Node architectures so the installer can seed node downloads
-            # entirely from the Master archive.
-            install -m 0755 dist/bin/node_linux_amd64 "$stage/node-assets/node_linux_amd64"
-            install -m 0755 dist/bin/node_linux_arm64 "$stage/node-assets/node_linux_arm64"
-            install -m 0755 dist/bin/node_linux_amd64 "$stage/public/download/node_linux_amd64"
-            install -m 0755 dist/bin/node_linux_arm64 "$stage/public/download/node_linux_arm64"
-
-            chmod 0755 "$stage/public/download/happyrelay-install.sh"
-
-            tar -C "$stage" -czf "dist/release/happyrelay-linux-${arch}.tar.gz" .
-          done
-
+          # Node packages contain their complete /opt/happyrelay/node layout.
           for arch in amd64 arm64; do
             node_stage="dist/node-stage-${arch}"
+            node_root="$node_stage/happyrelay/node"
             rm -rf "$node_stage"
-            mkdir -p "$node_stage/bin" "$node_stage/config" "$node_stage/data/state" "$node_stage/logs"
-            install -m 0755 "dist/bin/node_linux_${arch}" "$node_stage/bin/node"
-            install -m 0755 scripts/release/start-node.sh "$node_stage/start-node.sh"
-            install -m 0644 scripts/release/happyrelay-node.service "$node_stage/happyrelay-node.service"
-            install -m 0600 scripts/release/node.env "$node_stage/config/node.env"
-            tar -C "$node_stage" -czf "dist/release/happyrelay-node-linux-${arch}.tar.gz" .
+            mkdir -p "$node_root/bin" "$node_root/config" "$node_root/data/state" "$node_root/logs" "$node_root/systemd"
+            install -m 0755 "dist/bin/node_linux_${arch}" "$node_root/bin/node"
+            install -m 0755 scripts/release/start-node.sh "$node_root/start-node.sh"
+            install -m 0644 scripts/release/happyrelay-node.service "$node_root/happyrelay-node.service"
+            install -m 0644 scripts/release/happyrelay-node.service "$node_root/systemd/happyrelay-node.service"
+            install -m 0600 scripts/release/node.env "$node_root/config/node.env"
+            tar -C "$node_stage" -czf "dist/release/happyrelay-node-linux-${arch}.tar.gz" happyrelay
+          done
+
+          # Each master package contains both node architecture packages for
+          # the online installer served from /download/.
+          for arch in amd64 arm64; do
+            stage="dist/stage-${arch}"
+            master_root="$stage/happyrelay/master"
+            rm -rf "$stage"
+            mkdir -p "$master_root/public/console" "$master_root/public/docs" "$master_root/public/download" "$master_root/public/config" "$master_root/data" "$master_root/logs" "$master_root/backups"
+
+            install -m 0755 "dist/bin/master_linux_${arch}" "$master_root/master"
+            install -m 0755 "dist/bin/maintenance_linux_${arch}" "$master_root/maintenance"
+            install -m 0755 scripts/release/start-master.sh "$master_root/start-master.sh"
+            install -m 0644 scripts/release/happyrelay-master.service "$master_root/happyrelay-master.service"
+            printf '%s\n' "$REL_VERSION" > "$master_root/VERSION"
+            install -m 0755 scripts/release/offline.sh "$master_root/offline.sh"
+            install -m 0755 scripts/release/happyrelay.sh "$master_root/happyrelay.sh"
+            install -m 0755 scripts/release/cert.sh "$master_root/cert.sh"
+            cp config.example.yml "$master_root/config.yml"
+            cp LICENSE "$master_root/LICENSE"
+
+            # Static public assets + freshly built console + online manual
+            cp -a public/. "$master_root/public/"
+            rm -rf "$master_root/public/console" "$master_root/public/docs"
+            find "$master_root/public/download" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+            mkdir -p "$master_root/public/console" "$master_root/public/docs"
+            cp -a frontend/dist/. "$master_root/public/console/"
+            cp -a docs/manual/site/. "$master_root/public/docs/"
+            install -m 0755 public/download/happyrelay-install.sh "$master_root/public/download/happyrelay-install.sh"
+            install -m 0644 "dist/release/happyrelay-node-linux-amd64.tar.gz" "$master_root/public/download/happyrelay-node-linux-amd64.tar.gz"
+            install -m 0644 "dist/release/happyrelay-node-linux-arm64.tar.gz" "$master_root/public/download/happyrelay-node-linux-arm64.tar.gz"
+            chmod 0755 "$master_root/public/download/happyrelay-install.sh"
+            actual_download_files=$(find "$master_root/public/download" -maxdepth 1 -type f -printf '%f\n' | sort)
+            expected_download_files=$'happyrelay-install.sh\nhappyrelay-node-linux-amd64.tar.gz\nhappyrelay-node-linux-arm64.tar.gz'
+            if [[ "$actual_download_files" != "$expected_download_files" ]]; then
+              echo "::error::Unexpected files in Master public/download: ${actual_download_files}"
+              exit 1
+            fi
+
+            tar -C "$stage" -czf "dist/release/happyrelay-linux-${arch}.tar.gz" happyrelay
           done
 
       - name: Publish GitHub Release
@@ -148,12 +154,10 @@ jobs:
             ### 交流与文档
             - 项目主页与完整文档：https://github.com/${{ github.repository }}
 
-            > 每个主控压缩包都包含 amd64 和 arm64 节点程序，并预先放入 `/download/`。Release 还提供独立节点二进制及可直接解压部署的节点包。
+            > 主控和节点压缩包均包含完整的 `/opt/happyrelay/...` 目录结构，可直接解压到 `/opt`。主控包的 `/download/` 仅包含两个节点压缩包和在线安装脚本。
             > 已安装的旧节点需使用新的在线安装命令重新安装一次，之后即可使用在线更新流程。
           files: |
             dist/release/happyrelay-linux-amd64.tar.gz
             dist/release/happyrelay-linux-arm64.tar.gz
             dist/release/happyrelay-node-linux-amd64.tar.gz
             dist/release/happyrelay-node-linux-arm64.tar.gz
-            dist/bin/node_linux_amd64
-            dist/bin/node_linux_arm64
