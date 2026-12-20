@@ -10,6 +10,8 @@ Linux amd64/arm64 可使用主控安装脚本：
 bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/install.sh)
 ```
 
+安装脚本默认使用 `18888` 端口监听纯 HTTP，适合部署完成后由 Nginx 反向代理提供 HTTPS。需要直接启用证书时，再显式传入 `--domain` 或 `--tls-mode`。
+
 安装后的主控和节点目录分别为 `/opt/happyrelay/master`、`/opt/happyrelay/node`。节点安装所需脚本、公钥、证书、二进制和签名均从指定主控获取；主控负责从同版本 GitHub Release 下载节点程序并签名。
 
 纯手动操作请阅读[主控与节点手动部署指南](docs/MANUAL_DEPLOYMENT.md)，其中不执行安装脚本、不设置环境变量。

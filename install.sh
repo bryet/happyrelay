@@ -14,9 +14,12 @@ PUB_DIR="${APP_DIR}/keys"
 DOWNLOAD_DIR="${APP_DIR}/public/download"
 SERVICE_NAME="happyrelay-master"
 VERSION="${HAPPYRELAY_VERSION:-}"
+DEFAULT_PORT=18888
 PORT="${HAPPYRELAY_PORT:-}"
 DOMAIN="${HAPPYRELAY_DOMAIN:-}"
-TLS_MODE="${HAPPYRELAY_TLS_MODE:-}"
+# Fresh deployments intentionally start as plain HTTP. HTTPS remains available
+# only when the caller explicitly selects a TLS mode or passes --domain.
+TLS_MODE="${HAPPYRELAY_TLS_MODE:-http}"
 TLS_IP="${HAPPYRELAY_TLS_IP:-}"
 ADMIN_USER="${HAPPYRELAY_ADMIN:-admin}"
 ADMIN_PASS="${HAPPYRELAY_ADMIN_PASS:-}"
@@ -47,8 +50,8 @@ happyrelay Master 一键安装 / 升级脚本
 选项:
   --version <tag>       指定安装版本（如 v1.0.0，默认拉取 GitHub 最新 Release）
   --port <port>         指定主控监听端口（默认 18888）
-  --domain <domain>     绑定域名并自动配置 Caddy HTTPS 反向代理（等价 --tls-mode domain）
-  --tls-mode <mode>     HTTPS 模式: domain | ip-acme | self-signed | http
+  --domain <domain>     显式启用 Caddy HTTPS 反向代理（等价 --tls-mode domain）
+  --tls-mode <mode>     显式选择 HTTPS 模式: domain | ip-acme | self-signed | http
   --tls-ip <ip>         配合 ip-acme / self-signed 指定主控 IP（默认自动探测）
   --admin <username>    首次安装管理员用户名（默认 admin）
   --admin-pass <pass>   首次安装管理员密码（默认自动生成 18 位随机强密码）
@@ -330,67 +333,27 @@ main() {
         exit 1
     fi
 
-    # Interactive prompts only on fresh install when running in a TTY
+    # Interactive prompts only on fresh install when running in a TTY. The
+    # listener protocol is intentionally plain HTTP so an external Nginx or
+    # another reverse proxy can terminate HTTPS after installation.
     if [ "$is_upgrade" = "0" ] && [ "$NON_INTERACTIVE" = "0" ] && [ -c /dev/tty ] && [ -t 1 ]; then
         if [ -z "$PORT" ]; then
-            read -r -p "1) 主控监听端口 [默认 18888]: " input_port < /dev/tty || true
-            PORT="${input_port:-18888}"
-        fi
-        if [ -z "$TLS_MODE" ]; then
-            echo ""
-            echo "2) 请选择主控 HTTPS / 证书模式:"
-            echo "   1. 绑定域名（Caddy 自动申请与续签 Let's Encrypt 证书，推荐）"
-            echo "   2. 公网 IP / 内网 IP 启用 HTTPS（支持 Let's Encrypt 正式 IP 证书或带 IP SAN 自签证书）"
-            echo "   3. 仅 HTTP 监听（已有 Nginx/Cloudflare/1Panel 前置反代，或纯内网测试）"
-            read -r -p "   请输入选项 [1-3, 默认 1]: " tls_choice < /dev/tty || true
-            case "${tls_choice:-1}" in
-                1)
-                    read -r -p "   请输入已解析到本机的域名（如 panel.example.com，留空将切到选项 2）: " input_domain < /dev/tty || true
-                    if [ -n "${input_domain:-}" ]; then
-                        DOMAIN="$input_domain"
-                        TLS_MODE="domain"
-                    else
-                        tls_choice="2"
-                    fi
-                    ;;
-            esac
-            if [ "${tls_choice:-1}" = "2" ] && [ -z "$TLS_MODE" ]; then
-                local detected_ip
-                detected_ip=$(detect_public_ip)
-                echo "   请选择 IP 证书方式:"
-                echo "     a. 自动申请 Let's Encrypt 正式公网 IP 证书（浏览器/节点原生零警告信任，需 80 端口公网可达，每 12h 自动巡检续签）"
-                echo "     b. 生成带 IP SAN 的自签证书（无需 80 端口，适合内网或受限网络，安装后提供节点一键信任命令）"
-                read -r -p "   请输入 [a/b, 默认 a]: " ip_sub < /dev/tty || true
-                read -r -p "   请输入主控 IP [默认 ${detected_ip}]: " input_ip < /dev/tty || true
-                TLS_IP="${input_ip:-$detected_ip}"
-                if [ "${ip_sub:-a}" = "b" ] || [ "${ip_sub:-a}" = "B" ]; then
-                    TLS_MODE="self-signed"
-                else
-                    TLS_MODE="ip-acme"
-                fi
-            elif [ "${tls_choice:-1}" = "3" ] && [ -z "$TLS_MODE" ]; then
-                TLS_MODE="http"
-            fi
+            read -r -p "1) 主控监听端口 [默认 ${DEFAULT_PORT}]: " input_port < /dev/tty || true
+            PORT="${input_port:-$DEFAULT_PORT}"
         fi
         if [ -z "$ADMIN_PASS" ]; then
-            read -r -p "3) 管理员初始密码（留空则自动生成 18 位强随机密码）: " input_pass < /dev/tty || true
+            read -r -p "2) 管理员初始密码（留空则自动生成 18 位强随机密码）: " input_pass < /dev/tty || true
             ADMIN_PASS="${input_pass:-}"
         fi
     fi
 
-    if [ -z "$TLS_MODE" ]; then
-        if [ -n "$DOMAIN" ]; then
-            TLS_MODE="domain"
-        else
-            TLS_MODE="http"
-        fi
-    fi
+    TLS_MODE="${TLS_MODE:-http}"
     case "$TLS_MODE" in
         domain|ip-acme|self-signed|http) ;;
         *) log_error "无效的 --tls-mode: ${TLS_MODE}（仅支持 domain | ip-acme | self-signed | http）"; exit 1 ;;
     esac
 
-    PORT="${PORT:-18888}"
+    PORT="${PORT:-$DEFAULT_PORT}"
     if [[ ! "$PORT" =~ ^[0-9]+$ ]] || [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
         log_error "端口号无效: ${PORT}"
         exit 1
@@ -491,7 +454,7 @@ main() {
     local generated_pass=0
     if [ "$is_upgrade" = "0" ]; then
         local listen_host="0.0.0.0"
-        if [ -n "$DOMAIN" ]; then
+        if [ "$TLS_MODE" = "domain" ]; then
             listen_host="127.0.0.1"
         fi
         cat << EOF > "${CONFIG_DIR}/config.yml"
@@ -634,7 +597,11 @@ EOF
         echo -e "${GREEN}  happyrelay 主控安装成功！ (${installed_ver})${NC}"
         echo -e "  控制台地址  : ${CYAN}${access_url}${NC}"
         echo -e "  在线手册    : ${CYAN}${access_url%/console/}/docs/${NC}"
-        echo -e "  HTTPS 模式  : ${effective_tls}"
+        if [ "$effective_tls" = "http" ]; then
+            echo -e "  主控协议    : ${CYAN}HTTP${NC}（可由 Nginx 反向代理终止 HTTPS）"
+        else
+            echo -e "  HTTPS 模式  : ${effective_tls}"
+        fi
         echo -e "  管理员账号  : ${YELLOW}${ADMIN_USER}${NC}"
         echo -e "  管理员密码  : ${YELLOW}${ADMIN_PASS}${NC}$([ "$generated_pass" = "1" ] && echo " (自动生成，请妥善保存)")"
         if [ "$effective_tls" = "http" ]; then

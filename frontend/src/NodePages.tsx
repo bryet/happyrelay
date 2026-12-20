@@ -54,7 +54,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const allowTargets = string(row.allow_targets).trim()
   const args = [
     ...(row.type === 'DeviceGroupType_Inbound' ? ['--inbound'] : ['-o']),
-    '-t', shellArg(token), '-u', shellArg(location.origin),
+    '-t', shellArg(token),
     ...(allowTargets ? ['--allow-targets', shellArg(allowTargets)] : []),
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
@@ -78,7 +78,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
       {ca.loading && <p className="muted">正在检查主控证书…</p>}
       {ca.error && <div role="alert"><p>{ca.error}</p><button className="button" onClick={() => setCAAttempt(value => value + 1)}>重新获取证书</button></div>}
       {ca.fingerprint && <p className="muted">已识别主控自签证书，部署命令会自动下载并校验证书，无需手动复制。</p>}
-      {commandsReady && <CopyText label="在线安装命令" value={command} multiline />}
+      {commandsReady && <CopyText label="在线安装命令" value={command} />}
       {downloads.length > 0 && <>
         <h3>离线下载</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>

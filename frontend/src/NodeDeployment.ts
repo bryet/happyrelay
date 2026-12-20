@@ -1,5 +1,4 @@
 const shellArg = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'"
-const caFile = '"$work_dir/master-ca.crt"'
 
 function validateMaster(master: URL): void {
   if (!['https:', 'http:'].includes(master.protocol) || master.username || master.password ||
@@ -25,50 +24,52 @@ export async function loadMasterCA(origin: string, signal?: AbortSignal): Promis
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('')
 }
 
-function bootstrap(master: URL, caFingerprint?: string | null): string[] {
+function bootstrap(master: URL, caFingerprint?: string | null, offline = false) {
   validateMaster(master)
-  const commands = [
-    'mkdir -p /opt/happyrelay',
-    'work_dir=$(mktemp -d /opt/happyrelay/.node-bootstrap.XXXXXXXX)',
-    'trap \'rm -rf "$work_dir"\' EXIT',
-  ]
+  const commands = [`u=${shellArg(master.origin)}`]
+  // -q ignores curlrc. The URL has a fixed origin and redirects are forbidden.
+  const curl = 'curl -qgfsSLm120 --max-redirs 0'
+  if (offline || caFingerprint) {
+    commands.push(
+      'd=$(mktemp -d)',
+      'c="$d/c"',
+      'trap \'rm -rf "$d"\' EXIT',
+    )
+  }
   if (caFingerprint) {
     if (master.protocol !== 'https:' || !/^[0-9a-f]{64}$/.test(caFingerprint)) {
       throw new Error('主控证书指纹无效')
     }
-    const url = new URL('/download/master-ca.crt', master)
-    // The browser supplies the trusted fingerprint. Only this certificate fetch
-    // skips TLS verification; every executable download uses the verified CA.
+    // Only the public certificate is fetched before checking the browser's pin.
     commands.push(
-      `curl --disable --insecure --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --max-redirs 0 --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o ${caFile}`,
-      `{ printf '%s  %s\\n' ${shellArg(caFingerprint)} ${caFile} | sha256sum --check --status || { printf '%s\\n' '主控证书指纹不匹配，安装已停止' >&2; exit 1; }; }`,
-      `openssl x509 -in ${caFile} -noout >/dev/null`,
+      `curl -qgksfLm120 --max-redirs 0 "$u/download/master-ca.crt" -o "$c"`,
+      `echo "${caFingerprint}  $c" | sha256sum -c -`,
     )
   }
-  return commands
+  return {
+    commands,
+    download: caFingerprint ? `${curl} --cacert "$c"` : curl,
+    options: caFingerprint ? `-u "$u" --ca-cert "$c"` : '-u "$u"',
+  }
 }
 
 export function nodeInstallCommand(master: URL, args: string, caFingerprint?: string | null): string {
-  const commands = bootstrap(master, caFingerprint)
-  const url = new URL('/download/happyrelay-install.sh', master)
-  const protocol = url.protocol === 'https:' ? '=https' : '=http'
-  const tls = url.protocol === 'https:' ? ' --tlsv1.2' : ''
-  const ca = caFingerprint ? ` --cacert ${caFile}` : ''
-  const installerCA = caFingerprint ? ` --ca-cert ${caFile}` : ''
+  const { commands, download, options } = bootstrap(master, caFingerprint)
+  // Buffer the whole script first so an interrupted transfer cannot run a partial install.
   commands.push(
-    `curl --disable --proto ${shellArg(protocol)} --proto-redir ${shellArg(protocol)}${tls}${ca} --fail --location --max-redirs 0 --silent --show-error --connect-timeout 10 --max-time 120 ${shellArg(url.href)} -o "$work_dir/installer.sh"`,
-    `bash "$work_dir/installer.sh" ${args}${installerCA}`,
+    `s=$(${download} "$u/download/happyrelay-install.sh")`,
+    '[ -n "$s" ]',
+    `printf '%s\\n' "$s" | bash -s -- ${options} ${args}`,
   )
   return '(' + commands.join(' && ') + ')'
 }
 
 export function nodeOfflineCommand(args: string, master: URL, caFingerprint?: string | null): string {
-  const commands = bootstrap(master, caFingerprint)
-  const ca = caFingerprint ? ` --ca-cert ${caFile}` : ''
+  const { commands, options } = bootstrap(master, caFingerprint, true)
   commands.push(
-    'mkdir "$work_dir/package"',
-    'tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$work_dir/package"',
-    `bash "$work_dir/package/offline.sh" ${args}${ca}`,
+    'mkdir "$d/package"',
+    'tar --no-same-owner --no-same-permissions -xzf offline.tar.gz -C "$d/package"',
+    `bash "$d/package/offline.sh" ${options} ${args}`,
   )
   return '(' + commands.join(' && ') + ')'
 }
