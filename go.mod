@@ -98,7 +98,7 @@ require (
 )
 
 // L04: preserve unread response buffers after both peers send FIN.
-replace github.com/xtaci/smux => ./third_party/smux
+replace github.com/xtaci/smux => ./deps/smux
 
 // L08: cancel a blocked Datagram submission without closing shared connections.
-replace github.com/quic-go/quic-go => ./third_party/quic-go
+replace github.com/quic-go/quic-go => ./deps/quic-go

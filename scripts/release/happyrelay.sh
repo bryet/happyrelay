@@ -10,7 +10,6 @@ SERVICE_NAME="happyrelay-master"
 CONFIG_FILE="${APP_DIR}/config/config.yml"
 DB_FILE="${APP_DIR}/data/data.db"
 LOG_FILE="${APP_DIR}/logs/master.log"
-PUB_KEY="${APP_DIR}/keys/release-signing.pub"
 BACKUP_DIR="${APP_DIR}/backups"
 REPO="${HAPPYRELAY_REPO:-bryet/happyrelay}"
 INSTALL_URL="https://raw.githubusercontent.com/${REPO}/main/install.sh"
@@ -183,17 +182,6 @@ cmd_update() {
     bash <(curl -fsSL "$url") "${args[@]}"
 }
 
-cmd_pubkey() {
-    if [ ! -f "$PUB_KEY" ]; then
-        echo -e "${RED}未找到节点签名公钥: ${PUB_KEY}${NC}" >&2
-        exit 1
-    fi
-    echo -e "${CYAN}=== 节点签名公钥 (${PUB_KEY}) ===${NC}"
-    cat "$PUB_KEY"
-    echo -e "${CYAN}---------------------------------${NC}"
-    echo "在需要接入的节点服务器上将该公钥保存至 /opt/happyrelay/node/keys/release-signing.pub 即可。"
-}
-
 cmd_log() {
     local lines="${1:-80}"
     if [ -f "$LOG_FILE" ]; then
@@ -223,10 +211,10 @@ cmd_uninstall() {
     for unit in happyrelay-backup.timer happyrelay-backup.service happyrelay-cert-renew.timer happyrelay-cert-renew.service happyrelay-caddy.service; do rm -f "/etc/systemd/system/$unit"; done
     rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
     systemctl daemon-reload
-    rm -rf "$BIN_DIR" "${APP_DIR}/public" "${APP_DIR}/data" "${APP_DIR}/logs" "${APP_DIR}/config" "${APP_DIR}/certs" "$SERVICE_DIR"
+    rm -rf "$BIN_DIR" "${APP_DIR}/public" "${APP_DIR}/data" "${APP_DIR}/logs" "${APP_DIR}/config" "${APP_DIR}/keys" "${APP_DIR}/certs" "$SERVICE_DIR"
     rm -f /usr/local/bin/happyrelay
     echo -e "${GREEN}happyrelay 主控已卸载完成。${NC}"
-    echo -e "${YELLOW}注: 备份与签名密钥已保留在 ${BACKUP_DIR} 和 ${APP_DIR}/keys（如需彻底清理请手动删除）。${NC}"
+    echo -e "${YELLOW}注: 数据库备份已保留在 ${BACKUP_DIR}。${NC}"
 }
 
 show_menu() {
@@ -242,12 +230,11 @@ show_menu() {
     echo -e "  ${GREEN}6.${NC} 一键在线升级 (update)"
     echo -e "  ${GREEN}7.${NC} 重置管理员密码 (reset-pass)"
     echo -e "  ${GREEN}8.${NC} 备份 SQLite 数据库 (backup)"
-    echo -e "  ${GREEN}9.${NC} 查看节点签名公钥 (pubkey)"
-    echo -e "  ${GREEN}10.${NC} HTTPS 证书管理 (cert: 域名/公网IP/自签/续签)"
-    echo -e "  ${RED}11.${NC} 卸载 happyrelay 主控 (uninstall)"
+    echo -e "  ${GREEN}9.${NC} HTTPS 证书管理 (cert: 域名/公网IP/自签/续签)"
+    echo -e "  ${RED}10.${NC} 卸载 happyrelay 主控 (uninstall)"
     echo -e "  ${YELLOW}0.${NC} 退出菜单"
     echo -e "${CYAN}================================================${NC}"
-    read -r -p "请输入选项 [0-11]: " choice || exit 0
+    read -r -p "请输入选项 [0-10]: " choice || exit 0
     case "$choice" in
         1) cmd_status ;;
         2) require_root; systemctl start "$SERVICE_NAME"; cmd_status ;;
@@ -257,9 +244,8 @@ show_menu() {
         6) cmd_update ;;
         7) cmd_reset_pass ;;
         8) cmd_backup ;;
-        9) cmd_pubkey ;;
-        10) "${BIN_DIR}/cert.sh" menu ;;
-        11) cmd_uninstall ;;
+        9) "${BIN_DIR}/cert.sh" menu ;;
+        10) cmd_uninstall ;;
         0) exit 0 ;;
         *) echo -e "${RED}无效选项: ${choice}${NC}"; exit 1 ;;
     esac
@@ -276,12 +262,11 @@ case "${1:-menu}" in
     reset-pass|passwd) cmd_reset_pass "${2:-}" ;;
     backup) cmd_backup ;;
     backup-cron) shift; cmd_backup_cron "$@" ;;
-    pubkey) cmd_pubkey ;;
     cert) shift; "${BIN_DIR}/cert.sh" "$@" ;;
     uninstall) cmd_uninstall "${2:-}" ;;
     version|-v|--version) get_version ;;
     *)
-        echo "用法: happyrelay [status|start|stop|restart|log|update|reset-pass|backup|backup-cron|pubkey|cert|uninstall|version]"
+        echo "用法: happyrelay [status|start|stop|restart|log|update|reset-pass|backup|backup-cron|cert|uninstall|version]"
         exit 1
         ;;
 esac

@@ -7,7 +7,6 @@ ROOT_DIR=/opt/happyrelay
 APP_DIR="$ROOT_DIR/node"
 BIN_DIR="$APP_DIR/bin"
 CONFIG_DIR="$APP_DIR/config"
-KEY_DIR="$APP_DIR/keys"
 CERT_DIR="$APP_DIR/certs"
 SERVICE_DIR="$APP_DIR/systemd"
 ENV_FILE="$CONFIG_DIR/node.env"
@@ -17,13 +16,13 @@ SYSTEM_UNIT_FILE="/etc/systemd/system/$SERVICE"
 READ_UNIT_FILE="$UNIT_FILE"
 [[ -r "$READ_UNIT_FILE" ]] || READ_UNIT_FILE="$SYSTEM_UNIT_FILE"
 READ_ENV_FILE="$CONFIG_DIR/node.env"
-KEY_FILE="$KEY_DIR/release-signing.pub"
 CA_BUNDLE="$CERT_DIR/node-ca-bundle.crt"
+LEGACY_KEY_FILE="$APP_DIR/keys/release-signing.pub"
 
 fail() { printf '错误: %s\n' "$*" >&2; exit 1; }
 usage() {
-    printf '%s\n' '用法: happyrelay-install.sh [-o|--inbound] -t TOKEN -u MASTER_URL'
-    printf '%s\n' '可选: --public-key FILE --public-key-sha256 SHA256 --ca-cert FILE'
+    printf '%s\n' '用法: happyrelay-install.sh [-outbound|--inbound] -t TOKEN -u MASTER_URL'
+    printf '%s\n' '可选: --ca-cert FILE'
     printf '%s\n' '      --state-dir DIR --allow-targets CIDRS --ws-port PORT --tunnel-type TYPE'
     printf '%s\n' '      --trust-private-network --no-trust-private-network --mode preserve|1|2'
 }
@@ -51,7 +50,7 @@ previous_setting() {
 
 [[ $(id -u) == 0 ]] || fail '需要 root 权限，请使用 sudo 或切换到 root'
 [[ $(uname -s) == Linux ]] || fail '目前仅支持 Linux systemd 节点'
-for command in systemctl openssl install mktemp flock sha256sum od tr grep sed awk cp mv; do
+for command in systemctl openssl install mktemp flock tr grep sed awk cp mv; do
     command -v "$command" >/dev/null || fail "缺少命令: $command"
 done
 
@@ -70,10 +69,6 @@ STATE_DIR=${HAPPYRELAY_STATE_DIR:-}
 DATA_MIGRATE_FROM=""
 STATE_EXPLICIT=0
 [[ -z "$STATE_DIR" ]] || STATE_EXPLICIT=1
-PUBLIC_KEY=${HAPPYRELAY_RELEASE_PUBLIC_KEY:-$KEY_FILE}
-KEY_EXPLICIT=0
-[[ -z "${HAPPYRELAY_RELEASE_PUBLIC_KEY:-}" ]] || KEY_EXPLICIT=1
-KEY_SHA256=''
 CA_CERT=${HAPPYRELAY_CA_CERT:-}
 NET_MODE=${NET_MODE:-preserve}
 OFFLINE_DIR=''
@@ -93,15 +88,13 @@ while (($#)); do
     case "$1" in
         -t) value_required "$@"; TOKEN=$2; shift 2 ;;
         -u) value_required "$@"; URL=$2; shift 2 ;;
-        -o) OUTBOUND=1; shift ;;
+        -o|-outbound|--outbound) OUTBOUND=1; shift ;;
         --inbound) OUTBOUND=0; shift ;;
         --trust-private-network) TRUST_PRIVATE=1; shift ;;
         --no-trust-private-network) TRUST_PRIVATE=0; shift ;;
         --allow-targets|-allow-targets)
             [[ $# -ge 2 ]] || fail "$1 缺少参数"; ALLOW_TARGETS=$2; shift 2 ;;
         --state-dir|-state-dir) value_required "$@"; STATE_DIR=$2; STATE_EXPLICIT=1; shift 2 ;;
-        --public-key) value_required "$@"; PUBLIC_KEY=$2; KEY_EXPLICIT=1; shift 2 ;;
-        --public-key-sha256) value_required "$@"; KEY_SHA256=$2; shift 2 ;;
         --ca-cert|-ca-cert|--cacert) value_required "$@"; CA_CERT=$2; shift 2 ;;
         --ws-port|-ws-port) value_required "$@"; WS_PORT=$2; shift 2 ;;
         --tunnel-type|-tunnel-type) value_required "$@"; TUNNEL_TYPE=$2; shift 2 ;;
@@ -117,7 +110,6 @@ URL="${URL%/}"
 DOWNLOAD_URL="${URL}/download"
 [[ "$URL" == https://* || "$TRUST_PRIVATE" == 1 ]] || fail 'HTTP 连接需显式指定 --trust-private-network；公网部署请使用 HTTPS'
 [[ -z "$ALLOW_TARGETS" || "$ALLOW_TARGETS" =~ ^[0-9a-fA-F.:/@,]+$ ]] || fail '--allow-targets 格式无效'
-[[ -z "$KEY_SHA256" || "$KEY_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || fail '公钥 SHA-256 格式无效'
 [[ "$NET_MODE" == preserve || "$NET_MODE" == 1 || "$NET_MODE" == 2 ]] || fail '--mode 仅支持 preserve、1 或 2'
 for flag in "$OUTBOUND" "$TRUST_PRIVATE" "$REMOTE_UPDATE" "$REMOTE_TERMINAL"; do
     [[ "$flag" == 0 || "$flag" == 1 ]] || fail '节点开关必须为 0 或 1'
@@ -128,8 +120,8 @@ if [[ -n "$WS_PORT" ]]; then
     WS_PORT=$((10#$WS_PORT))
 fi
 case "$(uname -m)" in
-    x86_64|amd64) ARCH=amd64; ELF_MACHINE=62 ;;
-    aarch64|arm64) ARCH=arm64; ELF_MACHINE=183 ;;
+    x86_64|amd64) ARCH=amd64 ;;
+    aarch64|arm64) ARCH=arm64 ;;
     *) fail '不支持此系统架构' ;;
 esac
 
@@ -166,7 +158,7 @@ WAS_ACTIVE=0
 WAS_ENABLED=0
 systemctl is-active --quiet "$SERVICE" && WAS_ACTIVE=1
 systemctl is-enabled --quiet "$SERVICE" && WAS_ENABLED=1
-TARGETS=("$BIN_DIR/node" "$UNIT_FILE" "$ENV_FILE" "$KEY_FILE" "$CA_BUNDLE" "$SYSTEM_UNIT_FILE")
+TARGETS=("$BIN_DIR/node" "$UNIT_FILE" "$ENV_FILE" "$CA_BUNDLE" "$SYSTEM_UNIT_FILE" "$LEGACY_KEY_FILE")
 DATA_MOVED=0
 cleanup() {
     local status=$? index rollback_failed=0
@@ -219,39 +211,13 @@ download() {
         --connect-timeout 10 --max-time 120 --retry 2 "$1" -o "$2"
 }
 
-if [[ -r "$PUBLIC_KEY" ]]; then
-    cp -- "$PUBLIC_KEY" "$STAGE/release-signing.pub"
-elif ((KEY_EXPLICIT == 1)); then
-    fail '显式指定的可信签名公钥不存在'
-elif [[ "$URL" == https://* ]]; then
-    # First installs fetch their trust anchor over verified HTTPS, including
-    # installs whose node binary/signature are supplied by an offline archive.
-    download "$DOWNLOAD_URL/release-signing.pub" "$STAGE/release-signing.pub"
-elif [[ -n "$OFFLINE_DIR" ]]; then
-    [[ -n "$KEY_SHA256" && -r "$OFFLINE_DIR/release-signing.pub" ]] || fail '首次安装无法通过 HTTP 自动建立信任，请使用 HTTPS 主控'
-    cp -- "$OFFLINE_DIR/release-signing.pub" "$STAGE/release-signing.pub"
-else
-    fail '首次安装无法通过 HTTP 自动建立信任，请使用 HTTPS 主控'
-fi
-openssl pkey -pubin -in "$STAGE/release-signing.pub" -noout >/dev/null 2>&1 || fail '签名公钥无效'
-if [[ -n "$KEY_SHA256" ]]; then
-    ACTUAL_KEY_SHA=$(sha256sum "$STAGE/release-signing.pub" | awk '{print $1}')
-    [[ "$ACTUAL_KEY_SHA" == "${KEY_SHA256,,}" ]] || fail '签名公钥 SHA-256 不匹配'
-fi
-
 if [[ -n "$OFFLINE_DIR" ]]; then
     [[ "$OFFLINE_DIR" == /* ]] || fail '离线目录必须为绝对路径'
     cp -- "$OFFLINE_DIR/node" "$STAGE/node"
-    cp -- "$OFFLINE_DIR/node.sig" "$STAGE/node.sig"
 else
-    printf '正在从主控下载 %s 节点程序和签名: %s\n' "$ARCH" "$DOWNLOAD_URL"
+    printf '正在从主控下载 %s 节点程序: %s\n' "$ARCH" "$DOWNLOAD_URL"
     download "$DOWNLOAD_URL/node_linux_$ARCH" "$STAGE/node"
-    download "$DOWNLOAD_URL/node_linux_$ARCH.sig" "$STAGE/node.sig"
 fi
-openssl dgst -sha256 -verify "$STAGE/release-signing.pub" -signature "$STAGE/node.sig" "$STAGE/node" || fail '节点签名校验失败'
-MAGIC=$(od -An -tx1 -N4 "$STAGE/node" | tr -d ' \n')
-MACHINE=$(od -An -tu2 -j18 -N2 "$STAGE/node" | tr -d ' \n')
-[[ "$MAGIC" == 7f454c46 && "$MACHINE" == "$ELF_MACHINE" ]] || fail '节点程序与本机 Linux 架构不匹配'
 chmod 0755 "$STAGE/node"
 
 # Carry forward unrelated environment settings, including direct resource limits.
@@ -266,7 +232,6 @@ fi
     printf 'HAPPYRELAY_ALLOW_TARGETS="%s"\nHAPPYRELAY_STATE_DIR="%s"\n' "$ALLOW_TARGETS" "$STATE_DIR"
     printf 'HAPPYRELAY_WS_PORT="%s"\nHAPPYRELAY_TUNNEL_TYPE="%s"\n' "$WS_PORT" "$TUNNEL_TYPE"
     printf 'HAPPYRELAY_REMOTE_UPDATE="%s"\nHAPPYRELAY_REMOTE_TERMINAL="%s"\n' "$REMOTE_UPDATE" "$REMOTE_TERMINAL"
-    printf 'HAPPYRELAY_RELEASE_PUBLIC_KEY="%s"\n' "$KEY_FILE"
     if [[ -f "$STAGE/ca-bundle.crt" ]]; then printf 'SSL_CERT_FILE="%s"\n' "$CA_BUNDLE"; fi
 } >> "$STAGE/node.env"
 chmod 0600 "$STAGE/node.env"
@@ -311,13 +276,12 @@ for index in "${!TARGETS[@]}"; do
 done
 CHANGING=1
 if ((WAS_ACTIVE == 1)); then systemctl stop "$SERVICE"; fi
-install -d "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$KEY_DIR" "$CERT_DIR" "$SERVICE_DIR" "$APP_DIR/data" "$APP_DIR/logs"
+install -d "$APP_DIR" "$BIN_DIR" "$CONFIG_DIR" "$CERT_DIR" "$SERVICE_DIR" "$APP_DIR/data" "$APP_DIR/logs"
 if [[ -n "$DATA_MIGRATE_FROM" && -f "$DATA_MIGRATE_FROM/traffic.json" ]]; then
     "$STAGE/node" traffic-migrate --from "$DATA_MIGRATE_FROM" --to "$STATE_DIR"
     DATA_MOVED=1
 fi
 atomic_install "$STAGE/node" "$BIN_DIR/node" 0755
-atomic_install "$STAGE/release-signing.pub" "$KEY_FILE" 0644
 if [[ -f "$STAGE/ca-bundle.crt" ]]; then atomic_install "$STAGE/ca-bundle.crt" "$CA_BUNDLE" 0644; fi
 atomic_install "$STAGE/node.env" "$ENV_FILE" 0600
 atomic_install "$STAGE/node.service" "$UNIT_FILE" 0644
@@ -345,6 +309,8 @@ for ((attempt=0; attempt<30; attempt++)); do
 done
 ((READY == 1)) || fail '未确认节点回连，请检查 journalctl -u happyrelay-node；已恢复原配置'
 systemctl enable "$SERVICE"
+rm -f "$LEGACY_KEY_FILE"
+rmdir "$(dirname "$LEGACY_KEY_FILE")" 2>/dev/null || true
 CHANGING=0
 
 # Global tuning is opt-in; normal deployments use the host's existing policy.

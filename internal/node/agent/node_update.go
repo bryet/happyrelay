@@ -2,14 +2,8 @@ package agent
 
 import (
 	"context"
-	"crypto"
-	"crypto/ecdsa"
-	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/x509"
-	"debug/elf"
 	"encoding/hex"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -79,7 +73,7 @@ func (a *Agent) runNodeUpdate(ctx context.Context, conn *websocket.Conn, job pro
 		fail(errors.New("无法确定当前节点程序路径"))
 		return
 	}
-	err = installNodeRelease(ctx, a.cfg.MasterURL, a.cfg.ReleasePublicKey, executable, a.maintenance.Arch, job.SHA256)
+	err = installNodeRelease(ctx, a.cfg.MasterURL, executable, a.maintenance.Arch, job.SHA256)
 	if err != nil {
 		fail(err)
 		return
@@ -93,30 +87,17 @@ func (a *Agent) runNodeUpdate(ctx context.Context, conn *websocket.Conn, job pro
 	close(a.restart)
 }
 
-func installNodeRelease(ctx context.Context, master, keyPath, executable, arch, expected string) error {
+func installNodeRelease(ctx context.Context, master, executable, arch, expected string) error {
 	decoded, err := hex.DecodeString(expected)
 	release := protocol.NodeReleaseName(arch)
 	if err != nil || len(decoded) != sha256.Size || release == "" {
 		return errors.New("更新摘要或节点架构无效")
-	}
-	keyPEM, err := os.ReadFile(keyPath)
-	if err != nil {
-		return errors.New("无法读取节点发布签名公钥")
 	}
 	endpoint, err := url.Parse(master)
 	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
 		return errors.New("节点更新需要受信任的 HTTPS 主控")
 	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	signature, err := fetchRelease(ctx, client, endpoint.JoinPath("download", release+".sig").String(), 16<<10)
-	if err != nil {
-		return fmt.Errorf("下载签名失败: %w", err)
-	}
-	defer signature.Close()
-	signatureBytes, err := io.ReadAll(signature)
-	if err != nil {
-		return errors.New("无法读取更新签名")
-	}
 	binary, err := fetchRelease(ctx, client, endpoint.JoinPath("download", release).String(), protocol.MaxNodeRelease)
 	if err != nil {
 		return fmt.Errorf("下载节点程序失败: %w", err)
@@ -138,12 +119,8 @@ func installNodeRelease(ctx context.Context, master, keyPath, executable, arch, 
 	if err != nil || n == 0 || n > protocol.MaxNodeRelease {
 		return errors.New("节点程序下载不完整或大小超限")
 	}
-	if hex.EncodeToString(digest.Sum(nil)) != expected || !verifyRelease(keyPEM, digest.Sum(nil), signatureBytes) {
-		return errors.New("节点程序摘要或签名校验失败")
-	}
-	image, err := elf.NewFile(staged)
-	if err != nil || (arch == "amd64" && image.Machine != elf.EM_X86_64) || (arch == "arm64" && image.Machine != elf.EM_AARCH64) {
-		return errors.New("签名包与节点架构不匹配")
+	if hex.EncodeToString(digest.Sum(nil)) != expected {
+		return errors.New("节点程序摘要与更新任务不匹配")
 	}
 	if err := staged.Chmod(current.Mode().Perm()); err != nil {
 		return errors.New("无法设置节点程序权限")
@@ -188,25 +165,4 @@ func fetchRelease(ctx context.Context, client *http.Client, address string, limi
 		io.Reader
 		io.Closer
 	}{io.LimitReader(resp.Body, limit+1), resp.Body}, nil
-}
-
-func verifyRelease(keyPEM, digest, signature []byte) bool {
-	block, _ := pem.Decode(keyPEM)
-	if block == nil || len(signature) > 16<<10 {
-		return false
-	}
-	key, err := x509.ParsePKIXPublicKey(block.Bytes)
-	if err != nil && block.Type == "RSA PUBLIC KEY" {
-		key, err = x509.ParsePKCS1PublicKey(block.Bytes)
-	}
-	if err != nil {
-		return false
-	}
-	switch k := key.(type) {
-	case *rsa.PublicKey:
-		return rsa.VerifyPKCS1v15(k, crypto.SHA256, digest, signature) == nil
-	case *ecdsa.PublicKey:
-		return ecdsa.VerifyASN1(k, digest, signature)
-	}
-	return false
 }

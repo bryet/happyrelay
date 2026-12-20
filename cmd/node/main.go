@@ -9,7 +9,6 @@ import (
 	"syscall"
 
 	"happyrelay/internal/node/agent"
-	"happyrelay/pkg/apppath"
 	"happyrelay/pkg/forwarder"
 	"happyrelay/pkg/resource"
 	"happyrelay/pkg/tunnel"
@@ -151,7 +150,6 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	cfg := agent.NodeConfig{
 		RemoteTerminal:      getenv("HAPPYRELAY_REMOTE_TERMINAL") == "1",
 		RemoteUpdate:        getenv("HAPPYRELAY_REMOTE_UPDATE") == "1",
-		ReleasePublicKey:    envOr("HAPPYRELAY_RELEASE_PUBLIC_KEY", apppath.NodePublicKeyFile()),
 		UserUDPBufferBytes:  userUDPBytes,
 		PoolSize:            poolSize,
 		ForceUDPStream:      *udpMode == "stream",

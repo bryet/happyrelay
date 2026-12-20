@@ -55,14 +55,6 @@ func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
 			Token:       randomBootstrapToken(),
 			PortRange:   "10000-65535",
 		})
-		db.Create(&DeviceGroup{
-			ID:          3,
-			Name:        "单端出口节点",
-			ConnectHost: "127.0.0.1",
-			Type:        "tunnel",
-			Token:       randomBootstrapToken(),
-			PortRange:   "10000-65535",
-		})
 	}
 
 	return nil

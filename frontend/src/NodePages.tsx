@@ -5,7 +5,7 @@ import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Me
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
 import { isManagedNode, managedNodeTypes, nodeType, nodeTypeLabel } from './NodeTypes'
-import { loadMasterCA, nodeInstallCommand, nodeOfflineCommand } from './NodeDeployment'
+import { nodeInstallCommand, nodeOfflineCommand } from './NodeDeployment'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
 const name: Field = { key: 'name', label: '名称', required: true }
@@ -31,8 +31,6 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const [dist, setDist] = useState<Row>({})
   const [showConfig, setShowConfig] = useState(false)
   const [privateTransport, setPrivateTransport] = useState(false)
-  const [ca, setCA] = useState<{ loading: boolean; fingerprint?: string | null; error?: string }>({ loading: true })
-  const [caAttempt, setCAAttempt] = useState(0)
   const token = string(row.token)
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
@@ -43,24 +41,15 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
       .catch(() => { /* The default installer remains available. */ })
     return () => controller.abort()
   }, [])
-  useEffect(() => {
-    const controller = new AbortController()
-    setCA({ loading: true })
-    loadMasterCA(location.origin, controller.signal)
-      .then(fingerprint => { if (!controller.signal.aborted) setCA({ loading: false, fingerprint }) })
-      .catch(error => { if (!controller.signal.aborted) setCA({ loading: false, error: errorText(error) }) })
-    return () => controller.abort()
-  }, [caAttempt])
   const allowTargets = string(row.allow_targets).trim()
   const args = [
-    ...(row.type === 'DeviceGroupType_Inbound' ? ['--inbound'] : ['-o']),
+    ...(row.type === 'DeviceGroupType_Inbound' ? ['--inbound'] : ['-outbound']),
     '-t', shellArg(token),
     ...(allowTargets ? ['--allow-targets', shellArg(allowTargets)] : []),
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
   const master = new URL(location.origin)
-  const command = nodeInstallCommand(master, args, ca.fingerprint)
-  const commandsReady = !ca.loading && !ca.error
+  const command = nodeInstallCommand(master, args)
   const downloads = Object.entries(object(dist.offlinePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
@@ -74,17 +63,15 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />
         允许私网 HTTP 安装（仅限已建立信任的节点）
       </label>}
-      <p className="muted">安装脚本、证书、公钥、节点程序及签名均从当前主控下载并验证。</p>
-      {ca.loading && <p className="muted">正在检查主控证书…</p>}
-      {ca.error && <div role="alert"><p>{ca.error}</p><button className="button" onClick={() => setCAAttempt(value => value + 1)}>重新获取证书</button></div>}
-      {ca.fingerprint && <p className="muted">已识别主控自签证书，部署命令会自动下载并校验证书，无需手动复制。</p>}
-      {commandsReady && <CopyText label="在线安装命令" value={command} />}
+      <p className="muted">安装脚本和节点程序均从当前主控下载。</p>
+      {location.protocol === 'https:' && <p className="muted">节点通过系统 CA 校验主控 HTTPS 证书。</p>}
+      <CopyText label="在线安装命令" value={command} />
       {downloads.length > 0 && <>
         <h3>离线下载</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
         {hasOfflineArchive && <>
           <p className="muted">将对应架构的离线包上传到节点并重命名为 offline.tar.gz，在同一目录执行安装命令。</p>
-          {commandsReady && <CopyText label="离线安装命令" value={nodeOfflineCommand(args, master, ca.fingerprint)} multiline />}
+          <CopyText label="离线安装命令" value={nodeOfflineCommand(args, master)} multiline />
         </>}
       </>}
       <div><button className="button" type="button" aria-expanded={showConfig} onClick={() => setShowConfig(value => !value)}>
@@ -246,7 +233,7 @@ function connections(value: unknown) {
 }
 
 type UpdateJob = { id: string; node_id: number; state: 'queued' | 'restarting' | 'succeeded' | 'failed'; error?: string }
-const updateLabels = { queued: '等待节点确认', restarting: '节点已验签，等待重新上线', succeeded: '更新完成，节点已上线', failed: '更新失败' }
+const updateLabels = { queued: '等待节点确认', restarting: '节点已安装，等待重新上线', succeeded: '更新完成，节点已上线', failed: '更新失败' }
 
 function UpdateStatus({ job, context }: { job: UpdateJob; context: Context }) {
   const [current, setCurrent] = useState(job)
@@ -492,7 +479,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
         <IconAction label="详情" icon={<Info size={16} />} onClick={() => setDetails(row.id)} />
         {server.remote_terminal === true && <IconAction label="终端" href={`#/terminal/${handle}`} icon={<TerminalSquare size={16} />} />}
         <IconAction label="更新" tooltip="更新节点" icon={<ArrowUpCircle size={16} />} disabled={server.remote_update !== true} onClick={() => updateNodes([string(server.handle)],
-          '更新节点', `「${string(row.name)}」将安装主控发布的签名版本并重启。`)} />
+          '更新节点', `「${string(row.name)}」将安装主控发布的节点程序并重启。`)} />
         {['DeviceGroupType_OutboundBySite', 'DeviceGroupType_OutboundByUser'].includes(string(row.gType)) && <IconAction label="权重" tooltip="调整权重" icon={<SlidersHorizontal size={16} />} onClick={() => operations.open({ title: '调整节点权重', initial: { value: server.weight },
           fields: [{ key: 'value', label: '权重', type: 'number', min: 0, max: 10, step: 1, required: true }],
           run: async data => { await operations.mutate(`/system/node/weight/${row.gid ?? row.id}/${handle}`, 'PUT', data); initial.refresh() },
@@ -517,7 +504,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   return <><PageTitle title="节点探针" description={streaming ? '实时更新已连接' : '使用最近一次节点快照'}>
     <a className="button" href={compact ? '#/nodes' : '#/nodes/compact'}>{compact ? '详细视图' : '紧凑视图'}</a>
     {admin && <button className="button" disabled={!targets.length} onClick={() => updateNodes(targets, '批量更新节点',
-      `选中的 ${targets.length} 台节点将安装主控发布的签名版本并重启。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>}
+      `选中的 ${targets.length} 台节点将安装主控发布的节点程序并重启。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>}
     {admin && <button className="button" disabled={!eligible.size} onClick={() => updateNodes([...eligible], '更新所有可升级节点',
       `逐台提交 ${eligible.size} 个更新请求，结果按节点显示。`, true)}>更新全部可升级节点</button>}
     {admin && <button className="button" onClick={() => operations.open({ title: '清理离线节点',

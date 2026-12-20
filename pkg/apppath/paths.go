@@ -28,4 +28,3 @@ func MasterDatabaseFile() string    { return filepath.Join(MasterDirectory(), "d
 func MasterPublicDirectory() string { return filepath.Join(MasterDirectory(), "public") }
 func MasterBackupDirectory() string { return filepath.Join(MasterDirectory(), "backups") }
 func NodeStateDirectory() string    { return filepath.Join(NodeDirectory(), "data", "state") }
-func NodePublicKeyFile() string     { return filepath.Join(NodeDirectory(), "keys", "release-signing.pub") }

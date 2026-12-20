@@ -156,10 +156,6 @@ func (m *NodeManager) observeUpdateRestart(node *ConnectedNode) {
 
 func publishedNodeDigest(htmlPath, arch string) (string, error) {
 	filename := filepath.Join(htmlPath, "download", protocol.NodeReleaseName(arch))
-	sig, err := os.Stat(filename + ".sig")
-	if err != nil || !sig.Mode().IsRegular() || sig.Size() <= 0 || sig.Size() > 16<<10 {
-		return "", errors.New("主控尚未发布对应架构的节点签名")
-	}
 	binary, err := os.Open(filename)
 	if err != nil {
 		return "", errors.New("主控尚未发布对应架构的节点程序")

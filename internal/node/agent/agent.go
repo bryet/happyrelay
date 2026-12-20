@@ -28,7 +28,6 @@ type NodeConfig struct {
 	TrustPrivateNetwork bool
 	RemoteTerminal      bool
 	RemoteUpdate        bool
-	ReleasePublicKey    string
 	DestinationPolicy   forwarder.DestinationPolicy
 	Token               string
 	MasterURL           string

@@ -6,7 +6,6 @@ node_modules/
 /docs/manual/site/
 /public/console/
 /public/docs/
-/node-rs/target/
 
 # Native binaries and temporary artifacts
 /master

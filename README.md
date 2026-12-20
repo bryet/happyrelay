@@ -12,7 +12,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/instal
 
 安装脚本默认使用 `18888` 端口监听纯 HTTP，适合部署完成后由 Nginx 反向代理提供 HTTPS。需要直接启用证书时，再显式传入 `--domain` 或 `--tls-mode`。
 
-安装后的主控和节点目录分别为 `/opt/happyrelay/master`、`/opt/happyrelay/node`。节点安装所需脚本、公钥、证书、二进制和签名均从指定主控获取；主控负责从同版本 GitHub Release 下载节点程序并签名。
+安装后的主控和节点目录分别为 `/opt/happyrelay/master`、`/opt/happyrelay/node`。节点安装脚本和二进制从指定主控获取；主控安装包内置两种架构的节点程序，安装脚本将它们发布到主控下载目录。
 
 纯手动操作请阅读[主控与节点手动部署指南](docs/MANUAL_DEPLOYMENT.md)，其中不执行安装脚本、不设置环境变量。
 
@@ -35,9 +35,7 @@ cp -a docs/manual/site/. public/docs/
 
 创建主控配置可参考 [config.example.yml](config.example.yml)。管理员首次初始化、HTTPS、systemd 与节点接入步骤见手动部署指南。
 
-`third_party/smux`、`third_party/quic-go` 是 `go.mod` 指定的本地依赖源码，构建时必须保留。`internal/master/geoip/country.mmdb.gz` 是内嵌地区数据库；`public/` 中的探针、终端及其静态资源也是主控运行资源。
-
-可选 Rust QUIC 节点源码位于 `node-rs/src/`，依赖由 `node-rs/Cargo.toml`、`node-rs/Cargo.lock` 固定；默认 Go 节点不需要编译 Rust。
+`deps/smux`、`deps/quic-go` 是 `go.mod` 指定的本地依赖源码，构建时必须保留。`internal/master/geoip/country.mmdb.gz` 是内嵌地区数据库；`public/` 中的探针、终端及其静态资源也是主控运行资源。
 
 ## 使用
 
@@ -46,7 +44,7 @@ cp -a docs/manual/site/. public/docs/
 - 规则弹窗第一行是隧道入口和监听端口，第二行是隧道出口和连接端口。
 - 连接端口可指定 NAT 公网映射；出口继续共用原隧道监听，默认 `28888` 或节点既有配置。
 - 回环目标指向执行目标拨号的节点本机；规则与 UID 授权、私网策略和资源预算仍生效。
-- 节点保持持久 journal 和流量确认水位，升级时保留数据、配置和可信密钥。
+- 节点保持持久 journal 和流量确认水位，升级时保留数据、配置和持久状态。
 
 ## 文档
 
@@ -57,7 +55,7 @@ cp -a docs/manual/site/. public/docs/
 
 ## 发布
 
-[GitHub 工作流](.github/workflows/release.yml) 构建 Linux amd64/arm64 主控、节点、维护工具、控制台和使用手册，并发布主控归档、独立节点程序和 `SHA256SUMS.txt`。安装默认仓库为 `bryet/happyrelay`。
+[GitHub 工作流](.github/workflows/release.yml) 构建 Linux amd64/arm64 主控、节点、维护工具、控制台和使用手册。每个主控归档均内置两种架构的节点程序，Release 也单独附带两个节点二进制供手动部署。主控安装脚本从归档中读取节点程序并发布到主控下载目录。安装默认仓库为 `bryet/happyrelay`。
 
 源码仓库不保存依赖缓存、编译产物、历史测试脚本或原始实验数据。`frontend/dist`、`docs/manual/site` 等目录由构建生成。
 

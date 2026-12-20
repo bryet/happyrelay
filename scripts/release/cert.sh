@@ -495,7 +495,7 @@ EOF
     log_ok "IP 自签 HTTPS 证书已生效: https://${ip}:${port}/console/"
     print_cert_info "$TLS_CERT"
     echo ""
-    echo -e "${YELLOW}>>> 节点接入自签主控（自动下载并校验证书，无需手动复制证书或签名公钥）：${NC}"
+    echo -e "${YELLOW}>>> 节点接入自签主控（自动下载并校验证书，无需手动复制证书）：${NC}"
     print_self_signed_node_command "$ip" "$port"
 }
 

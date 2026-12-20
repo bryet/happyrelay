@@ -33,7 +33,7 @@ type NodeUpdateReport struct {
 	Error string `json:"error,omitempty"`
 }
 
-// NodeReleaseName is shared by the current signed release packages and Node.
+// NodeReleaseName is shared by Master and Node when distributing node binaries.
 func NodeReleaseName(arch string) string {
 	switch arch {
 	case "amd64", "arm64":
