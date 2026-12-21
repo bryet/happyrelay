@@ -13,11 +13,12 @@ export const userRoutes = [
 ]
 
 export const adminRoutes = [
-  { route: '/admin/device_group', label: '节点管理', Icon: Network, render: (context: Context, user: Row) => <Devices context={context} admin user={user} /> },
+  { route: '/nodemg', label: '节点管理', Icon: Network, render: (context: Context, user: Row) => <Devices context={context} admin user={user} /> },
 ]
 
 export function pageFor(path: string, context: Context, user: Row, siteInfo: Row, site: Parameters<typeof LoadState>[0]) {
-  if (!user.admin && (path.startsWith('/admin/') || path.startsWith('/terminal/'))) {
+  const isAdminRoute = adminRoutes.some(route => route.route === path)
+  if (!user.admin && (isAdminRoute || path.startsWith('/admin/') || path.startsWith('/terminal/'))) {
     return { label: '访问受限', content: <section className="panel-block section-stack">
       <h1>访问受限</h1><p>此页面需要管理员权限。</p><a className="text-link" href="#/">返回概览</a>
     </section> }
