@@ -5,7 +5,7 @@ import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Me
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
 import { isManagedNode, managedNodeTypes, nodeType, nodeTypeLabel } from './NodeTypes'
-import { nodeInstallCommand, nodeOfflineInstallCommand } from './NodeDeployment'
+import { nodeInstallCommand } from './NodeDeployment'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
 const name: Field = { key: 'name', label: '名称', required: true }
@@ -32,8 +32,6 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const [showConfig, setShowConfig] = useState(false)
   const [privateTransport, setPrivateTransport] = useState(false)
   const [installMode, setInstallMode] = useState<'online' | 'offline'>('online')
-  const [offlineArch, setOfflineArch] = useState<'amd64' | 'arm64'>('amd64')
-  const [offlinePackagePath, setOfflinePackagePath] = useState('/root/happyrelay-node-linux-amd64.tar.gz')
   const token = string(row.token)
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
@@ -52,15 +50,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
   const master = new URL(location.origin)
-  let command = ''
-  let commandError = ''
-  try {
-    command = installMode === 'online'
-      ? nodeInstallCommand(master, args)
-      : nodeOfflineInstallCommand(master, args, offlinePackagePath)
-  } catch (error) {
-    commandError = error instanceof Error ? error.message : '离线安装参数无效'
-  }
+  const command = nodeInstallCommand(master, args)
   const downloads = Object.entries(object(dist.nodePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
@@ -90,15 +80,11 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <div className="section-stack">
           <span>下载节点压缩包</span>
           <div className="page-actions">
-            {offlinePackages.map(({ arch, label, url }) => <a key={arch} className={`button compact${offlineArch === arch ? ' primary' : ''}`} href={url.href} download={`happyrelay-node-linux-${arch}.tar.gz`} onClick={() => {
-              setOfflineArch(arch)
-              setOfflinePackagePath(`/root/happyrelay-node-linux-${arch}.tar.gz`)
-            }}>{label}</a>)}
+            {offlinePackages.map(({ arch, label, url }) => <a key={arch} className="button compact" href={url.href} download={`happyrelay-node-linux-${arch}.tar.gz`}>{label}</a>)}
           </div>
         </div>
-        <label className="field"><span>节点服务器上的压缩包路径</span><input value={offlinePackagePath} onChange={event => setOfflinePackagePath(event.target.value)} placeholder={`/root/happyrelay-node-linux-${offlineArch}.tar.gz`} /></label>
-        <p className="muted">下载对应架构压缩包后，将它放到节点服务器并填写实际路径。离线命令仍调用同一个安装脚本，脚本会优先使用 --tarball 指定文件，其次检查 /root 下当前架构的压缩包。两处都没有时会自动在线下载。</p>
-        {commandError ? <p className="notice" role="alert">{commandError}</p> : <CopyText label="离线安装命令" value={command} />}
+        <p className="muted">下载对应架构压缩包后放到节点服务器。安装脚本会自动检查 /root 下与当前架构匹配的压缩包，未找到时会在线下载。如需从其他路径安装，可自行在命令中添加 --tarball 和实际路径。</p>
+        <CopyText label="离线安装命令" value={command} />
       </>}
       {installMode === 'online' && downloads.length > 0 && <>
         <h3>节点部署包</h3>
