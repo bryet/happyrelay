@@ -12,6 +12,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/bryet/happyrelay/main/instal
 
 安装脚本默认使用 `18888` 端口监听纯 HTTP，适合部署完成后由 Nginx 反向代理提供 HTTPS。需要直接启用证书时，再显式传入 `--domain` 或 `--tls-mode`。
 
+如已将对应架构的主控压缩包放在 `/root`，并把安装脚本保存为 `/root/install.sh`，直接运行 `bash /root/install.sh` 即可。脚本会自动使用 `/root/happyrelay-linux-amd64.tar.gz` 或 `/root/happyrelay-linux-arm64.tar.gz`，不再从 GitHub 下载主控压缩包。也可通过 `--tarball <路径>` 指定其他位置。离线模式要求系统已具备所需命令和 systemd。
+
 安装后的主控和节点目录分别为 `/opt/happyrelay/master`、`/opt/happyrelay/node`。节点安装脚本从主控下载对应架构的节点压缩包；主控下载目录包含两个节点压缩包和在线安装脚本。
 
 纯手动操作请阅读[主控与节点手动部署指南](docs/MANUAL_DEPLOYMENT.md)，主控和节点均可直接解压发布包、修改预置配置并启动。

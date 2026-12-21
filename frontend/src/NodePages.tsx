@@ -5,7 +5,7 @@ import { bytes, CopyText, DataTable, date, IconAction, jsonObject, LoadState, Me
 import { Dialog } from './RuleEditor'
 import { DeviceRouteFields, readDeviceRoute } from './DeviceRouteFields'
 import { isManagedNode, managedNodeTypes, nodeType, nodeTypeLabel } from './NodeTypes'
-import { nodeInstallCommand } from './NodeDeployment'
+import { nodeInstallCommand, nodeOfflineInstallCommand } from './NodeDeployment'
 import { probeRefresh, probeSorts, useProbePreferences } from './ProbePreferences'
 
 const name: Field = { key: 'name', label: '名称', required: true }
@@ -31,6 +31,9 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   const [dist, setDist] = useState<Row>({})
   const [showConfig, setShowConfig] = useState(false)
   const [privateTransport, setPrivateTransport] = useState(false)
+  const [installMode, setInstallMode] = useState<'online' | 'offline'>('online')
+  const [offlineArch, setOfflineArch] = useState<'amd64' | 'arm64'>('amd64')
+  const [offlinePackagePath, setOfflinePackagePath] = useState('/root/happyrelay-node-linux-amd64.tar.gz')
   const token = string(row.token)
   const debug = useResource<Row>(showConfig ? '/client/config_v2?' + new URLSearchParams({ token }) : null, { ...context, token: '' })
   useEffect(() => {
@@ -49,7 +52,15 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
   const master = new URL(location.origin)
-  const command = nodeInstallCommand(master, args)
+  let command = ''
+  let commandError = ''
+  try {
+    command = installMode === 'online'
+      ? nodeInstallCommand(master, args)
+      : nodeOfflineInstallCommand(master, token, row.type !== 'DeviceGroupType_Inbound', allowTargets, privateTransport, offlinePackagePath)
+  } catch (error) {
+    commandError = error instanceof Error ? error.message : '离线安装参数无效'
+  }
   const downloads = Object.entries(object(dist.nodePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
@@ -62,9 +73,24 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />
         允许私网 HTTP 安装（仅限已建立信任的节点）
       </label>}
-      <p className="muted">安装脚本和对应架构的节点压缩包均从当前主控下载。</p>
-      {location.protocol === 'https:' && <p className="muted">节点通过系统 CA 校验主控 HTTPS 证书。</p>}
-      <CopyText label="在线安装命令" value={command} />
+      <div className="page-actions" role="group" aria-label="安装方式">
+        <button className={`button compact${installMode === 'online' ? ' primary' : ''}`} type="button" aria-pressed={installMode === 'online'} onClick={() => setInstallMode('online')}>在线安装</button>
+        <button className={`button compact${installMode === 'offline' ? ' primary' : ''}`} type="button" aria-pressed={installMode === 'offline'} onClick={() => setInstallMode('offline')}>离线安装</button>
+      </div>
+      {installMode === 'online' ? <>
+        <p className="muted">安装脚本和对应架构的节点压缩包均从当前主控下载。</p>
+        {location.protocol === 'https:' && <p className="muted">节点通过系统 CA 校验主控 HTTPS 证书。</p>}
+        <CopyText label="在线安装命令" value={command} />
+      </> : <>
+        <label className="field"><span>节点压缩包架构</span><select value={offlineArch} onChange={event => {
+          const arch = event.target.value === 'arm64' ? 'arm64' : 'amd64'
+          setOfflineArch(arch)
+          setOfflinePackagePath(`/root/happyrelay-node-linux-${arch}.tar.gz`)
+        }}><option value="amd64">Linux amd64（x86_64）</option><option value="arm64">Linux arm64（aarch64）</option></select></label>
+        <label className="field"><span>节点服务器上的压缩包路径</span><input value={offlinePackagePath} onChange={event => setOfflinePackagePath(event.target.value)} placeholder={`/root/happyrelay-node-linux-${offlineArch}.tar.gz`} /></label>
+        <p className="muted">先把对应架构压缩包放到节点服务器并填写实际路径。复制命令到节点服务器执行。安装步骤已包含在命令中，压缩包只需提供节点程序和服务文件，整个过程不会联网下载安装文件。</p>
+        {commandError ? <p className="notice" role="alert">{commandError}</p> : <CopyText label="离线安装命令" value={command} />}
+      </>}
       {downloads.length > 0 && <>
         <h3>节点部署包</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
@@ -145,7 +171,7 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
   return <><PageTitle title={admin ? '节点管理' : '单端隧道'}>
     {canCreate && <button className="button primary" disabled={admin && !catalog} onClick={() => edit()}><Plus size={17} />{admin ? '添加节点' : '新建单端隧道'}</button>}
   </PageTitle>
-    {setup && <DeviceSetup row={setup} context={context} close={() => setSetup(null)} />}
+    {setup && <DeviceSetup key={string(setup.id)} row={setup} context={context} close={() => setSetup(null)} />}
     {admin && <a className="button" href="#/admin/audit_logs">审计日志</a>}{operations.components}<LoadState {...groups} />
     {site.error && <LoadState {...site} />}
     {rows && <DataTable rows={rows} columns={columns} refresh={groups.refresh}

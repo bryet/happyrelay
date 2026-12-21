@@ -4,7 +4,7 @@
 > 调研基线：`9aee390`（执行时重新记录实际 Git SHA）\
 > 参考截图：`/root/cs/QQ_2026-12-18_12-04-11.png`\
 > 截图 SHA-256：`00f3374dd10b7e428a3ff06e228299958419e7ae0a0884959560a2813fd9af81`\
-> 当前状态：**源码精简及 Markdown 范围调整已完成。当前工作区相对 `98ea303` 有 8 个修改、3,644 个删除和 1 个新增文件，完整清单见第 31 节；这些清理尚未提交或部署。Markdown 仅保留根目录 README、商业功能移除计划和手动部署指南。历史商业改造、构建与部署事实按对应章节保留，不代表当前版本完成全部运行验收。**
+> 当前状态：**happyrelay 当前基线为 `e52a86e`（`main`，2026-12-20），本次核对前工作区干净。源码精简和 Markdown 范围调整已提交，Markdown 保留根目录 README、本计划和手动部署指南。第 14 至 31 节按时间记录改造过程，其中部分内容描述的是中间版本。第 32 节记录 HyperRelay 与当前 happyrelay 源码对照，并作为当前文件差异和部署包行为的核对依据。本次只更新文档，没有重新执行应用测试、构建或部署。**
 
 ## 1. 目标与执行边界
 
@@ -4983,4 +4983,120 @@ Rust benchmark 脚本、报告和 README 清理，Rust 源码及 Cargo 构建文
 
 精简阶段完成 Linux amd64/arm64 主控、节点、维护工具六份二进制构建、前端构建、实际 Release 打包及 SHA-256 校验。随后 Markdown 范围调整，验证从手动部署指南生成两个在线入口、工作流 shell 语法、剩余文档链接及地区数据库摘要。安装/管理脚本语法、前端依赖锁文件和源码保留清单也已检查。上述验证发生的阶段分别见第 29、30 节，本次仅补充文件记录，未重复执行构建、浏览器或部署。
 
-当前清理尚未提交。本节清单以记录时的工作区为准；本计划自身的行数随清单生成变化，因此不固定其增删行数。第 12 节及其他历史章节保留当时路径和事实，不能作为当前文件仍存在或当前功能仍受支持的依据。
+本节记录的是 2026-12-19 当时相对 `98ea303` 的未提交工作区状态。之后这些改动已进入 happyrelay 后续提交。文件清单以该记录时点为准，本计划自身的行数随清单生成变化，因此不固定其增删行数。第 12 节及本节保留当时路径和事实，不能单独作为当前文件仍存在或当前功能仍受支持的依据。当前两仓库逐文件对照见第 32 节。
+
+## 32. HyperRelay 原版与 happyrelay 当前源码对照
+
+核对日期为 2026-12-21。对照对象为 HyperRelay `a936f1817515509f2e24859326cb638fb225eb1a`（`v1.0.9`）和 happyrelay `e52a86ebcfd605e978cf19c945de929b0a2eac0f`（`main`）。两个仓库 Git 历史独立，本节按仓库内已跟踪文件的相对路径和文件内容摘要比对，不把不同历史中的提交差异误作共同提交区间。下列路径均相对于各自仓库根目录。
+
+### 32.1 对照统计与口径
+
+| 项目 | HyperRelay 原版 | happyrelay 当前版 |
+| --- | ---: | ---: |
+| 已跟踪文件 | 4,829 | 1,054 |
+| 两边都存在的相同路径 | 837 | 837 |
+| 相同路径但内容有变化 | 168 | 168 |
+| 相同路径且内容相同 | 669 | 669 |
+| 仅原版存在的路径 | 3,992 | — |
+| 仅修改版存在的路径 | — | 217 |
+
+仅一侧存在的文件数包括文档、测试、性能报告、生成资源、依赖内容和发布布局变化。它们不能直接解读为生产源码删除或新增数量。第 32.3 节列出全部 168 个同路径内容变化文件，第 32.4 节列出主要生产源码的新增、删除和迁移。
+
+### 32.2 关键行为变化
+
+| 范围 | HyperRelay 原版行为 | happyrelay 当前行为 | 主要文件 |
+| --- | --- | --- | --- |
+| 商业页面与接口 | 提供套餐、商城、订单、支付、充值、返佣、兑换码、用户组和管理统计页面及 API | 这些页面、路由、服务和数据模型已退役。遗留 API 由 `router/retired.go` 返回 HTTP 410。登录、密码修改、2FA、节点运维和原始流量统计保留 | `frontend/src/routes.tsx`、`UserPages.tsx`、`AdminPages.tsx`、`internal/master/router/router.go`、`internal/master/router/retired.go`、`internal/master/model/models.go`、`internal/master/service/user_service.go` |
+| 用户与节点访问控制 | 节点组访问可引用会员组 ID，用户模型含套餐、余额、到期和流量额度字段 | `User` 仅保留身份、封禁和直接技术限制字段。节点组 ACL 由 `access_mode` 与 `allowed_user_ids` 表示，受限且 UID 列表为空时拒绝普通用户 | `internal/master/model/models.go`、`internal/master/model/technical_acl.go`、`internal/master/service/policy.go`、`internal/master/service/device_visibility.go`、`internal/master/service/device_group_service.go` |
+| 旧库处理 | 商业模型随常规启动迁移，启动流程带默认商业数据 | `cmd/maintenance` 提供显式检查、归档、应用和验证命令。启动遇到旧商业表或字段且未完成迁移标记时停止。归档文件单独计算摘要供本地归档校验 | `internal/master/model/db.go`、`internal/master/migration/commercial.go`、`cmd/maintenance/main.go`、`internal/master/model/bootstrap.go` |
+| 流量处理 | 设备倍率、套餐额度和计费状态参与用量处理 | 删除商业计费及其额度停用路径，保留收据去重、重试、原始字节统计和节点计量。规则、设备组的技术资源限制仍可直接生效 | `internal/master/service/traffic_apply.go`、`traffic_inbox.go`、`traffic_aggregator.go`、`traffic_admission.go`、`internal/node/agent/traffic_journal.go` |
+| 节点路由 | 节点组数据含链式出口和备用出口配置，计划编译包含跳板及备用出口分支 | 删除链式出口与备用出口字段和路由分支。只按规则选定出口编译路由。选定出口不可用时规则失败或暂停，多实例加权选路保留 | `internal/master/model/models.go`、`internal/master/service/plan_compile.go`、`internal/master/service/plan_snapshot.go`、`internal/master/service/outbound_policy.go`、`internal/node/agent/weighted_tunnel.go` |
+| 节点管理界面 | 初始化默认创建入口、出口和单端隧道三条节点记录，页面含备用节点、组访问和文件夹操作 | 初始化默认节点改为入口和出口两条记录，默认单端隧道节点移除。单端隧道独立页面和功能保留。管理页类型限于隧道入口和隧道出口，移除备用节点和部分表单字段。规则保留公网连接端口覆盖与回环目标支持 | `internal/master/model/bootstrap.go`、`frontend/src/NodePages.tsx`、`frontend/src/NodeTypes.ts`、`frontend/src/DeviceRouteFields.tsx`、`frontend/src/RuleEditor.tsx`、`frontend/src/ruleConfig.ts`、`internal/master/service/forward_rule_service.go` |
+| 数据库 | Go 模块包含 MySQL 驱动，数据库入口接受 MySQL 和 SQLite | 只支持 SQLite，DSN 解析集中在 `pkg/storage`，维护工具使用同一规则。拒绝其他数据库连接串 | `go.mod`、`go.sum`、`internal/master/model/db.go`、`pkg/storage/sqlite.go`、`install.sh` |
+| 项目与节点实现 | 模块、服务、环境变量、目录和协议标识使用 HyperRelay 名称，仓库包含 `node-rs` Rust 节点实现 | 命名统一为 happyrelay。当前节点发布由 Go 的 `cmd/node` 构建，Rust 节点源码及 Cargo 清单已移除 | `go.mod`、`cmd/node/main.go`、`internal/node/agent/`、`pkg/protocol/`、`node-rs/` |
+| 发布与安装 | 部署材料包含旧平铺布局、Docker 资源和多套安装配置下载资源 | GitHub Release 发布主控和节点压缩包。主控包自带在线安装脚本和两个架构的节点压缩包，解压后目录可直接落在 `/opt`。主控 `/download/` 仅由工作流放入两个节点压缩包和在线安装脚本 | `.github/workflows/release.yml`、`install.sh`、`public/download/happyrelay-install.sh`、`scripts/release/happyrelay.sh`、`scripts/release/start-master.sh`、`scripts/release/start-node.sh` |
+
+当前节点在线安装命令由 `frontend/src/NodeDeployment.ts` 生成，形如 `bash <(curl -fsSL https://主控/download/happyrelay-install.sh) ... -u https://主控`。安装脚本从指定主控下载与架构匹配的节点压缩包，读取 `happyrelay/node/bin/node` 后安装服务。发布和在线安装不读取发布签名公钥、不要求节点 `.sig` 文件、不读取 `SHA256SUMS` 清单，也不运行 ELF 架构检查。旧环境清理代码仍会删除旧签名文件，节点环境迁移也会滤掉旧 `HAPPYRELAY_RELEASE_PUBLIC_KEY` 设置，这些代码不会加载公钥或校验发布文件。主控远程节点更新仍在应用协议中使用发布二进制 SHA-256 识别更新版本，见 `internal/master/service/node_update.go` 和 `internal/node/agent/node_update.go`。这与安装包清单校验属于不同路径。`pkg/tunnel/security_exchange.go` 中的传输身份签名继续用于协议安全，属于另一套机制。
+
+HTTP 主控地址不涉及 TLS 验证，节点在线安装脚本要求显式传入 `--trust-private-network` 才接受 HTTP。HTTPS 连接由系统 CA 信任链验证，安装器可通过 `--ca-cert` 显式提供 CA bundle。`scripts/release/cert.sh` 保留面向自签 HTTPS 的证书指纹确认命令。这些证书信任行为与已移除的节点签名、公钥、发布校验清单和 ELF 检查分开记录。手动部署现状见 `docs/MANUAL_DEPLOYMENT.md`，即将相应主控或节点压缩包解压到 `/opt`，修改预置配置后启动。
+
+### 32.3 同路径内容变化的完整文件清单
+
+以下是 168 个相同相对路径但内容变化的已跟踪文件，按职责分组。路径清单用于定位源码变化，行为概述见第 32.2 节。
+
+#### 32.3.1 仓库配置、构建和安装入口（14 个文件）
+
+项目身份、依赖、安装发布流程和可执行入口：
+
+`.gitattributes`、`.gitignore`、`README.md`、`config.example.yml`、`go.mod`、`go.sum`、`install.sh`、`.github/workflows/release.yml`、`cmd/master/main.go`、`cmd/node/main.go`、`cmd/node/traffic_migration.go`、`docs/manual/build_site.mjs`、`scripts/release/cert.sh`、`scripts/release/offline.sh`。
+
+#### 32.3.2 前端页面和请求层（19 个文件）
+
+`frontend/src/` 下的 `AdminPages.tsx`、`App.tsx`、`DeviceRouteFields.tsx`、`ListQuery.tsx`、`NodePages.tsx`、`ProbePreferences.tsx`、`RuleEditor.tsx`、`Rules.tsx`、`UserPages.tsx`、`api.ts`、`i18n.tsx`、`i18n_en.ts`、`routes.tsx`、`ruleConfig.ts`、`styles.css`、`theme.tsx`，以及 `frontend/index.html`、`frontend/package.json`、`frontend/package-lock.json`。
+
+前端改动覆盖导航和商业页面移除、节点类型及规则表单收敛、节点在线安装命令、语言文本、请求类型和构建依赖。以上共 19 个不同路径。
+
+#### 32.3.3 主控 API、配置、模型和路由（28 个文件）
+
+API：
+
+`internal/master/api/` 下的 `admin.go`、`audit.go`、`auth.go`、`backup_metrics.go`、`client.go`、`device_group.go`、`folder.go`、`forward_rule.go`、`forward_rule_batch.go`、`kv.go`、`notification.go`、`probe.go`、`response.go`、`status_websocket.go`、`telegram.go`、`totp.go`。
+
+配置、地理数据和中间件：
+
+`internal/master/config/config.go`、`internal/master/geoip/country.go`、`internal/master/middleware/auth.go`、`internal/master/middleware/config_body.go`。
+
+模型和路由：
+
+`internal/master/model/` 下的 `bootstrap.go`、`bootstrap_test.go`、`config_device_group.go`、`config_forward.go`、`db.go`、`models.go`、`plan_admission.go`，以及 `internal/master/router/router.go`。
+
+#### 32.3.4 主控服务（38 个文件）
+
+`internal/master/service/` 下的 `allow_targets.go`、`audit_service.go`、`backup_service.go`、`config_service.go`、`control_lifecycle.go`、`device_group_folder_service.go`、`device_group_service.go`、`device_visibility.go`、`diagnostics.go`、`forward_batch_service.go`、`forward_folder_service.go`、`forward_rule_service.go`、`node_manager.go`、`node_terminal.go`、`node_update.go`、`notify_service.go`、`observation.go`、`offline_notification.go`、`outbound_policy.go`、`plan_compile.go`、`plan_negotiation.go`、`plan_snapshot.go`、`policy.go`、`policy_compatibility.go`、`port_allocator.go`、`probe_location.go`、`probe_websocket.go`、`rule_status.go`、`telegram_delivery.go`、`telemetry_service.go`、`totp_service.go`、`traffic_admission.go`、`traffic_aggregator.go`、`traffic_apply.go`、`traffic_inbox.go`、`traffic_producer.go`、`tunnel_security.go`、`user_service.go`。
+
+#### 32.3.5 节点 agent（25 个文件）
+
+`internal/node/agent/` 下的 `agent.go`、`control_messages.go`、`control_session.go`、`control_trust.go`、`destination.go`、`diagnostics.go`、`node_update.go`、`observation.go`、`outbound_policy.go`、`plan_control.go`、`port_manager.go`、`route_validation.go`、`rule_control.go`、`rule_coordinator.go`、`rule_reconcile.go`、`rule_runtime.go`、`stage_observations.go`、`terminal_control.go`、`traffic_checkpoint.go`、`traffic_journal.go`、`traffic_migration.go`、`traffic_owner.go`、`traffic_storage.go`、`user_policy.go`、`weighted_tunnel.go`。
+
+#### 32.3.6 共享协议和转发数据面（39 个文件）
+
+诊断、转发和探针：
+
+`pkg/diagnostics/diagnostics.go`、`pkg/forwarder/` 下的 `counter.go`、`destination.go`、`http_proxy.go`、`listeners.go`、`loadbalancer.go`、`outbound.go`、`packet_engine.go`、`packet_return_batch.go`、`packet_sender.go`、`pending.go`、`policy.go`、`provider_owner.go`、`stream_engine.go`、`tcp.go`、`udp.go`，以及 `pkg/probe/probe.go`。
+
+协议、relay 和隧道：
+
+`pkg/protocol/` 下的 `maintenance.go`、`message.go`、`tunnel_security.go`，`pkg/relay/` 下的 `packet_batch.go`、`packet_batch_linux_mmsg.go`、`packet_reader.go`，以及 `pkg/tunnel/` 下的 `diagnostics.go`、`establishment_error.go`、`framed_batch_relay.go`、`identity.go`、`native_memory.go`、`pool.go`、`pool_channel.go`、`quic.go`、`quic_datagram.go`、`quic_diagnostics.go`、`security_exchange.go`、`security_policy.go`、`shared_manager.go`、`tls.go`、`transport_contract.go`、`ws_server.go`。
+
+#### 32.3.7 公共页面和静态资源（5 个文件）
+
+`public/index.html`、`public/terminal.html`、`public/tz.html`、`public/tz2.html`、`public/assets/tz2-Bq8IiKgL.js`。
+
+按相对路径去重后的同路径内容变化文件总数为 168。分组数量为仓库配置、构建和安装入口 14 个，前端 19 个，主控 API/配置/模型/路由 28 个，主控服务 38 个，节点 agent 25 个，共享协议和数据面 39 个，公共页面和静态资源 5 个。
+
+### 32.4 仅一侧存在的主要生产源码
+
+happyrelay 新增的关键实现：
+
+- `cmd/maintenance/main.go` 增加商业数据离线迁移和账号本机维护入口。
+- `internal/master/migration/commercial.go`、`internal/master/model/technical_acl.go`、`internal/master/router/retired.go` 分别负责显式商业数据处理、直接 UID ACL 校验和退役 API 响应。
+- `pkg/apppath/paths.go`、`pkg/storage/sqlite.go` 集中目录与 SQLite 路径处理。
+- `frontend/src/NodeDeployment.ts`、`frontend/src/NodeTypes.ts` 承载节点在线安装命令和管理页节点类型集合。
+- `public/download/happyrelay-install.sh`、`scripts/release/happyrelay.sh`、`happyrelay-master.service`、`happyrelay-node.service`、`node.env`、`start-master.sh`、`start-node.sh` 支持当前安装和服务布局。
+- `internal/master/geoip/NOTICE` 保留地区数据库来源及许可信息。`docs/MANUAL_DEPLOYMENT.md` 提供解压到 `/opt` 后修改预置配置的手动部署说明。
+
+HyperRelay 中有、happyrelay 当前树中已删除的生产功能文件包括：
+
+- 商业 API：`internal/master/api/admin_aff.go`、`admin_order.go`、`admin_plan.go`、`admin_redeem.go`、`admin_statistic.go`、`admin_user.go`、`admin_usergroup.go`、`affiliate.go`、`order_helper.go`、`payment.go`、`shop.go`、`subscription.go`。
+- 商业服务：`internal/master/service/affiliate_service.go`、`billing.go`、`money.go`、`order_service.go`、`payment_service.go`、`plan_service.go`、`redeem_service.go`、`statistic_service.go`、`subscription_service.go`、`traffic_billing.go`、`usergroup_service.go`。
+- 前端商业或辅助入口：`frontend/src/LedgerLists.ts` 和 `ManagementSettings.tsx` 的商业页面已删除，旧文件夹操作组件 `frontend/src/FolderActions.tsx` 已删除。文件夹相关后端服务和兼容数据仍保留。拨测专用 API `internal/master/api/looking_glass.go` 也已删除。
+- Rust 节点实现：`node-rs/src/agent_bridge.rs`、`auth.rs`、`endpoint.rs`、`forwarding.rs`、`identity.rs`、`main.rs`、`session_pool.rs`、`udp.rs`、`udp_receive.rs` 及整个 Cargo 清单和基准目录。当前 Go 节点构建使用 `cmd/node`，没有对这些 Rust 文件的构建引用。
+- 旧安装和 Docker 发布入口：`public/download/hyperrelay-install.sh`、`hyperrelay_config.json`、`hyperrelay_update.json`、`nyanpass-install.sh`、`nyanpass_config.json`、`nyanpass_update.json`、`scripts/release/hyperrelay.sh`、`scripts/release/docker-entrypoint.sh` 及 `release/docker`、`release/scripts` 下旧打包工具。
+
+原 `third_party/quic-go` 和 `third_party/smux` 的本地依赖实现移至 `deps/quic-go` 和 `deps/smux`。`go.mod` 的本地 replace 路径同步调整。该变更保留运行所需源码和许可文件，清理旧路径下的测试、上游说明和历史补丁记录。前端文档、旧面板静态副本、性能实验、旧手工部署和测试夹具占了绝大多数仅原版存在的文件数量。
+
+### 32.5 与早期安装章节的关系及核对边界
+
+第 17 至 20 节按当时的改造阶段记录了发布分发、证书引导和手动部署方案。它们属于历史过程描述，内有签名文件、发布 SHA-256 清单、ELF 检查、主控部署后下载 Release 节点文件和手工安装步骤等中间版本信息。当前 happyrelay 已按本节描述改为自包含压缩包和简化部署指南。引用当前行为时请以第 32 节、`docs/MANUAL_DEPLOYMENT.md`、当前安装脚本及发布工作流为准。
+
+本次只改动 `docs/COMMERCIAL_FEATURE_REMOVAL_PLAN.md`。未更改 HyperRelay 或 happyrelay 业务源码，未执行测试、构建、安装、服务重启或数据库操作。

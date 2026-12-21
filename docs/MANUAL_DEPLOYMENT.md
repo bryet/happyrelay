@@ -8,6 +8,8 @@ Release 仅提供主控包 `happyrelay-linux-amd64.tar.gz`、`happyrelay-linux-a
 
 主控使用纯 HTTP。本指南默认主控和 Nginx 在同一台服务器，主控监听 `127.0.0.1:18888`，由你自己的 Nginx 对外提供 HTTPS。反代需转发 WebSocket，并把 `/download/` 路径转给主控。
 
+主控也可使用安装脚本从本地压缩包部署。将安装脚本保存为 `/root/install.sh`，并将匹配服务器架构的压缩包放在 `/root`，文件名使用 `happyrelay-linux-amd64.tar.gz` 或 `happyrelay-linux-arm64.tar.gz`，然后以 root 执行 `bash /root/install.sh`。脚本会自动选用本地压缩包，不会从 GitHub 下载主控发布包。若压缩包位于其他路径，可传入 `--tarball <路径>`。离线模式不会通过包管理器补装缺失依赖，运行前需确认系统已具备安装脚本要求的命令和 systemd。
+
 ## 部署主控
 
 下载主控对应架构的压缩包，直接解压到 `/opt`。以 amd64 为例：
@@ -93,3 +95,9 @@ tail -n 100 /opt/happyrelay/node/logs/node.log
 ```
 
 升级前备份主控数据库和节点 `/opt/happyrelay/node/data/state`，升级时保留原配置和状态目录。
+
+## 节点离线安装
+
+节点压缩包已经传到节点服务器时，在主控的节点部署弹窗选择“离线安装”，选对应架构并填写节点服务器上的压缩包绝对路径，然后复制生成的命令到该节点执行。命令会从压缩包安装节点程序和服务文件，写入当前节点令牌、节点类型及主控地址，并启用节点服务。它不下载在线安装脚本或节点程序，也不要求压缩包内另带安装脚本。
+
+压缩包解压路径为 `/opt/happyrelay/node`。安装会保留现有节点的 `data/state` 运行状态目录。节点仍需能访问 `-u` 对应的主控地址完成鉴权和注册。主控使用纯 HTTP 时，在弹窗勾选允许私网 HTTP 安装，生成命令会写入相应的私网信任设置。该选项适用于已建立信任的私网链路。

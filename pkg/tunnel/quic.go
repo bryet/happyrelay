@@ -126,24 +126,20 @@ func NewQUICTunnelClient(serverAddr string) (Client, error) {
 
 // QUICTunnelServer 基于 quic-go 的出口多路复用隧道监听器
 type QUICTunnelServer struct {
-	nativeBudget    *nativebudget.Budget
-	security        *ServerSecurity
-	ownsSecurity    bool
-	connections     map[*quic.Conn]struct{}
-	listenPort      int
-	listener        *quic.Listener
-	closed          bool
-	mu              sync.Mutex
-	dialerFunc      func(network, addr string) (net.Conn, error)
-	inbound         *resource.InboundBudget
-	unauth          unauthTransportGate
-	unauthTimeout   time.Duration
-	transport       *quic.Transport
-	udpSocket       net.PacketConn
-	rust            *RustQUIC
-	rustListener    *net.UnixConn
-	rustAddr        net.Addr
-	rustConnections map[*rustQUICConn]struct{}
+	nativeBudget  *nativebudget.Budget
+	security      *ServerSecurity
+	ownsSecurity  bool
+	connections   map[*quic.Conn]struct{}
+	listenPort    int
+	listener      *quic.Listener
+	closed        bool
+	mu            sync.Mutex
+	dialerFunc    func(network, addr string) (net.Conn, error)
+	inbound       *resource.InboundBudget
+	unauth        unauthTransportGate
+	unauthTimeout time.Duration
+	transport     *quic.Transport
+	udpSocket     net.PacketConn
 }
 
 func NewQUICTunnelServer(listenPort int, dialerFunc func(network, addr string) (net.Conn, error)) *QUICTunnelServer {
@@ -165,20 +161,6 @@ func (qs *QUICTunnelServer) Start() error {
 	defer qs.mu.Unlock()
 	if qs.closed {
 		return net.ErrClosed
-	}
-	if qs.rust != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), EstablishmentTimeout)
-		defer cancel()
-		addr := fmt.Sprintf("0.0.0.0:%d", qs.listenPort)
-		listener, actual, err := qs.rust.listen(ctx, addr, qs.security.Identity, int(min(qs.inbound.TransportLimit(), 4096)))
-		if err != nil {
-			return err
-		}
-		qs.rustListener = listener
-		qs.rustAddr = actual
-		qs.rustConnections = make(map[*rustQUICConn]struct{})
-		go qs.acceptRust(listener)
-		return nil
 	}
 	tlsConf, err := qs.security.Identity.TLSConfig()
 	if err != nil {
@@ -223,9 +205,6 @@ func (qs *QUICTunnelServer) Start() error {
 func (qs *QUICTunnelServer) Addr() net.Addr {
 	qs.mu.Lock()
 	defer qs.mu.Unlock()
-	if qs.rustAddr != nil {
-		return qs.rustAddr
-	}
 	if qs.listener != nil {
 		return qs.listener.Addr()
 	}
@@ -351,47 +330,6 @@ func (qs *QUICTunnelServer) handleConnection(conn *quic.Conn) {
 		}
 	}
 	qs.handleTransport(nativeQUICWire{conn}, admission, peerAuthed, fastPeer)
-}
-
-func (qs *QUICTunnelServer) acceptRust(listener *net.UnixConn) {
-	for {
-		info, err := readRustReply(listener)
-		if err != nil {
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), EstablishmentTimeout)
-		watch, _, err := qs.rust.call(ctx, rustRequest{Op: "watch", ID: info.ID})
-		cancel()
-		if err != nil {
-			continue
-		}
-		conn := qs.rust.connection(watch, info)
-		admission, err := qs.inbound.BeginTransport()
-		if err != nil {
-			qs.inbound.ReportRejection(err)
-			_ = conn.CloseWithError(0, "transport budget")
-			continue
-		}
-		qs.mu.Lock()
-		if qs.closed {
-			qs.mu.Unlock()
-			_ = conn.CloseWithError(0, "server closed")
-			admission.Release()
-			return
-		}
-		qs.rustConnections[conn] = struct{}{}
-		qs.mu.Unlock()
-		go func() {
-			defer admission.Release()
-			defer func() {
-				_ = conn.CloseWithError(0, "session ended")
-				qs.mu.Lock()
-				delete(qs.rustConnections, conn)
-				qs.mu.Unlock()
-			}()
-			qs.handleTransport(conn, admission, false, "")
-		}()
-	}
 }
 
 func (qs *QUICTunnelServer) handleTransport(conn quicWire, admission *resource.InboundTransport, peerAuthed bool, fastPeer string) {
@@ -648,12 +586,9 @@ func (qs *QUICTunnelServer) Close() error {
 	}
 	qs.closed = true
 	listener := qs.listener
-	connections := make([]quicWire, 0, len(qs.connections)+len(qs.rustConnections))
+	connections := make([]quicWire, 0, len(qs.connections))
 	for conn := range qs.connections {
 		connections = append(connections, nativeQUICWire{conn})
-	}
-	for conn := range qs.rustConnections {
-		connections = append(connections, conn)
 	}
 	qs.mu.Unlock()
 	if qs.ownsSecurity {
@@ -662,9 +597,6 @@ func (qs *QUICTunnelServer) Close() error {
 	var e error
 	if listener != nil {
 		e = listener.Close()
-	}
-	if qs.rustListener != nil {
-		e = qs.rustListener.Close()
 	}
 	for _, conn := range connections {
 		conn.CloseWithError(0, "server closed")
@@ -678,20 +610,10 @@ func (qs *QUICTunnelServer) Close() error {
 	return e
 }
 
-func (qs *QUICTunnelServer) SetRustQUIC(worker *RustQUIC) error {
-	qs.mu.Lock()
-	defer qs.mu.Unlock()
-	if qs.listener != nil || qs.rustListener != nil || qs.closed {
-		return fmt.Errorf("QUIC backend must be configured before start")
-	}
-	qs.rust = worker
-	return nil
-}
-
 func (qs *QUICTunnelServer) SetSecurity(security *ServerSecurity) error {
 	qs.mu.Lock()
 	defer qs.mu.Unlock()
-	if qs.listener != nil || qs.rustListener != nil || security == nil || security.Identity == nil {
+	if qs.listener != nil || security == nil || security.Identity == nil {
 		return fmt.Errorf("security must be configured before start")
 	}
 	if qs.ownsSecurity {

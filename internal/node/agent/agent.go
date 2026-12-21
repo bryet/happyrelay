@@ -36,7 +36,6 @@ type NodeConfig struct {
 	IsOutbound          bool
 	Version             string
 	StateDir            string
-	RustQUIC            *tunnel.RustQUIC
 }
 
 type Agent struct {
@@ -93,7 +92,7 @@ func NewAgent(cfg NodeConfig) *Agent {
 	}
 	manager.clientOptions = tunnel.ClientOptions{
 		ForceUDPStream: cfg.ForceUDPStream, DisablePrewarm: cfg.DisablePrewarm,
-		TLSSmuxV2: cfg.TLSSmuxV2, RustQUIC: cfg.RustQUIC,
+		TLSSmuxV2: cfg.TLSSmuxV2,
 	}
 	manager.identity = identity
 	manager.trustPrivateNetwork = cfg.TrustPrivateNetwork
@@ -249,9 +248,6 @@ func (a *Agent) startOutboundServers() error {
 	if a.quicServer == nil {
 		server := tunnel.NewQUICTunnelServer(a.cfg.WSPort, dial)
 		if err := server.SetSecurity(a.security); err != nil {
-			return err
-		}
-		if err := server.SetRustQUIC(a.cfg.RustQUIC); err != nil {
 			return err
 		}
 		if err := server.Start(); err != nil {

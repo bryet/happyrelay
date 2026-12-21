@@ -56,6 +56,7 @@ happyrelay Master 一键安装 / 升级脚本
   --admin <username>    首次安装管理员用户名（默认 admin）
   --admin-pass <pass>   首次安装管理员密码（默认自动生成 18 位随机强密码）
   --tarball <path>      使用本地主控发布包（含两种架构节点压缩包，无需另行下载）
+                        未指定时自动使用 /root/happyrelay-linux-<arch>.tar.gz（如存在）
   -y, --yes             非交互模式，直接采用参数或默认值
   -h, --help            显示帮助信息
 
@@ -109,6 +110,7 @@ detect_arch() {
 }
 
 ensure_deps() {
+    local offline_install="${1:-0}"
     local missing=()
     for cmd in curl tar openssl tr install; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -117,6 +119,10 @@ ensure_deps() {
     done
     if [ ${#missing[@]} -eq 0 ]; then
         return 0
+    fi
+    if [ "$offline_install" = "1" ]; then
+        log_error "本地离线安装缺少依赖: ${missing[*]}；请预先安装这些命令后重试，脚本不会联网安装依赖。"
+        return 1
     fi
     log_info "正在安装基础依赖: ${missing[*]}..."
     if command -v apt-get >/dev/null 2>&1; then
@@ -253,9 +259,25 @@ main() {
     echo -e "${CYAN}     happyrelay Master 一键安装 / 升级脚本      ${NC}"
     echo -e "${CYAN}================================================${NC}"
 
-    ensure_deps
     local arch is_upgrade=0
     arch=$(detect_arch)
+
+    local offline_install=0
+    if [ -z "$LOCAL_TARBALL" ]; then
+        local root_tarball="/root/happyrelay-linux-${arch}.tar.gz"
+        if [ -f "$root_tarball" ]; then
+            LOCAL_TARBALL="$root_tarball"
+            log_info "检测到 /root 下的主控发布包，将自动使用本地压缩包。"
+        fi
+    fi
+    if [ -n "$LOCAL_TARBALL" ]; then
+        if [ ! -f "$LOCAL_TARBALL" ]; then
+            log_error "找不到本地压缩包: ${LOCAL_TARBALL}"
+            exit 1
+        fi
+        offline_install=1
+    fi
+    ensure_deps "$offline_install"
 
     # Only current-layout SQLite configuration is eligible for an upgrade.
     if [ -f "${CONFIG_DIR}/config.yml" ]; then
@@ -504,7 +526,14 @@ EOF
         echo -e "  已有数据库与配置均已完整保留。"
     else
         local access_url show_ip
-        show_ip="${TLS_IP:-$(detect_public_ip)}"
+        if [ -n "$TLS_IP" ]; then
+            show_ip="$TLS_IP"
+        elif [ "$offline_install" = "1" ]; then
+            show_ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+            show_ip="${show_ip:-127.0.0.1}"
+        else
+            show_ip=$(detect_public_ip)
+        fi
         case "$effective_tls" in
             domain)
                 access_url="https://${DOMAIN}/console/"

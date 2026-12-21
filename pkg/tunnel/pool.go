@@ -35,7 +35,6 @@ type ClientOptions struct {
 	ForceUDPStream bool
 	DisablePrewarm bool
 	TLSSmuxV2      bool
-	RustQUIC       *RustQUIC
 	logicalLimit   int64
 	slotBudget     *resource.OutboundBudget // private dependency injection for ownership tests
 }
@@ -833,12 +832,6 @@ func NewClientWithOptions(protocol, serverAddr string, poolSize int, options Cli
 	case "quic":
 		if poolSize <= 0 {
 			poolSize = DefaultPoolSize
-		}
-		if options.RustQUIC != nil {
-			if security == nil {
-				return nil, ErrTunnelAuthorization
-			}
-			return wrap("quic", options.RustQUIC.dial)
 		}
 		return wrap("quic", DialQUIC)
 	case "tls_simple", "tls", "smux":

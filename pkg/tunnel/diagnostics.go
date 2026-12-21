@@ -104,9 +104,6 @@ func (p *MultiSessionPool) diagnostics() diagnostics.PoolStats {
 	result := diagnostics.PoolStats{ID: p.observationID, Protocol: p.protocol}
 	if p.protocol == "quic" {
 		result.QUICBackend = "go"
-		if p.options.RustQUIC != nil {
-			result.QUICBackend = "rust"
-		}
 	}
 	result.Timings = map[string]diagnostics.TimingStats{"physical_dial": p.dialTiming.Stats(), "logical_open": p.openTiming.Stats()}
 	if p.nativeBudget != nil {

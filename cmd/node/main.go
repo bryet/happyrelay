@@ -11,17 +11,15 @@ import (
 	"happyrelay/internal/node/agent"
 	"happyrelay/pkg/forwarder"
 	"happyrelay/pkg/resource"
-	"happyrelay/pkg/tunnel"
 
 	"github.com/sirupsen/logrus"
 )
 
 type parsedNodeCLI struct {
-	versionOnly    bool
-	usageOnly      bool
-	version        string
-	rustQUICBinary string
-	cfg            agent.NodeConfig
+	versionOnly bool
+	usageOnly   bool
+	version     string
+	cfg         agent.NodeConfig
 }
 
 func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, error) {
@@ -49,7 +47,6 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	poolSizeFlag := fs.String("pool-size", envOr("HAPPYRELAY_TUNNEL_POOL_SIZE", "4"), "Tunnel pool slots (1..16; default 4)")
 	tlsSmuxV2 := fs.Bool("tls-smux-v2", envOr("HAPPYRELAY_TLS_SMUX_V2", "1") == "1", "Negotiate SMUX v2 on TLS tunnels when the peer supports it")
 	udpMode := fs.String("quic-udp-mode", envOr("HAPPYRELAY_QUIC_UDP_MODE", "auto"), "QUIC UDP mode: auto or stream (controlled experiments)")
-	rustQUICBinary := fs.String("rust-quic-binary", getenv("HAPPYRELAY_RUST_QUIC_BINARY"), "Use a Rust QUIC worker for this node (Linux)")
 	noPrewarm := fs.Bool("no-prewarm", getenv("HAPPYRELAY_NO_PREWARM") == "1", "Disable physical pool prewarming (controlled cold-start experiments)")
 	tcpWorkLimit := fs.String("process-tcp-limit", envOr("HAPPYRELAY_PROCESS_TCP_LIMIT", strconv.FormatInt(resource.DefaultTCPWorkLimit, 10)), "Process TCP forwarding/authorized-target work slots (positive; default 16384)")
 	processPending := fs.String("process-pending-limit", envOr("HAPPYRELAY_PROCESS_PENDING_LIMIT", strconv.FormatInt(resource.DefaultProcessPendingLimit, 10)), "Process business establishment slots (positive; default 1024)")
@@ -169,9 +166,8 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 		cfg.WSPort = 28888
 	}
 	return parsedNodeCLI{
-		version:        version,
-		rustQUICBinary: *rustQUICBinary,
-		cfg:            cfg,
+		version: version,
+		cfg:     cfg,
 	}, nil
 }
 
@@ -195,19 +191,7 @@ func main() {
 		fmt.Println("使用方法: ./node -t <Token> -u <MasterURL> [-o] [-ws-port <Port>] [-tunnel-type quic|smux]")
 		return
 	}
-	var worker *tunnel.RustQUIC
-	var workerDone <-chan struct{}
-	if parsed.rustQUICBinary != "" {
-		worker, err = tunnel.StartRustQUIC(parsed.rustQUICBinary)
-		if err != nil {
-			logrus.Fatal(err)
-		}
-		defer worker.Close()
-		workerDone = worker.Done()
-		logrus.Info("QUIC backend: rust")
-	}
 	cfg := parsed.cfg
-	cfg.RustQUIC = worker
 
 	nodeAgent := agent.NewAgent(cfg)
 	done := make(chan struct{})
@@ -218,19 +202,9 @@ func main() {
 	select {
 	case <-nodeAgent.RestartRequested():
 		nodeAgent.Stop()
-		if worker != nil {
-			worker.Close()
-		}
 	case <-signals:
 		nodeAgent.Stop()
-	case <-workerDone:
-		nodeAgent.Stop()
-		worker.Close()
-		logrus.Fatal("Rust QUIC worker exited")
 	case <-done:
-		if worker != nil {
-			worker.Close()
-		}
 		logrus.Fatal("节点已停止")
 	}
 }
