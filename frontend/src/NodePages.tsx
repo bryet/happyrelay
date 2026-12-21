@@ -57,13 +57,18 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   try {
     command = installMode === 'online'
       ? nodeInstallCommand(master, args)
-      : nodeOfflineInstallCommand(master, token, row.type !== 'DeviceGroupType_Inbound', allowTargets, privateTransport, offlinePackagePath)
+      : nodeOfflineInstallCommand(master, args, offlinePackagePath)
   } catch (error) {
     commandError = error instanceof Error ? error.message : '离线安装参数无效'
   }
   const downloads = Object.entries(object(dist.nodePkgs)).flatMap(([label, value]) => {
     const url = downloadURL(value)
     return url ? [{ label, url }] : []
+  })
+  const offlinePackages = (['amd64', 'arm64'] as const).flatMap(arch => {
+    const url = downloadURL(`/download/happyrelay-node-linux-${arch}.tar.gz`)
+    const label = arch === 'amd64' ? 'Linux amd64（x86_64）' : 'Linux arm64（aarch64）'
+    return url ? [{ arch, label, url }] : []
   })
   return <Dialog title="节点部署" busy={false} onClose={close}>
     <div className="dialog-body section-stack">
@@ -82,16 +87,20 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         {location.protocol === 'https:' && <p className="muted">节点通过系统 CA 校验主控 HTTPS 证书。</p>}
         <CopyText label="在线安装命令" value={command} />
       </> : <>
-        <label className="field"><span>节点压缩包架构</span><select value={offlineArch} onChange={event => {
-          const arch = event.target.value === 'arm64' ? 'arm64' : 'amd64'
-          setOfflineArch(arch)
-          setOfflinePackagePath(`/root/happyrelay-node-linux-${arch}.tar.gz`)
-        }}><option value="amd64">Linux amd64（x86_64）</option><option value="arm64">Linux arm64（aarch64）</option></select></label>
+        <div className="section-stack">
+          <span>下载节点压缩包</span>
+          <div className="page-actions">
+            {offlinePackages.map(({ arch, label, url }) => <a key={arch} className={`button compact${offlineArch === arch ? ' primary' : ''}`} href={url.href} download={`happyrelay-node-linux-${arch}.tar.gz`} onClick={() => {
+              setOfflineArch(arch)
+              setOfflinePackagePath(`/root/happyrelay-node-linux-${arch}.tar.gz`)
+            }}>{label}</a>)}
+          </div>
+        </div>
         <label className="field"><span>节点服务器上的压缩包路径</span><input value={offlinePackagePath} onChange={event => setOfflinePackagePath(event.target.value)} placeholder={`/root/happyrelay-node-linux-${offlineArch}.tar.gz`} /></label>
-        <p className="muted">先把对应架构压缩包放到节点服务器并填写实际路径。复制命令到节点服务器执行。安装步骤已包含在命令中，压缩包只需提供节点程序和服务文件，整个过程不会联网下载安装文件。</p>
+        <p className="muted">下载对应架构压缩包后，将它放到节点服务器并填写实际路径。离线命令仍调用同一个安装脚本，脚本会优先使用 --tarball 指定文件，其次检查 /root 下当前架构的压缩包。两处都没有时会自动在线下载。</p>
         {commandError ? <p className="notice" role="alert">{commandError}</p> : <CopyText label="离线安装命令" value={command} />}
       </>}
-      {downloads.length > 0 && <>
+      {installMode === 'online' && downloads.length > 0 && <>
         <h3>节点部署包</h3>
         <div className="page-actions">{downloads.map(({ label, url }) => <a key={label} className="button compact" href={url.href} target="_blank" rel="noopener noreferrer">{label}</a>)}</div>
         <p className="muted">手动部署时下载对应架构压缩包并解压到 /opt，再编辑 config/node.env 后启动节点服务。</p>

@@ -23,7 +23,7 @@ fail() { printf '错误: %s\n' "$*" >&2; exit 1; }
 usage() {
     printf '%s\n' '用法: happyrelay-install.sh [-outbound|--inbound] -t TOKEN -u MASTER_URL'
     printf '%s\n' '可选: --ca-cert FILE'
-    printf '%s\n' '      --state-dir DIR --allow-targets CIDRS --ws-port PORT --tunnel-type TYPE'
+    printf '%s\n' '      --tarball FILE --state-dir DIR --allow-targets CIDRS --ws-port PORT --tunnel-type TYPE'
     printf '%s\n' '      --trust-private-network --no-trust-private-network --mode preserve|1|2'
 }
 value_required() { [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || fail "$1 缺少参数"; }
@@ -72,6 +72,7 @@ STATE_EXPLICIT=0
 CA_CERT=${HAPPYRELAY_CA_CERT:-}
 NET_MODE=${NET_MODE:-preserve}
 OFFLINE_DIR=''
+TARBALL=''
 WS_PORT=${HAPPYRELAY_WS_PORT:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_WS_PORT)}
 TUNNEL_TYPE=${HAPPYRELAY_TUNNEL_TYPE:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_TUNNEL_TYPE)}
 if [[ -r "$READ_UNIT_FILE" ]]; then
@@ -99,6 +100,7 @@ while (($#)); do
         --ws-port|-ws-port) value_required "$@"; WS_PORT=$2; shift 2 ;;
         --tunnel-type|-tunnel-type) value_required "$@"; TUNNEL_TYPE=$2; shift 2 ;;
         --mode|-m) value_required "$@"; NET_MODE=$2; shift 2 ;;
+        --tarball) value_required "$@"; TARBALL=$2; shift 2 ;;
         --offline-directory) value_required "$@"; OFFLINE_DIR=$2; shift 2 ;;
         --help|-h) usage; exit 0 ;;
         *) fail "未知参数: $1" ;;
@@ -124,6 +126,17 @@ case "$(uname -m)" in
     aarch64|arm64) ARCH=arm64 ;;
     *) fail '不支持此系统架构' ;;
 esac
+if [[ -n "$TARBALL" ]]; then
+    [[ "$TARBALL" == /* ]] || fail '--tarball 必须是绝对路径'
+    if [[ ! -f "$TARBALL" || ! -r "$TARBALL" ]]; then
+        printf '指定压缩包不可读，将检查 /root 下的 %s 节点压缩包。\n' "$ARCH" >&2
+        TARBALL=''
+    fi
+fi
+if [[ -z "$TARBALL" ]]; then
+    ROOT_TARBALL="/root/happyrelay-node-linux-${ARCH}.tar.gz"
+    [[ ! -f "$ROOT_TARBALL" || ! -r "$ROOT_TARBALL" ]] || TARBALL="$ROOT_TARBALL"
+fi
 
 PREVIOUS_STATE=$(read_saved "$READ_ENV_FILE" HAPPYRELAY_STATE_DIR)
 if [[ -z "$PREVIOUS_STATE" && -r "$READ_UNIT_FILE" ]] && grep -q -- '-state-dir' "$READ_UNIT_FILE"; then
@@ -214,6 +227,9 @@ download() {
 if [[ -n "$OFFLINE_DIR" ]]; then
     [[ "$OFFLINE_DIR" == /* ]] || fail '离线目录必须为绝对路径'
     cp -- "$OFFLINE_DIR/node" "$STAGE/node"
+elif [[ -n "$TARBALL" ]]; then
+    printf '正在使用离线节点压缩包: %s\n' "$TARBALL"
+    tar -xOzf "$TARBALL" happyrelay/node/bin/node > "$STAGE/node" || fail '节点压缩包缺少 happyrelay/node/bin/node'
 else
     archive="happyrelay-node-linux-${ARCH}.tar.gz"
     printf '正在从主控下载 %s 节点压缩包: %s/%s\n' "$ARCH" "$DOWNLOAD_URL" "$archive"
