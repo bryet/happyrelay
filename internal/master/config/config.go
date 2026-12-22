@@ -53,13 +53,13 @@ func LoadConfig(path string) (*Config, error) {
 	if _, err := storage.SQLiteDSN(cfg.DatabasePath); err != nil {
 		return nil, fmt.Errorf("database-path: %w", err)
 	}
-	allowed := map[string]bool{"site_info": true, "site_notice": true, "telegram-bot-config": true, "device-offline-notify-config": true, "auto_backup_config": true, "metrics_config": true}
+	allowed := map[string]bool{"site_info": true, "site_notice": true, "device-offline-notify-config": true, "auto_backup_config": true}
 	for key, value := range cfg.Operations {
 		if !allowed[key] {
 			return nil, fmt.Errorf("unsupported operations key %q", key)
 		}
 		if obj, ok := value.(map[string]interface{}); ok {
-			for _, secret := range []string{"token", "webhook_secret"} {
+			for _, secret := range []string{"token"} {
 				if v, ok := obj[secret].(string); ok && v != "" {
 					info, err := os.Stat(path)
 					if err != nil {

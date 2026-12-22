@@ -38,7 +38,7 @@ redis:
 
 
 # Noncommercial deployment policy. Changes require restart; secrets belong in 0600 files
-# or TELEGRAM_BOT_TOKEN / TELEGRAM_WEBHOOK_SECRET / METRICS_TOKEN.
+# or secrets used by the deployment itself.
 operations:
   site_info:
     title: happyrelay
@@ -47,8 +47,6 @@ operations:
     register_captcha_policy: 0
     ui_style: obsidian
   site_notice: "欢迎使用 happyrelay"
-  telegram-bot-config:
-    enable: false
   device-offline-notify-config:
     default:
       enable_offline_node_time: true
@@ -60,5 +58,3 @@ operations:
     interval_hours: 24
     keep_count: 7
     backup_dir: "/opt/happyrelay/master/backups"
-  metrics_config:
-    enable: false

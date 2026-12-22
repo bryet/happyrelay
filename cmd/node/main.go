@@ -41,7 +41,7 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	isOutbound := fs.Bool("o", false, "Is Outbound Node (落地端)")
 	versionFlag := fs.Bool("version", false, "Print version")
 	stateDir := fs.String("state-dir", getenv("HAPPYRELAY_STATE_DIR"), "Persistent traffic state directory (absolute; default /opt/happyrelay/node/data/state)")
-	trustPrivateNetwork := fs.Bool("trust-private-network", getenv("HAPPYRELAY_TRUST_PRIVATE_NETWORK") == "1", "Explicitly trust private network for plaintext control and HTTP/WS tunnels")
+	trustPrivateNetwork := fs.Bool("trust-private-network", getenv("HAPPYRELAY_TRUST_PRIVATE_NETWORK") == "1", "Allow plaintext HTTP/WS tunnels on private networks")
 	allowTargets := fs.String("allow-targets", getenv("HAPPYRELAY_ALLOW_TARGETS"), "Private destination exceptions: comma-separated CIDR or CIDR@port")
 	blockTargets := fs.String("block-targets", getenv("HAPPYRELAY_BLOCK_TARGETS"), "Additional blocked destination CIDRs, including management networks")
 	poolSizeFlag := fs.String("pool-size", envOr("HAPPYRELAY_TUNNEL_POOL_SIZE", "4"), "Tunnel pool slots (1..16; default 4)")

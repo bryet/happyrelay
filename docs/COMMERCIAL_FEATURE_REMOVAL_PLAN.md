@@ -21,11 +21,11 @@
 
 - **页面范围以红框为准**：网络拨测、管理概览、用户管理、用户组、系统设置、推送设置，即使包含非商业功能，也删除整个原页面及其专属入口。
 - **保留最小多用户身份体系**：保留登录、基础注册能力、管理员/普通用户角色、封禁状态、会话和资源所有权；个人资料页面按后续要求仅保留修改密码，通过右上角头像菜单进入。
-- **非商业运维能力不随设置页面一起误删**：2FA、审计、数据库备份、Prometheus、Telegram 绑定/找回密码及可选节点故障告警保留。配置改由受控部署配置管理，不另建一套替代“系统设置/推送设置”页面。
+- **非商业运维能力不随设置页面一起误删**：2FA、审计、数据库备份及节点离线清理保留。配置改由受控部署配置管理，不另建一套替代“系统设置/推送设置”页面。
 - **移除付费权益来源，保留技术防护**：套餐期限、流量扣额度及等级门槛删除；规则数、限速、IP/连接数限制只允许作为直接技术策略存在，不依赖套餐、价格、余额或用户组等级。
 - 截图未展示但代码存在的紧凑探针、节点终端和审计日志属于辅助运维功能，保留；不恢复任何红框页面的隐藏子页面。
 
-上述保留项指底层能力，不代表仍保留相应页面入口。2FA、Telegram 与通知配置已从个人资料页面移除，登录鉴权及非商业后端能力继续保留。最终界面还包括统一使用手册和侧栏、三种转发节点类型、节点表单/列表精简、探针视角切换移除、规则文件夹控件移除。具体后续要求与实际执行见第 11 节。
+上述保留项指底层能力，不代表仍保留相应页面入口。通知配置已从个人资料页面移除，登录鉴权及非商业后端能力继续保留。最终界面还包括统一使用手册和侧栏、三种转发节点类型、节点表单/列表精简、探针视角切换移除、规则文件夹控件移除。具体后续要求与实际执行见第 11 节。
 
 ## 2. 截图红框逐项映射
 
@@ -89,7 +89,7 @@
 | `frontend/src/AdminPages.tsx`、`ManagementSettings.tsx`、`LedgerLists.ts` | 管理大盘、用户/用户组、商业列表、支付及配置页面 | 移除原页面；非商业审计组件保留，配置表单不留隐藏入口 |
 | `frontend/src/NodePages.tsx` | 设备编辑依赖 `/admin/usergroup`、倍率；同文件包含拨测、探针、终端 | 保留 Devices/Nodes/Terminal，替换组等级限制，删除 LookingGlass |
 | `internal/master/router/router.go` | 支付、商城、返佣、用户/用户组、通用 KV 等路由 | 按第 5 节清理；不能仅删前端 |
-| `cmd/master/main.go` | 启动 `StartAutoRenewal`，同时启动备份、Telegram 和计量任务 | 只删除自动续费；其他任务按非商业用途拆分保留 |
+| `cmd/master/main.go` | 启动 `StartAutoRenewal`，同时启动备份、离线节点清理和计量任务 | 只删除自动续费；其他任务按非商业用途拆分保留 |
 | `service/user_service.go` | `GetUserInfo` 查询套餐/用户组并补邀请码；注册、更新、统计与商业字段共用一个服务 | 拆出最小身份服务/DTO；删除商业查询与写入，保留鉴权和改密 |
 | `service/subscription_service.go` | `RenewalDue` 被调度和隧道授权调用，不只是自动续费使用 | 先替换运行判断，再删除订阅服务，避免编译失败或错误放行 |
 | `service/plan_compile.go`、`plan_snapshot.go` | 用户到期/耗尽暂停、用户组访问校验 | 去掉商业状态，保留封禁、缺失用户拒绝、技术 ACL 和路由校验 |
@@ -98,7 +98,7 @@
 | `service/traffic_aggregator.go` | 原始聚合后执行 `enforceQuotas` | 删除商业配额停用，保留 Flush、事务、去重和错误重试 |
 | `service/forward_rule_service.go`、`forward_batch_service.go` | `quota_blocked`、套餐规则上限提示、到期用户查询 | 删除商业状态和提示，规则资源限制改为直接技术策略 |
 | `service/policy.go`、`device_visibility.go` | `GroupID` / `EnableForGID` 影响设备可见性和转发授权 | 先迁移到技术 ACL；不能直接删校验使资源全开放 |
-| `service/backup_service.go` | `/metrics` 调用商业 `DefaultStatisticService`，查询订单、输出收入 | 保留原始流量/节点指标，删除订单和收入依赖后再退役大盘统计 |
+| `service/backup_service.go` | `/metrics` 调用商业 `DefaultStatisticService`，查询订单、输出收入 | 保留控制台使用的原始流量/节点统计，移除单独面向 Prometheus 的导出接口 |
 | `model/models.go`、`bootstrap.go`、`db.go` | 商业模型自动迁移、默认商业套餐、管理员默认额度与到期时间 | 取消商业模型/种子；旧库结构须显式迁移，不能依赖 AutoMigrate 自动删除 |
 | `public/index.html`、`public/assets/index-DkqF5UhK.js` | 根路径仍发布完整旧版业务面板 | 根路径切到精简控制台，退役旧面板 bundle |
 | `.github/workflows/release.yml`、`install.sh` | 原生发布包包含静态资源与手册 | 清理所有打包来源，重新生成手册，验证最终归档而不只检查源码 |
@@ -134,13 +134,13 @@
 
 ### 5.2 保留但要改造的接口/服务
 
-- `/auth/login`、`logout`、不含邀请码的 `register`、验证码和 Telegram 找回密码接口。
-- `/user/info`、自助改密、2FA、非商业通知、Telegram 绑定等底层接口改用不含商业属性的 DTO；个人资料页面只调用自助改密功能。
+- `/auth/login`、`logout`、不含邀请码的 `register`、验证码接口。
+- `/user/info`、自助改密、2FA 等底层接口改用不含商业属性的 DTO；个人资料页面只调用自助改密功能。
 - `/user/statistic`：仅原始转发统计、规则数量及直接技术策略，不返回计费额度和套餐期限。
 - `/user/forward/*`、`/user/devicegroup/*`、`/admin/devicegroup/*`、探针、节点终端/更新与规则状态接口保留；文件夹后端接口/模型为兼容现有数据继续保留，当前规则及节点页面不再提供文件夹操作。
-- `/guest/kv/site_info`、`/user/kv/site_notice`、`/user/kv/telegram_bot`：只返回由部署配置生成的必要公开数据，拒绝商业 key，不暴露秘密。
+- `/guest/kv/site_info`、`/user/kv/site_notice`：只返回由部署配置生成的必要公开数据，拒绝商业 key，不暴露秘密。
 - `/system/info`：删除 `license_expire` 和 `enable_functions` 中的 `shop`，保留版本与技术能力元数据。
-- `/metrics`、`/admin/backup/*`、`/admin/audit_logs`：保留原鉴权；不再访问商业表，不另建设置页。
+- `/admin/backup/*`、`/admin/audit_logs`：保留原鉴权；不再访问商业表，不另建设置页。独立 `/metrics` 导出接口已退役。
 - `AdminAuditMiddleware` 保留，资金相关动作类别退役，其他写操作仍审计。
 
 ### 5.3 删除的服务与任务
@@ -161,7 +161,7 @@
 | `orders`、`plans`、`redeem_codes`、`affiliate_logs`、`user_groups` | 从 `AllModels()`、运行代码和默认种子移除；存量数据先外部归档，再执行显式清理迁移 |
 | `users.balance`、`aff_balance`、`inviter`、`invite_config`、`invite_code`、`plan_id`、`group_id`、`auto_renew`、`expire`、`traffic_enable`、原计费 `traffic_used` | 从请求/响应和业务模型退役；存量列先归档，后显式删除 |
 | User 的虚拟字段 `GroupName`、`PlanName`、`RenewPrice` | 删除；`UsedRules` 可保留为技术统计 |
-| User 的 ID、凭据、Admin/Banned、2FA、TelegramID、AllowDevice、技术限制 | 保留最小身份与技术策略；原技术限制数值迁为直接策略，不再由套餐更新 |
+| User 的 ID、凭据、Admin/Banned、2FA、AllowDevice、技术限制 | 保留最小身份与技术策略；原技术限制数值迁为直接策略，不再由套餐更新 |
 | `device_groups.ratio` | 删除请求/响应、模型及计费来源 |
 | `device_groups.enable_for_gid` | 先转技术 ACL，再退役旧字段 |
 | `forward_rules.billing_remainder` | 归档旧计费余数后删除；不能让余数继续影响原始流量 |
@@ -200,9 +200,9 @@
 
 删除系统/推送页前，先落地以下替代方式：
 
-- 在现有 `config.yml` 体系中增加非商业配置组：站点/公告、注册与验证码、单端隧道开放策略、技术资源策略、Telegram、节点离线告警、自动备份和 metrics。
+- 在现有 `config.yml` 体系中增加非商业配置组：站点/公告、注册与验证码、单端隧道开放策略、技术资源策略、节点离线清理和自动备份。
 - 迁移工具将旧 KV 中的非商业配置导出到受限本地文件；管理员审阅后启用。文件为唯一权威来源，不允许旧 KV 静默覆盖新配置；记录需要重启生效的项。
-- Bot Token、Webhook Secret、metrics Token 等使用受限配置文件或明确的环境变量覆盖，权限 `0600`，不写入仓库、迁移报告或公开 DTO。
+- 不再保留第三方消息平台令牌、推送地址或消息接收配置。
 - 保留现有 `ADMIN`/`ADMIN_PASS`、`-admin-pass` 初始化/恢复路径；补齐最小的**本地**账号维护命令或受控维护工具，用于创建、重置、封禁、角色和直接技术策略管理。不得变成新的 Web 用户管理后台。
 - 基础注册去掉邀请码及 `register_policy` 商业关联；新部署默认关闭公开注册，现有部署由迁移后的显式配置决定是否开放，不在升级时擅自打开。
 - 原用户技术限制数值在切换时保留为直接策略，管理员可本地调整；不得出现“升级套餐/充值后解锁”的提示或路径。
@@ -227,8 +227,8 @@
 - [x] 拆出最小用户 DTO、身份操作和直接技术策略，替换套餐/用户组查询及邀请码自动补写。
 - [x] 实现技术 ACL 和旧组成员映射迁移，更新所有授权路径。
 - [x] 实现非商业部署配置、秘密覆盖、公开字段白名单和本地账号维护方式。
-- [x] 抽出非商业原始统计查询，解除 metrics 对订单/收入/原管理大盘服务的依赖。
-- [x] 将 Telegram 的商业事件与绑定、改密、节点告警分离。
+- [x] 曾抽出非商业原始统计供监控使用，后续按用户要求移除独立 `/metrics` 导出接口。
+- [x] 移除第三方消息平台事件、绑定、改密和节点告警推送。
 
 **交付/门禁：**仍保留核心访问隔离，非商业运维能力不依赖待删除页面/商业服务；单元测试覆盖空受限 ACL、跨 UID 和缺失用户。
 
@@ -349,7 +349,7 @@
 | T11 | 批次可靠性 | 未应用旧 Entries、重复/乱序/重启/断线批次正常去重和 ACK；不清 journal、不丢未确认数据 |
 | T12 | 调度和隧道安全 | 无用户套餐 Expire 依赖；短租约、失联撤销、mTLS、私网目标隔离、技术资源预算仍生效 |
 | T13 | 拨测完全退役 | 无独立拨测 UI/API/执行任务；混合版本收到旧请求明确拒绝；规则诊断保留 |
-| T14 | 配置和非商业运维 | 无原系统/推送页和 admin KV 旁路；部署配置、秘密脱敏、Telegram/备份/metrics/审计实际可用 |
+| T14 | 配置和非商业运维 | 无原系统/推送页和 admin KV 旁路；部署配置、备份、审计及离线节点清理实际可用 |
 | T15 | 数据库迁移 | 新库不生商业表/种子；SQLite 旧库迁移、重复执行、部分失败及恢复有证据；清理获准后无残留 |
 | T16 | 文档和测试 | 中英手册/搜索/截图/导航为新基线；测试不靠商业 API 初始化，不沿用旧页数冒充全量通过 |
 | T17 | 构建和运行 | Go 与前端构建/测试通过，发布内容可复核；启动后无缺表、缺列、缺文件或后台商业错误 |
@@ -407,7 +407,7 @@ git diff --check
 | 阶段 | 实际状态 | 证据与限制 |
 | --- | --- | --- |
 | NC00 基线与隔离夹具 | 已记录基线、分支、机读范围和 SQLite 夹具 | SQLite 完整数据库恢复未完成；MySQL 已删除 |
-| NC01 依赖与配置拆分 | 代码完成，初期相关后端测试通过 | 身份 DTO、UID ACL、部署配置、本地维护、原始 metrics 和非商业通知已落地 |
+| NC01 依赖与配置拆分 | 代码完成，初期相关后端测试通过 | 身份 DTO、UID ACL、部署配置、本地维护、原始统计供控制台使用，独立 `/metrics` 导出接口已移除，非商业通知已落地 |
 | NC02 页面与旧面板退役 | 代码完成，最终前端类型检查及构建通过 | R01–R13、代管入口和旧面板 bundle 删除；后续界面调整已部署；浏览器由用户检查 |
 | NC03 商业后端退役 | 代码完成，初期相关后端测试通过 | 410 拒绝、商业服务/任务删除、原始整数计量、旧拨测请求拒绝；后续链式/仅监控实现已删除 |
 | NC04 显式数据迁移 | 工具及 SQLite 隔离验证完成 | 此前未配置 MySQL DSN，该支持现已删除；SQLite 完整恢复和其他存量环境未验证；本机已按用户销毁数据要求全新安装 |
@@ -423,7 +423,7 @@ git diff --check
 | 范围变化 | 实际处理 | 主要文件 |
 | --- | --- | --- |
 | 统一手册与侧栏，个人资料移至头像 | 合并为使用手册，不区分用户/管理区域；头像提供个人资料与退出登录 | `frontend/src/App.tsx`、`routes.tsx`、`styles.css`、`docs/manual/` |
-| 个人资料只保留改密 | 删除资料、技术策略、2FA、Telegram、通知区块及页面相关请求，保留后端身份能力 | `frontend/src/UserPages.tsx`、`i18n_en.ts` |
+| 个人资料只保留改密 | 删除资料、技术策略、2FA、通知区块及页面相关请求，保留后端身份能力 | `frontend/src/UserPages.tsx`、`i18n_en.ts` |
 | 节点安装自动完成公钥/签名获取 | 在线/离线共用安装实现，HTTPS 下载、签名和架构验证、失败恢复、journal 迁移 | `public/download/hyperrelay-install.sh`、兼容别名、`scripts/release/offline.sh`、`release/scripts/package_offline.js` |
 | Docker 功能全部删除 | 删除镜像/Compose/入口及容器静态副本，移除镜像发布权限/任务，改为原生 systemd | 根 Docker 文件、`.github/workflows/release.yml`、`release/docker/`、部署/QA 脚本 |
 | 所有运行路径统一到 `/opt/hyperrelay` | 主控和节点分目录，配置、数据、密钥、证书、日志、unit 位于各自目录；系统注册使用链接 | `pkg/apppath/paths.go`、Go 入口/配置、原生安装器、发布与测试工具 |
@@ -591,8 +591,8 @@ git diff --check
 | F086 | `internal/master/service/multi_node_test.go` | 修改 | +10 / -26 | 移除商业字段/模型或用户组夹具；补充节点 AccessMode/UID ACL 夹具，维持原技术回归断言。 |
 | F087 | `internal/master/service/node_manager.go` | 修改 | +4 / -88 | 删除独立拨测、用户套餐运行判断和链式跳点推送；更新节点/规则计划调度与统计。 |
 | F088 | `internal/master/service/noncommercial_test.go` | 新增 | +120 / -0 | 新增无商业字段身份、原始计量/大整数/旧收据、技术策略和退役状态的回归断言。 |
-| F089 | `internal/master/service/notify_service.go` | 修改 | +9 / -11 | 移除收入、支付和余额通知事件，保留身份及节点状态相关的非商业事件。 |
-| F090 | `internal/master/service/notify_service_test.go` | 修改 | +7 / -3 | 隔离并恢复部署配置全局状态，保留该领域的技术回归内容。 |
+| F089 | 通知服务 | 删除 | — | 移除第三方消息通知和相关配置。 |
+| F090 | 通知服务测试 | 删除 | — | 移除第三方消息通知专属测试。 |
 | F091 | `internal/master/service/order_service.go` | 删除 | +0 / -345 | 删除订单/手工记账服务/计算实现，拆除共享运行依赖。 |
 | F092 | `internal/master/service/order_service_test.go` | 删除 | +0 / -229 | 删除订单/手工记账专属测试。 |
 | F093 | `internal/master/service/outbound_policy.go` | 修改 | +4 / -6 | 删除链式中继 epoch/代理豁免，普通出口继续校验代理配置、网络支持和确认代际。 |
@@ -616,11 +616,11 @@ git diff --check
 | F111 | `internal/master/service/statistic_service_test.go` | 删除 | +0 / -91 | 删除运营收入/订单大盘统计专属测试。 |
 | F112 | `internal/master/service/subscription_service.go` | 删除 | +0 / -254 | 删除订阅/续费/期限服务/计算实现，拆除共享运行依赖。 |
 | F113 | `internal/master/service/subscription_service_test.go` | 删除 | +0 / -172 | 删除订阅/续费/期限专属测试。 |
-| F114 | `internal/master/service/telegram_delivery.go` | 修改 | +1 / -2 | 删除商业支付等消息内容/配置读取，非商业身份和节点消息改用部署配置。 |
-| F115 | `internal/master/service/telegram_delivery_test.go` | 修改 | +4 / -7 | 补充节点 AccessMode/UID ACL 夹具，维持原技术回归断言。 |
+| F114 | 消息推送服务 | 删除 | — | 移除第三方消息发送、轮询、绑定和节点告警推送。 |
+| F115 | `internal/master/service/notify_service.go` | 删除 | — | 移除第三方消息绑定和通知设置服务。 |
 | F116 | `internal/master/service/telemetry_service.go` | 修改 | +3 / -97 | 移除 license/商城/独立拨测元数据和执行能力，保留版本及技术能力。 |
 | F117 | `internal/master/service/telemetry_service_test.go` | 修改 | +7 / -52 | 移除商业字段/模型或用户组夹具；改用共享/受限 UID ACL 夹具；隔离并恢复部署配置全局状态，保留该领域的技术回归内容。 |
-| F118 | `internal/master/service/totp_service.go` | 修改 | +6 / -22 | 删除管理员强制重置他人 TOTP 的服务方法，保留自助 TOTP、恢复码、会话安全及 Telegram 找回密码。 |
+| F118 | `internal/master/service/totp_service.go` | 修改 | +6 / -150 | 保留自助 TOTP、恢复码和会话安全，移除第三方消息密码找回。 |
 | F119 | `internal/master/service/traffic_aggregator.go` | 修改 | +0 / -46 | 原始计量刷新不再执行计费耗尽停用和自动续费配额处理。 |
 | F120 | `internal/master/service/traffic_apply.go` | 修改 | +22 / -62 | 原始 Bytes 以整数原子落库，不乘倍率、不保留余数、不扣用户额度；保留溢出与去重保护。 |
 | F121 | `internal/master/service/traffic_billing.go` | 删除 | +0 / -46 | 删除倍率/余数/扣额度服务/计算实现，拆除共享运行依赖。 |
@@ -669,7 +669,7 @@ git diff --check
 | F154 | `frontend/src/ProbePreferences.tsx` | 修改 | +4 / -4 | 排序名称改为节点名称，删除 userView 类型、默认值和本地存储读取。 |
 | F155 | `frontend/src/RuleEditor.tsx` | 修改 | +1 / -1 | 移除商业配额/到期限制，出口选择不再包含链式类型，保留转发与技术策略参数。 |
 | F156 | `frontend/src/Rules.tsx` | 修改 | +23 / -40 | 删除计费停用状态、文件夹控件/Hook/参数和移动操作；保留当前 UID 的规则、批量、诊断和原始流量。 |
-| F157 | `frontend/src/UserPages.tsx` | 修改 | +21 / -390 | 删除概览/注册的商业内容；个人资料只保留改密，移除账号信息、2FA、Telegram、通知及相关请求。 |
+| F157 | `frontend/src/UserPages.tsx` | 修改 | +21 / -390 | 删除概览/注册的商业内容；个人资料只保留改密，移除账号信息、2FA、通知及相关请求。 |
 | F158 | `frontend/src/api.ts` | 修改 | +2 / -3 | 删除商业 DTO/接口属性与任意列更新旁路，规则/用户统计改用原始流量和直接技术策略。 |
 | F159 | `frontend/src/i18n_en.ts` | 修改 | +38 / -149 | 同步非商业界面、节点命名、统一手册和改密提示，删除链式/仅监控及视角切换翻译。 |
 | F160 | `frontend/src/routes.tsx` | 修改 | +7 / -33 | 移除 R01–R13 与代管子路由；保留五个业务页，节点管理仅管理员可见，个人资料为头像辅助页。 |
@@ -2599,7 +2599,6 @@ Markdown 最终仅保留根目录 `README.md`、`docs/COMMERCIAL_FEATURE_REMOVAL
 | C1335 | `docs/refactor/HP06/2026-11-05T11-02-19-202Z-3f5e92/ownership.json` | +0 / -14 |
 | C1336 | `docs/refactor/HP06/2026-11-05T11-02-19-202Z-3f5e92/profile-controls.json` | +0 / -84 |
 | C1337 | `docs/refactor/HP06/2026-11-05T11-02-19-202Z-3f5e92/summary.json` | +0 / -18 |
-| C1338 | `docs/refactor/HP06/2026-11-05T11-02-19-202Z-3f5e92/telegram-auth-evidence.json` | +0 / -5 |
 | C1339 | `docs/refactor/HP06/2026-11-05T11-02-19-202Z-3f5e92/zero-affiliate-amount.json` | +0 / -6 |
 | C1340 | `docs/refactor/HP06/2026-11-05T11-05-26-396Z-ee019c/fixture-audit.json` | +0 / -9 |
 | C1341 | `docs/refactor/HP06/2026-11-05T11-05-26-396Z-ee019c/ownership.json` | +0 / -13 |
@@ -2657,7 +2656,6 @@ Markdown 最终仅保留根目录 `README.md`、`docs/COMMERCIAL_FEATURE_REMOVAL
 | C1393 | `docs/refactor/HP06/2026-11-05T11-42-35-899Z-9e6a9d/summary.json` | +0 / -17 |
 | C1394 | `docs/refactor/HP06/2026-11-05T11-42-35-899Z-9e6a9d/switch.json` | +0 / -6 |
 | C1395 | `docs/refactor/HP06/2026-11-05T11-42-35-899Z-9e6a9d/traffic-storage-health.json` | +0 / -47 |
-| C1396 | `docs/refactor/HP06/2026-11-05T11-43-52-332Z-4056db/telegram-admin-ui.json` | +0 / -5 |
 | C1397 | `docs/refactor/HP06/2026-11-05T11-44-37-646Z-84a6b8/fixture-audit.json` | +0 / -9 |
 | C1398 | `docs/refactor/HP06/2026-11-05T11-44-37-646Z-84a6b8/ownership.json` | +0 / -14 |
 | C1399 | `docs/refactor/HP06/2026-11-05T11-44-37-646Z-84a6b8/profile-controls.json` | +0 / -66 |
@@ -4245,7 +4243,6 @@ Markdown 最终仅保留根目录 `README.md`、`docs/COMMERCIAL_FEATURE_REMOVAL
 | C2967 | `internal/master/service/manual_gaps_service_test.go` | +0 / -69 |
 | C2968 | `internal/master/service/multi_node_test.go` | +0 / -410 |
 | C2969 | `internal/master/service/noncommercial_test.go` | +0 / -120 |
-| C2970 | `internal/master/service/notify_service_test.go` | +0 / -128 |
 | C2971 | `internal/master/service/observation_test.go` | +0 / -98 |
 | C2972 | `internal/master/service/outbound_policy_test.go` | +0 / -79 |
 | C2973 | `internal/master/service/p0_p1_security_test.go` | +0 / -203 |
@@ -4257,7 +4254,6 @@ Markdown 最终仅保留根目录 `README.md`、`docs/COMMERCIAL_FEATURE_REMOVAL
 | C2979 | `internal/master/service/query_builder_test.go` | +0 / -93 |
 | C2980 | `internal/master/service/rule_status_test.go` | +0 / -41 |
 | C2981 | `internal/master/service/sqlite_concurrency_test.go` | +0 / -72 |
-| C2982 | `internal/master/service/telegram_delivery_test.go` | +0 / -82 |
 | C2983 | `internal/master/service/telemetry_service_test.go` | +0 / -134 |
 | C2984 | `internal/master/service/traffic_admission_test.go` | +0 / -127 |
 | C2985 | `internal/master/service/traffic_aggregator_test.go` | +0 / -37 |
@@ -5018,7 +5014,7 @@ Rust benchmark 脚本、报告和 README 清理，Rust 源码及 Cargo 构建文
 
 当前节点在线安装命令由 `frontend/src/NodeDeployment.ts` 生成，形如 `bash <(curl -fsSL https://主控/download/happyrelay-install.sh) ... -u https://主控`。安装脚本从指定主控下载与架构匹配的节点压缩包，读取 `happyrelay/node/bin/node` 后安装服务。发布和在线安装不读取发布签名公钥、不要求节点 `.sig` 文件、不读取 `SHA256SUMS` 清单，也不运行 ELF 架构检查。旧环境清理代码仍会删除旧签名文件，节点环境迁移也会滤掉旧 `HAPPYRELAY_RELEASE_PUBLIC_KEY` 设置，这些代码不会加载公钥或校验发布文件。主控远程节点更新仍在应用协议中使用发布二进制 SHA-256 识别更新版本，见 `internal/master/service/node_update.go` 和 `internal/node/agent/node_update.go`。这与安装包清单校验属于不同路径。`pkg/tunnel/security_exchange.go` 中的传输身份签名继续用于协议安全，属于另一套机制。
 
-HTTP 主控地址不涉及 TLS 验证，节点在线安装脚本要求显式传入 `--trust-private-network` 才接受 HTTP。HTTPS 连接由系统 CA 信任链验证，安装器可通过 `--ca-cert` 显式提供 CA bundle。`scripts/release/cert.sh` 保留面向自签 HTTPS 的证书指纹确认命令。这些证书信任行为与已移除的节点签名、公钥、发布校验清单和 ELF 检查分开记录。手动部署现状见 `docs/MANUAL_DEPLOYMENT.md`，即将相应主控或节点压缩包解压到 `/opt`，修改预置配置后启动。
+节点控制通道当前支持 HTTP/WS 明文连接，不要求 `--trust-private-network`；HTTPS/WSS 连接由系统 CA 信任链验证，安装器可通过 `--ca-cert` 显式提供 CA bundle。在线安装脚本允许从 HTTP 主控下载节点包，因此公网 HTTP 下安装脚本、节点包和令牌都缺少传输加密。`--trust-private-network` 仍用于控制私网 HTTP/WS 隧道协议。`scripts/release/cert.sh` 保留面向自签 HTTPS 的证书指纹确认命令。这些证书信任行为与已移除的节点签名、公钥、发布校验清单和 ELF 检查分开记录。手动部署现状见 `docs/MANUAL_DEPLOYMENT.md`，即将相应主控或节点压缩包解压到 `/opt`，修改预置配置后启动。
 
 ### 32.3 同路径内容变化的完整文件清单
 
@@ -5040,7 +5036,7 @@ HTTP 主控地址不涉及 TLS 验证，节点在线安装脚本要求显式传�
 
 API：
 
-`internal/master/api/` 下的 `admin.go`、`audit.go`、`auth.go`、`backup_metrics.go`、`client.go`、`device_group.go`、`folder.go`、`forward_rule.go`、`forward_rule_batch.go`、`kv.go`、`notification.go`、`probe.go`、`response.go`、`status_websocket.go`、`telegram.go`、`totp.go`。
+`internal/master/api/` 下的 `admin.go`、`audit.go`、`auth.go`、`backup.go`、`client.go`、`device_group.go`、`folder.go`、`forward_rule.go`、`forward_rule_batch.go`、`kv.go`、`probe.go`、`response.go`、`status_websocket.go`、`totp.go`。
 
 配置、地理数据和中间件：
 
@@ -5052,7 +5048,7 @@ API：
 
 #### 32.3.4 主控服务（38 个文件）
 
-`internal/master/service/` 下的 `allow_targets.go`、`audit_service.go`、`backup_service.go`、`config_service.go`、`control_lifecycle.go`、`device_group_folder_service.go`、`device_group_service.go`、`device_visibility.go`、`diagnostics.go`、`forward_batch_service.go`、`forward_folder_service.go`、`forward_rule_service.go`、`node_manager.go`、`node_terminal.go`、`node_update.go`、`notify_service.go`、`observation.go`、`offline_notification.go`、`outbound_policy.go`、`plan_compile.go`、`plan_negotiation.go`、`plan_snapshot.go`、`policy.go`、`policy_compatibility.go`、`port_allocator.go`、`probe_location.go`、`probe_websocket.go`、`rule_status.go`、`telegram_delivery.go`、`telemetry_service.go`、`totp_service.go`、`traffic_admission.go`、`traffic_aggregator.go`、`traffic_apply.go`、`traffic_inbox.go`、`traffic_producer.go`、`tunnel_security.go`、`user_service.go`。
+`internal/master/service/` 下的 `allow_targets.go`、`audit_service.go`、`backup_service.go`、`config_service.go`、`control_lifecycle.go`、`device_group_folder_service.go`、`device_group_service.go`、`device_visibility.go`、`diagnostics.go`、`forward_batch_service.go`、`forward_folder_service.go`、`forward_rule_service.go`、`node_manager.go`、`node_terminal.go`、`node_update.go`、`observation.go`、`offline_notification.go`、`outbound_policy.go`、`plan_compile.go`、`plan_negotiation.go`、`plan_snapshot.go`、`policy.go`、`policy_compatibility.go`、`port_allocator.go`、`probe_location.go`、`probe_websocket.go`、`rule_status.go`、`telemetry_service.go`、`totp_service.go`、`traffic_admission.go`、`traffic_aggregator.go`、`traffic_apply.go`、`traffic_inbox.go`、`traffic_producer.go`、`tunnel_security.go`、`user_service.go`。
 
 #### 32.3.5 节点 agent（25 个文件）
 

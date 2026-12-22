@@ -556,7 +556,7 @@ EOF
         echo -e "  管理员账号  : ${YELLOW}${ADMIN_USER}${NC}"
         echo -e "  管理员密码  : ${YELLOW}${ADMIN_PASS}${NC}$([ "$generated_pass" = "1" ] && echo " (自动生成，请妥善保存)")"
         if [ "$effective_tls" = "http" ]; then
-            echo -e "  ${YELLOW}提示: 当前为纯 HTTP，接入节点若未前置 HTTPS 反代需加 --trust-private-network；随时可运行 happyrelay cert 启用 HTTPS。${NC}"
+            echo -e "  ${YELLOW}提示: 当前为纯 HTTP，节点可直接连接，但控制令牌与消息不加密；建议使用 HTTPS 反代或运行 happyrelay cert。${NC}"
         elif [ "$effective_tls" = "self-signed" ]; then
             echo -e "  ${YELLOW}提示: 从节点管理复制部署命令，会自动下载并校验主控自签证书，无需手动准备 CA 文件。${NC}"
         fi

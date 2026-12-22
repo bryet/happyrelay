@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Eye, EyeOff, LogOut, Menu, Radio, UserRound, Waypoints } from 'lucide-react'
-import { account, authenticate, errorText, logout, rememberPassword, request, SessionExpired, TOTPRequiredError, type Account } from './api'
+import { account, authenticate, errorText, logout, rememberPassword, SessionExpired, TOTPRequiredError, type Account } from './api'
 import { LocaleButton, LocaleProvider, useI18n } from './i18n'
 import { adminRoutes, pageFor, userRoutes } from './routes'
 import { ThemeButton, useSiteBackground, useSiteStyle, type UiStyle } from './theme'
@@ -78,99 +78,8 @@ function AccountMenu({ user, path, leaving, onSignOut }: {
   </div>
 }
 
-function ForgotPassword() {
-  const { t } = useI18n()
-  const [step, setStep] = useState<'request' | 'confirm'>('request')
-  const [username, setUsername] = useState('')
-  const [code, setCode] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-
-  async function requestCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setNotice('')
-    setPending(true)
-    try {
-      const reply = await request('/auth/password/reset-request', { method: 'POST', body: { username: username.trim() } })
-      setNotice(reply.msg || '验证码已发送')
-      setStep('confirm')
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function confirmReset(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setNotice('')
-    if (newPassword !== confirmPassword) {
-      setError('两次输入的新密码不一致')
-      return
-    }
-    setPending(true)
-    try {
-      const reply = await request('/auth/password/reset-confirm', {
-        method: 'POST',
-        body: { username: username.trim(), code: code.trim(), new_password: newPassword },
-      })
-      setNotice(reply.msg || '密码已重置，请返回登录')
-      setCode('')
-      setNewPassword('')
-      setConfirmPassword('')
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  return <div className="login-card">
-    <h2>{t('通过 Telegram 找回密码')}</h2>
-    <p className="muted login-description">{step === 'request' ? '向账号已绑定的 Telegram 发送一次性 6 位验证码。' : '输入 Telegram 收到的 6 位验证码并设置新密码。'}</p>
-    {error && <p className="notice" role="alert">{error}</p>}
-    {notice && <p className="notice" role="status">{notice}</p>}
-    {step === 'request' ? (
-      <form className="login-form" onSubmit={requestCode}>
-        <label className="field">{t('用户名')}
-          <input name="username" type="text" required maxLength={255} value={username} onChange={e => setUsername(e.target.value)} placeholder={t('输入用户名')} />
-        </label>
-        <button className="button primary login-submit" disabled={pending} type="submit">
-          {pending ? t('发送中…') : t('发送验证码')}<ArrowRight size={17} />
-        </button>
-      </form>
-    ) : (
-      <form className="login-form" onSubmit={confirmReset}>
-        <label className="field">{t('用户名')}
-          <input name="username" type="text" required maxLength={255} value={username} onChange={e => setUsername(e.target.value)} />
-        </label>
-        <label className="field">6 位验证码
-          <input name="code" type="text" required maxLength={16} value={code} onChange={e => setCode(e.target.value)} placeholder="输入 Telegram 收到的 6 位数字" />
-        </label>
-        <label className="field">新密码
-          <input name="new_password" type="password" required minLength={6} maxLength={72} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="6-72 位新密码" />
-        </label>
-        <label className="field">确认新密码
-          <input name="confirm_password" type="password" required minLength={6} maxLength={72} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="再次输入新密码" />
-        </label>
-        <button className="button primary login-submit" disabled={pending} type="submit">
-          {pending ? t('提交中…') : t('重置密码')}<ArrowRight size={17} />
-        </button>
-      </form>
-    )}
-    <div className="page-actions legacy-login">
-      <a className="text-link" href="#/login">{t('返回登录')}</a>
-    </div>
-  </div>
-}
-
-function Login({ message, onLogin, register, forgot, site, allowRegistration, siteStyle }: {
-  message: string; onLogin: (token: string) => void; register: boolean; forgot: boolean
+function Login({ message, onLogin, register, site, allowRegistration, siteStyle }: {
+  message: string; onLogin: (token: string) => void; register: boolean
   site: ReturnType<typeof useResource<string>>; allowRegistration: boolean; siteStyle: UiStyle
 }) {
   const { t } = useI18n()
@@ -222,8 +131,8 @@ function Login({ message, onLogin, register, forgot, site, allowRegistration, si
             <div className="diagram-node diagram-node-alt"><ArrowUpRight size={21} /></div>
           </div>
         </section>
-        <section className="login-panel" aria-label={forgot ? t('通过 Telegram 找回密码') : !register ? t('登录控制台') : t('注册账号')}>
-          {forgot ? <ForgotPassword /> : register ? <Register onLogin={onLogin} site={site} /> : <div className="login-card">
+        <section className="login-panel" aria-label={!register ? t('登录控制台') : t('注册账号')}>
+          {register ? <Register onLogin={onLogin} site={site} /> : <div className="login-card">
             <h2 id="login-title">{t('登录控制台')}</h2>
             <p className="muted login-description">{t('使用现有 happyrelay 账号登录。')}</p>
             <form className="login-form" method="post" action="#/" autoComplete="on" onSubmit={submit}>
@@ -248,7 +157,6 @@ function Login({ message, onLogin, register, forgot, site, allowRegistration, si
             </form>
             <div className="page-actions legacy-login">
               {allowRegistration && <a className="text-link" href="#/register">{t('注册账号')} <ArrowRight size={15} /></a>}
-              <a className="text-link" href="#/forgot-password">{t('忘记密码？')}</a>
             </div>
           </div>}
         </section>
@@ -311,7 +219,7 @@ function AppShell() {
     window.sessionStorage.setItem(sessionKey, newToken)
     setMessage('')
     setToken(newToken)
-    if (!location.hash || location.hash === '#/login' || location.hash === '#/forgot-password' || location.hash.startsWith('#/register')) {
+    if (!location.hash || location.hash === '#/login' || location.hash.startsWith('#/register')) {
       window.location.hash = '/'
     }
   }
@@ -331,9 +239,8 @@ function AppShell() {
   }
 
   const registration = path === "/register"
-  const forgot = path === '/forgot-password'
   if (!token) return <Login message={message} onLogin={beginSession} register={registration}
-    forgot={forgot} site={site} allowRegistration={siteInfo.allow_register === true} siteStyle={siteStyle} />
+    site={site} allowRegistration={siteInfo.allow_register === true} siteStyle={siteStyle} />
   if (!user) {
     return (
       <div className="session-page">

@@ -31,17 +31,11 @@ type BackupFileInfo struct {
 	ModifiedAt int64  `json:"modified_at"`
 }
 
-type MetricsConfig struct {
-	Enable bool   `json:"enable"`
-	Token  string `json:"token"`
-}
-
 var (
-	masterStartTime = time.Now()
-	backupMu        sync.Mutex
-	lastBackupAt    time.Time
-	lastBackupFile  string
-	lastBackupErr   string
+	backupMu       sync.Mutex
+	lastBackupAt   time.Time
+	lastBackupFile string
+	lastBackupErr  string
 )
 
 // GetAutoBackupConfig 读取自动定时备份配置
@@ -68,20 +62,6 @@ func GetAutoBackupConfig(ctx context.Context) AutoBackupConfig {
 	if cfg.KeepCount > 100 {
 		cfg.KeepCount = 100
 	}
-	return cfg
-}
-
-// GetMetricsConfig 读取 Prometheus /metrics 导出配置（支持 METRICS_TOKEN 环境变量兜底）
-func GetMetricsConfig(ctx context.Context) MetricsConfig {
-	cfg := MetricsConfig{}
-	if raw, err := DefaultConfigService.GetKV(ctx, "metrics_config"); err == nil && raw != "" {
-		_ = json.Unmarshal([]byte(raw), &cfg)
-	}
-	if envTok := strings.TrimSpace(os.Getenv("METRICS_TOKEN")); envTok != "" && cfg.Token == "" {
-		cfg.Enable = true
-		cfg.Token = envTok
-	}
-	cfg.Token = strings.TrimSpace(cfg.Token)
 	return cfg
 }
 
@@ -256,96 +236,4 @@ func StartAutoBackup(ctx context.Context) {
 			}
 		}
 	}()
-}
-
-// RenderPrometheusMetrics 输出标准 Prometheus text/plain 0.0.4 监控指标
-func RenderPrometheusMetrics(ctx context.Context) string {
-	var usersTotal, usersBanned, rulesTotal, rulesPaused, groupsTotal int64
-	if model.DB != nil {
-		db := model.DB.WithContext(ctx)
-		db.Model(&model.User{}).Count(&usersTotal)
-		db.Model(&model.User{}).Where("banned = ?", true).Count(&usersBanned)
-		db.Model(&model.ForwardRule{}).Count(&rulesTotal)
-		db.Model(&model.ForwardRule{}).Where("paused = ?", true).Count(&rulesPaused)
-		db.Model(&model.DeviceGroup{}).Count(&groupsTotal)
-	}
-
-	var nodesTotal, nodesOnline int
-	if GlobalNodeManager != nil {
-		adminMock := &model.User{Admin: true}
-		for _, item := range GlobalNodeManager.GetStatusList(adminMock) {
-			g, ok := item.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			if servers, ok := g["servers"].([]map[string]interface{}); ok {
-				for _, sv := range servers {
-					nodesTotal++
-					if on, _ := sv["online"].(bool); on {
-						nodesOnline++
-					} else if on, _ := sv["is_online"].(bool); on {
-						nodesOnline++
-					}
-				}
-			}
-		}
-	}
-
-	var trafficToday, trafficYesterday int64
-	if model.DB != nil {
-		today := trafficDay(time.Now())
-		var sums []struct {
-			Time  int64
-			Total int64
-		}
-		model.DB.WithContext(ctx).Model(&model.Statistic{}).Select("time, SUM(number) AS total").Where("type = ? AND time IN ?", userRawTrafficStatistic, []int64{today.Unix(), today.AddDate(0, 0, -1).Unix()}).Group("time").Scan(&sums)
-		for _, row := range sums {
-			if row.Time == today.Unix() {
-				trafficToday = row.Total
-			} else {
-				trafficYesterday = row.Total
-			}
-		}
-	}
-	uptime := time.Since(masterStartTime).Seconds()
-	escLabel := func(s string) string {
-		s = strings.ReplaceAll(s, `\`, `\\`)
-		return strings.ReplaceAll(s, `"`, `\"`)
-	}
-
-	var b strings.Builder
-	b.WriteString("# HELP happyrelay_build_info happyrelay Master build metadata.\n")
-	b.WriteString("# TYPE happyrelay_build_info gauge\n")
-	fmt.Fprintf(&b, "happyrelay_build_info{release_version=\"%s\",version=\"20261022-open\"} 1\n", escLabel(BuildVersion))
-	b.WriteString("# HELP happyrelay_process_uptime_seconds Master process uptime in seconds.\n")
-	b.WriteString("# TYPE happyrelay_process_uptime_seconds gauge\n")
-	fmt.Fprintf(&b, "happyrelay_process_uptime_seconds %.2f\n", uptime)
-	b.WriteString("# HELP happyrelay_users_total Total registered users.\n")
-	b.WriteString("# TYPE happyrelay_users_total gauge\n")
-	fmt.Fprintf(&b, "happyrelay_users_total %d\n", usersTotal)
-	b.WriteString("# HELP happyrelay_users_banned Total banned users.\n")
-	b.WriteString("# TYPE happyrelay_users_banned gauge\n")
-	fmt.Fprintf(&b, "happyrelay_users_banned %d\n", usersBanned)
-	b.WriteString("# HELP happyrelay_rules_total Total forward rules.\n")
-	b.WriteString("# TYPE happyrelay_rules_total gauge\n")
-	fmt.Fprintf(&b, "happyrelay_rules_total %d\n", rulesTotal)
-	b.WriteString("# HELP happyrelay_rules_paused Total paused forward rules.\n")
-	b.WriteString("# TYPE happyrelay_rules_paused gauge\n")
-	fmt.Fprintf(&b, "happyrelay_rules_paused %d\n", rulesPaused)
-	b.WriteString("# HELP happyrelay_device_groups_total Total device groups.\n")
-	b.WriteString("# TYPE happyrelay_device_groups_total gauge\n")
-	fmt.Fprintf(&b, "happyrelay_device_groups_total %d\n", groupsTotal)
-	b.WriteString("# HELP happyrelay_nodes_total Total registered nodes.\n")
-	b.WriteString("# TYPE happyrelay_nodes_total gauge\n")
-	fmt.Fprintf(&b, "happyrelay_nodes_total %d\n", nodesTotal)
-	b.WriteString("# HELP happyrelay_nodes_online Currently online nodes.\n")
-	b.WriteString("# TYPE happyrelay_nodes_online gauge\n")
-	fmt.Fprintf(&b, "happyrelay_nodes_online %d\n", nodesOnline)
-	b.WriteString("# HELP happyrelay_traffic_today_bytes Aggregated traffic bytes today.\n")
-	b.WriteString("# TYPE happyrelay_traffic_today_bytes gauge\n")
-	fmt.Fprintf(&b, "happyrelay_traffic_today_bytes %d\n", trafficToday)
-	b.WriteString("# HELP happyrelay_traffic_yesterday_bytes Aggregated traffic bytes yesterday.\n")
-	b.WriteString("# TYPE happyrelay_traffic_yesterday_bytes gauge\n")
-	fmt.Fprintf(&b, "happyrelay_traffic_yesterday_bytes %d\n", trafficYesterday)
-	return b.String()
 }

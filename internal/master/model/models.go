@@ -39,7 +39,6 @@ type User struct {
 	Banned             bool      `gorm:"column:banned" json:"banned"`
 	Admin              bool      `gorm:"column:admin" json:"admin"`
 	AllowDevice        bool      `gorm:"column:allow_device" json:"allow_device"`
-	TelegramID         int64     `gorm:"column:telegram_id" json:"telegram_id"`
 	TOTPSecret         string    `gorm:"column:totp_secret;not null;default:''" json:"-"`
 	TOTPEnabled        bool      `gorm:"column:totp_enabled;not null;default:false" json:"totp_enabled"`
 	TOTPRecoveryHashes string    `gorm:"column:totp_recovery_hashes;not null;default:''" json:"-"`
@@ -116,17 +115,6 @@ type Statistic struct {
 
 func (Statistic) TableName() string { return "statistics" }
 
-// UserNotificationSetting 用户通知选项
-type UserNotificationSetting struct {
-	UID     int64  `gorm:"column:uid;primaryKey;not null" json:"uid"`
-	MsgType string `gorm:"column:msg_type;primaryKey;not null" json:"msg_type"`
-	Channel int    `gorm:"column:channel;primaryKey;not null" json:"channel"`
-	Mode    int    `gorm:"column:mode" json:"mode"`
-	List    string `gorm:"column:list" json:"list"`
-}
-
-func (UserNotificationSetting) TableName() string { return "user_notification_settings" }
-
 // ForwardRuleFolder 规则文件夹
 type ForwardRuleFolder struct {
 	ID        uint      `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -193,7 +181,6 @@ func AllModels() []interface{} {
 		&ForwardRule{},
 		&DeviceGroup{},
 		&Statistic{},
-		&UserNotificationSetting{},
 		&ForwardRuleFolder{},
 		&ForwardRuleFolderRel{},
 		&DeviceGroupFolder{},

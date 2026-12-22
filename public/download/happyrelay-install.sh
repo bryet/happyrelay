@@ -24,7 +24,7 @@ usage() {
     printf '%s\n' '用法: happyrelay-install.sh [-outbound|--inbound] -t TOKEN -u MASTER_URL'
     printf '%s\n' '可选: --ca-cert FILE'
     printf '%s\n' '      --tarball FILE --state-dir DIR --allow-targets CIDRS --ws-port PORT --tunnel-type TYPE'
-    printf '%s\n' '      --trust-private-network --no-trust-private-network --mode preserve|1|2'
+    printf '%s\n' '      --trust-private-network --no-trust-private-network（控制私网明文隧道） --mode preserve|1|2'
 }
 value_required() { [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || fail "$1 缺少参数"; }
 read_saved() {
@@ -110,7 +110,6 @@ done
 [[ "$TOKEN" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ && "$URL" =~ ^https?://[][a-zA-Z0-9._:/-]+$ ]] || { usage >&2; exit 1; }
 URL="${URL%/}"
 DOWNLOAD_URL="${URL}/download"
-[[ "$URL" == https://* || "$TRUST_PRIVATE" == 1 ]] || fail 'HTTP 连接需显式指定 --trust-private-network；公网部署请使用 HTTPS'
 [[ -z "$ALLOW_TARGETS" || "$ALLOW_TARGETS" =~ ^[0-9a-fA-F.:/@,]+$ ]] || fail '--allow-targets 格式无效'
 [[ "$NET_MODE" == preserve || "$NET_MODE" == 1 || "$NET_MODE" == 2 ]] || fail '--mode 仅支持 preserve、1 或 2'
 for flag in "$OUTBOUND" "$TRUST_PRIVATE" "$REMOTE_UPDATE" "$REMOTE_TERMINAL"; do

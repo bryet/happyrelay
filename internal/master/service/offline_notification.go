@@ -74,48 +74,43 @@ func (s offlineSettings) durations(group uint, fallbackGrace time.Duration) (gra
 	return grace, retention
 }
 
-func (m *NodeManager) offlineEvents(now time.Time, settings offlineSettings, pendingRecovery map[string]struct{}) []telegramEvent {
+func (m *NodeManager) pruneOfflineNodes(now time.Time, settings offlineSettings, pendingOffline map[string]struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var events []telegramEvent
 	for key, node := range m.nodes {
 		grace, retention := settings.durations(node.ID, node.offlineGrace)
 		elapsed := now.Sub(node.LastSeen)
-		_, wasOffline := pendingRecovery[key]
-		label := fmt.Sprintf("设备组 %s (#%d)", node.Name, node.ID)
-		if node.Hostname != "" && len(m.nodesByTokenLocked(node.Token)) > 1 {
-			label = fmt.Sprintf("设备组 %s (#%d · %s)", node.Name, node.ID, node.Hostname)
-		}
+		_, wasOffline := pendingOffline[key]
 		if elapsed >= grace && !node.LastSeen.IsZero() {
 			if !wasOffline {
-				pendingRecovery[key] = struct{}{}
-				events = append(events, telegramEvent{kind: "updown", group: node.ID, text: fmt.Sprintf("%s 离线", label)})
+				pendingOffline[key] = struct{}{}
 			}
 			if !node.Online && elapsed-grace >= retention {
 				delete(m.nodes, key)
-				delete(pendingRecovery, key)
+				delete(pendingOffline, key)
 			}
 		} else if node.Online && wasOffline {
-			delete(pendingRecovery, key)
-			events = append(events, telegramEvent{kind: "updown", group: node.ID, text: fmt.Sprintf("%s 恢复在线", label)})
+			delete(pendingOffline, key)
 		}
 	}
-	return events
 }
 
 func watchOfflineNodes(ctx context.Context, nodes *NodeManager) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
-	pendingRecovery := make(map[string]struct{})
+	pendingOffline := make(map[string]struct{})
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
 			settings := readOfflineSettings(ctx)
-			for _, event := range nodes.offlineEvents(now, settings, pendingRecovery) {
-				queueTelegramEvent(event)
-			}
+			nodes.pruneOfflineNodes(now, settings, pendingOffline)
 		}
 	}
+}
+
+// StartOfflineNodeCleanup retains stale-node cleanup without any external notification provider.
+func StartOfflineNodeCleanup(ctx context.Context) {
+	go watchOfflineNodes(ctx, GlobalNodeManager)
 }

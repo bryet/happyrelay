@@ -33,24 +33,15 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 	registerSource := middleware.NewAuthRateLimit(12, 8)
 	captchaGenerate := middleware.NewAuthRateLimit(20, 5)
 	captchaCheck := middleware.NewAuthRateLimit(24, 15)
-	resetReqLimit := middleware.NewAuthRateLimit(6, 15)
-	resetConfirmLimit := middleware.NewAuthRateLimit(10, 15)
-
-	// Prometheus 监控导出端点（需在系统设置 metrics_config 或 METRICS_TOKEN 中启用并鉴权）
-	r.GET("/metrics", api.HandlePrometheusMetrics)
 
 	// 挂载 REST API
 	v1 := r.Group("/api/v1")
 	{
 		// 游客及公开配置
 		v1.GET("/guest/kv/:key", api.HandleGuestKV)
-		v1.GET("/guest/telegram/webhook", api.HandleTelegramWebhook)
-		v1.POST("/guest/telegram/webhook", api.HandleTelegramWebhook)
 		v1.POST("/auth/login", loginSource.BySource, api.HandleLogin(loginAccount))
 		v1.POST("/auth/register", registerSource.BySource, api.HandleRegister)
 		v1.POST("/auth/logout", api.HandleLogout)
-		v1.POST("/auth/password/reset-request", resetReqLimit.BySource, api.HandleTelegramPasswordResetRequest(resetReqLimit))
-		v1.POST("/auth/password/reset-confirm", resetConfirmLimit.BySource, api.HandleTelegramPasswordResetConfirm(resetConfirmLimit))
 		v1.GET("/auth/captcha/get", captchaGenerate.BySource, api.HandleGetCaptcha)
 		v1.POST("/auth/captcha/get", captchaGenerate.BySource, api.HandleGetCaptcha)
 		v1.POST("/auth/captcha/check", captchaCheck.BySource, api.HandleCheckCaptcha)
@@ -95,9 +86,6 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 			userAuthed.POST("/reset_password", api.HandleResetPassword)
 			userAuthed.GET("/statistic", api.HandleUserStatistic)
 			userAuthed.GET("/kv/:key", api.HandleUserKV)
-			userAuthed.GET("/notification/settings", api.HandleNotificationSettingsGet)
-			userAuthed.PUT("/notification/settings", api.HandleNotificationSettingsPut)
-			userAuthed.POST("/telegram/bind", api.HandleUserTelegramBind)
 			userAuthed.POST("/2fa/setup", api.HandleTOTPSetup)
 			userAuthed.POST("/2fa/enable", api.HandleTOTPEnable)
 			userAuthed.POST("/2fa/disable", api.HandleTOTPDisable)
@@ -183,6 +171,10 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 
 		// 默认入口与 SPA 回退
 		r.NoRoute(func(c *gin.Context) {
+			if c.Request.URL.Path == "/metrics" {
+				c.Status(http.StatusNotFound)
+				return
+			}
 			if strings.HasPrefix(c.Request.URL.Path, "/api/") {
 				c.JSON(http.StatusNotFound, gin.H{"code": 404, "msg": "API route not found"})
 				return

@@ -241,7 +241,7 @@ cmd_status() {
             fi
             ;;
         *)
-            echo -e "  证书状态   : ${YELLOW}未启用 HTTPS（纯 HTTP 监听；若无外置反代，节点需加 --trust-private-network）${NC}"
+            echo -e "  证书状态   : ${YELLOW}未启用 HTTPS（节点可用 HTTP 连接，但控制令牌与消息不加密）${NC}"
             ;;
     esac
 }

@@ -31,7 +31,7 @@ func (a *Agent) connectAndRun() error {
 			authSpan.End()
 		}
 	}()
-	if err := validateControlTrust(a.cfg.MasterURL, a.cfg.TrustPrivateNetwork); err != nil {
+	if err := validateControlURL(a.cfg.MasterURL); err != nil {
 		return err
 	}
 	if denied, err := a.ensureTrafficJournal(); err != nil {

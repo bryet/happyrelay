@@ -6,7 +6,7 @@
 
 Release 仅提供主控包 `happyrelay-linux-amd64.tar.gz`、`happyrelay-linux-arm64.tar.gz`，以及节点包 `happyrelay-node-linux-amd64.tar.gz`、`happyrelay-node-linux-arm64.tar.gz`。`x86_64` 对应 `amd64`，`aarch64` 对应 `arm64`，主控和节点可以使用不同架构。
 
-主控使用纯 HTTP。本指南默认主控和 Nginx 在同一台服务器，主控监听 `127.0.0.1:18888`，由你自己的 Nginx 对外提供 HTTPS。反代需转发 WebSocket，并把 `/download/` 路径转给主控。
+主控使用纯 HTTP。本指南默认主控和 Nginx 在同一台服务器，主控监听 `127.0.0.1:18888`，由你自己的 Nginx 对外提供 HTTPS。反代需转发 WebSocket，并把 `/download/` 路径转给主控。节点也可以直接通过 `http://公网IP:18888` 连接主控，需将主控 `listen` 改为可从节点访问的地址（例如 `0.0.0.0:18888`）。这种方式会明文传输节点令牌和控制消息，建议优先使用 HTTPS 反代。
 
 主控也可使用安装脚本从本地压缩包部署。将安装脚本保存为 `/root/install.sh`，并将匹配服务器架构的压缩包放在 `/root`，文件名使用 `happyrelay-linux-amd64.tar.gz` 或 `happyrelay-linux-arm64.tar.gz`，然后以 root 执行 `bash /root/install.sh`。脚本会自动选用本地压缩包，不会从 GitHub 下载主控发布包。若压缩包位于其他路径，可传入 `--tarball <路径>`。离线模式不会通过包管理器补装缺失依赖，运行前需确认系统已具备安装脚本要求的命令和 systemd。
 
@@ -42,7 +42,7 @@ systemctl daemon-reload
 systemctl enable --now happyrelay-master.service
 ```
 
-主控本机健康检查地址为 `http://127.0.0.1:18888/api/v1/system/info`。外部浏览器和节点使用你的 Nginx HTTPS 域名。Nginx 证书由节点系统 CA 信任库校验，不需要单独部署主控证书文件。
+主控本机健康检查地址为 `http://127.0.0.1:18888/api/v1/system/info`。推荐外部浏览器和节点使用你的 Nginx HTTPS 域名，证书由节点系统 CA 信任库校验，不需要单独部署主控证书文件。若节点改用 `http://公网IP:18888`，节点会建立明文 WebSocket 控制连接，主控端口必须允许节点访问。
 
 ## 部署节点
 
@@ -58,7 +58,7 @@ tar -xzf happyrelay-node-linux-amd64.tar.gz -C /opt
 nano /opt/happyrelay/node/config/node.env
 ```
 
-工作流已创建 `/opt/happyrelay/node` 的目录结构。填写主控 HTTPS 地址和该节点令牌。隧道入口设 `NODE_OUTBOUND="0"`。隧道出口和单端隧道设 `NODE_OUTBOUND="1"`。默认端口为 `28888`，默认协议为 `quic`。
+工作流已创建 `/opt/happyrelay/node` 的目录结构。填写主控地址和该节点令牌。HTTPS 主控地址使用 `https://域名`，节点会通过 WSS 建立加密控制连接。也可使用 `http://公网IP:18888`，此时控制连接为明文 WS，节点令牌和控制消息可能被网络旁路观察或篡改。隧道入口设 `NODE_OUTBOUND="0"`。隧道出口和单端隧道设 `NODE_OUTBOUND="1"`。默认端口为 `28888`，默认协议为 `quic`。
 
 ```bash
 NODE_TOKEN="替换为节点令牌"
@@ -100,4 +100,4 @@ tail -n 100 /opt/happyrelay/node/logs/node.log
 
 节点压缩包已经传到节点服务器时，在主控的节点部署弹窗选择“离线安装”，选对应架构并填写节点服务器上的压缩包绝对路径，然后复制生成的命令到该节点执行。命令会从压缩包安装节点程序和服务文件，写入当前节点令牌、节点类型及主控地址，并启用节点服务。它不下载在线安装脚本或节点程序，也不要求压缩包内另带安装脚本。
 
-压缩包解压路径为 `/opt/happyrelay/node`。安装会保留现有节点的 `data/state` 运行状态目录。节点仍需能访问 `-u` 对应的主控地址完成鉴权和注册。主控使用纯 HTTP 时，在弹窗勾选允许私网 HTTP 安装，生成命令会写入相应的私网信任设置。该选项适用于已建立信任的私网链路。
+压缩包解压路径为 `/opt/happyrelay/node`。安装会保留现有节点的 `data/state` 运行状态目录。节点仍需能访问 `-u` 对应的主控地址完成鉴权和注册。主控使用 HTTP 地址时，节点可直接建立明文控制连接，不需要 `--trust-private-network`。该标记仍用于允许私网 HTTP/WS 隧道协议，与节点连接主控的控制通道设置无关。

@@ -1,12 +1,6 @@
 package api
 
 import (
-	"errors"
-	"net/http"
-
-	"strings"
-
-	"happyrelay/internal/master/middleware"
 	"happyrelay/internal/master/service"
 
 	"github.com/gin-gonic/gin"
@@ -68,52 +62,4 @@ func HandleTOTPDisable(c *gin.Context) {
 		return
 	}
 	SuccessMsg(c, "两步验证已关闭")
-}
-
-// HandleTelegramPasswordResetRequest 请求通过已绑定的 Telegram 发送密码重置验证码
-func HandleTelegramPasswordResetRequest(accountLimit *middleware.AuthRateLimit) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		var req struct {
-			Username string `json:"username" binding:"required"`
-		}
-		if err := c.ShouldBindJSON(&req); err != nil || len(req.Username) > 255 {
-			Fail(c, "请输入有效的用户名")
-			return
-		}
-		if accountLimit != nil && !accountLimit.Allow(c, strings.ToLower(strings.TrimSpace(req.Username))) {
-			return
-		}
-		if err := service.RequestTelegramPasswordReset(c.Request.Context(), req.Username); err != nil {
-			if errors.Is(err, service.ErrTelegramBotDisabled) {
-				FailStatus(c, http.StatusServiceUnavailable, 503, err.Error())
-				return
-			}
-			Fail(c, err.Error())
-			return
-		}
-		SuccessMsg(c, "如果该账号已绑定 Telegram，重置验证码已发送至您的 Telegram（10 分钟内有效）")
-	}
-}
-
-// HandleTelegramPasswordResetConfirm 校验 Telegram 验证码并重置密码
-func HandleTelegramPasswordResetConfirm(accountLimit *middleware.AuthRateLimit) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		var req struct {
-			Username    string `json:"username" binding:"required"`
-			Code        string `json:"code" binding:"required"`
-			NewPassword string `json:"new_password" binding:"required"`
-		}
-		if err := c.ShouldBindJSON(&req); err != nil || len(req.Username) > 255 || len(req.Code) > 16 || len(req.NewPassword) > 1024 {
-			Fail(c, "参数格式无效")
-			return
-		}
-		if accountLimit != nil && !accountLimit.Allow(c, strings.ToLower(strings.TrimSpace(req.Username))) {
-			return
-		}
-		if err := service.ConfirmTelegramPasswordReset(c.Request.Context(), req.Username, req.Code, req.NewPassword); err != nil {
-			Fail(c, err.Error())
-			return
-		}
-		SuccessMsg(c, "密码已重置，请使用新密码登录")
-	}
 }

@@ -66,7 +66,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
       {allowTargets && <p className="muted">已根据关联规则目标地址自动附加目标白名单：<code>{allowTargets}</code></p>}
       {location.protocol === 'http:' && <label className="page-actions">
         <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />
-        允许私网 HTTP 安装（仅限已建立信任的节点）
+        允许私网明文隧道（仅限已建立信任的节点）
       </label>}
       <div className="page-actions" role="group" aria-label="安装方式">
         <button className={`button compact${installMode === 'online' ? ' primary' : ''}`} type="button" aria-pressed={installMode === 'online'} onClick={() => setInstallMode('online')}>在线安装</button>

@@ -21,12 +21,12 @@ const Version = "noncommercial-v1"
 
 var Tables = []string{"orders", "plans", "redeem_codes", "affiliate_logs", "user_groups"}
 var Columns = map[string][]string{
-	"users":         {"balance", "aff_balance", "inviter", "invite_config", "invite_code", "plan_id", "group_id", "auto_renew", "expire", "traffic_enable", "traffic_used"},
+	"users":         {"balance", "aff_balance", "inviter", "invite_config", "invite_code", "plan_id", "group_id", "auto_renew", "expire", "traffic_enable", "traffic_used", "telegram_id"},
 	"device_groups": {"ratio", "enable_for_gid"},
 	"forward_rules": {"billing_remainder"},
 }
-var ConfigurationKeys = []string{"site_info", "site_notice", "telegram-bot-config", "device-offline-notify-config", "auto_backup_config", "metrics_config"}
-var RetiredKeys = []string{"invite_config", "payment_info"}
+var ConfigurationKeys = []string{"site_info", "site_notice", "device-offline-notify-config", "auto_backup_config"}
+var RetiredKeys = []string{"invite_config", "payment_info", "telegram-bot-config"}
 
 type Archive struct {
 	Version string                              `json:"version"`
@@ -334,7 +334,7 @@ func Cleanup(db *gorm.DB, a *Archive) error {
 		return err
 	}
 	if db.Migrator().HasTable("user_notification_settings") {
-		if err := db.Where("msg_type NOT IN ?", []string{"updown", "device_offline"}).Delete(&model.UserNotificationSetting{}).Error; err != nil {
+		if err := db.Migrator().DropTable("user_notification_settings"); err != nil {
 			return err
 		}
 	}

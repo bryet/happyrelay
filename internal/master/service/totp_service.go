@@ -13,10 +13,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"happyrelay/internal/master/middleware"
@@ -26,12 +24,10 @@ import (
 )
 
 var (
-	ErrTOTPRequired        = errors.New("请输入两步验证码 (2FA)")
-	ErrInvalidTOTP         = errors.New("两步验证码或恢复码无效")
-	ErrTOTPAlreadyEnabled  = errors.New("两步验证已启用")
-	ErrTOTPNotSetup        = errors.New("请先生成两步验证密钥")
-	ErrTelegramBotDisabled = errors.New("站点未启用 Telegram Bot，暂不支持 Telegram 自助找回密码")
-	ErrInvalidResetCode    = errors.New("验证码无效或已过期")
+	ErrTOTPRequired       = errors.New("请输入两步验证码 (2FA)")
+	ErrInvalidTOTP        = errors.New("两步验证码或恢复码无效")
+	ErrTOTPAlreadyEnabled = errors.New("两步验证已启用")
+	ErrTOTPNotSetup       = errors.New("请先生成两步验证密钥")
 )
 
 const (
@@ -239,133 +235,4 @@ func DisableTOTP(ctx context.Context, uid uint, password, code string) error {
 		"totp_secret":          "",
 		"totp_recovery_hashes": "",
 	}).Error
-}
-
-// ================= Telegram 自助找回密码 =================
-
-type tgPasswordResetEntry struct {
-	codeHash string
-	expireAt time.Time
-	attempts int
-}
-
-var (
-	tgResetMu    sync.Mutex
-	tgResetStore = map[uint]*tgPasswordResetEntry{}
-)
-
-func randomSixDigitCode() (string, error) {
-	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%06d", n.Int64()), nil
-}
-
-// RequestTelegramPasswordReset 向已绑定 Telegram 的账号发送 6 位一次性重置验证码
-func RequestTelegramPasswordReset(ctx context.Context, username string) error {
-	cfg, err := DefaultConfigService.GetTelegramBotConfig(ctx)
-	if err != nil || !cfg.Enable || strings.TrimSpace(cfg.Token) == "" {
-		return ErrTelegramBotDisabled
-	}
-
-	username = strings.TrimSpace(username)
-	if username == "" {
-		return errors.New("请输入用户名")
-	}
-
-	var user model.User
-	if err := model.DB.WithContext(ctx).Where("username = ?", username).First(&user).Error; err != nil {
-		// 不泄露账号是否存在
-		return nil
-	}
-	if user.Banned || user.TelegramID <= 0 {
-		// 不泄露是否已绑定 Telegram
-		return nil
-	}
-
-	code, err := randomSixDigitCode()
-	if err != nil {
-		return err
-	}
-	sum := sha256.Sum256([]byte(code))
-	now := time.Now()
-
-	tgResetMu.Lock()
-	for uid, entry := range tgResetStore {
-		if now.After(entry.expireAt) {
-			delete(tgResetStore, uid)
-		}
-	}
-	tgResetStore[user.ID] = &tgPasswordResetEntry{
-		codeHash: hex.EncodeToString(sum[:]),
-		expireAt: now.Add(10 * time.Minute),
-		attempts: 0,
-	}
-	tgResetMu.Unlock()
-
-	siteTitle := "happyrelay"
-	if site, err := DefaultConfigService.GetSiteInfo(ctx); err == nil && strings.TrimSpace(site.Title) != "" {
-		siteTitle = strings.TrimSpace(site.Title)
-	}
-	text := fmt.Sprintf("[%s] 密码重置验证码：%s\n账号：%s\n有效期 10 分钟，如非本人操作请忽略本消息。", siteTitle, code, user.Username)
-	if err := telegramRequest(ctx, *cfg, "sendMessage", map[string]any{
-		"chat_id": user.TelegramID,
-		"text":    text,
-	}, nil); err != nil {
-		tgResetMu.Lock()
-		delete(tgResetStore, user.ID)
-		tgResetMu.Unlock()
-		return errors.New("Telegram 验证码发送失败，请稍后重试")
-	}
-	return nil
-}
-
-// ConfirmTelegramPasswordReset 校验 Telegram 6 位验证码并重置密码、吊销所有旧会话
-func ConfirmTelegramPasswordReset(ctx context.Context, username, code, newPassword string) error {
-	username = strings.TrimSpace(username)
-	code = strings.TrimSpace(code)
-	if username == "" || len(code) != 6 {
-		return ErrInvalidResetCode
-	}
-	if len(newPassword) < 6 || len(newPassword) > 72 {
-		return errors.New("新密码长度需在 6 到 72 位之间")
-	}
-
-	var user model.User
-	if err := model.DB.WithContext(ctx).Where("username = ?", username).First(&user).Error; err != nil || user.Banned || user.TelegramID <= 0 {
-		return ErrInvalidResetCode
-	}
-
-	sum := sha256.Sum256([]byte(code))
-	gotHash := hex.EncodeToString(sum[:])
-
-	tgResetMu.Lock()
-	entry := tgResetStore[user.ID]
-	if entry == nil || time.Now().After(entry.expireAt) {
-		delete(tgResetStore, user.ID)
-		tgResetMu.Unlock()
-		return ErrInvalidResetCode
-	}
-	entry.attempts++
-	matched := subtle.ConstantTimeCompare([]byte(entry.codeHash), []byte(gotHash)) == 1
-	if matched || entry.attempts >= 5 {
-		delete(tgResetStore, user.ID)
-	}
-	tgResetMu.Unlock()
-
-	if !matched {
-		return ErrInvalidResetCode
-	}
-
-	hashed, err := middleware.HashPassword(newPassword)
-	if err != nil {
-		return err
-	}
-	return model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&model.User{}).Where("id = ?", user.ID).Update("password", hashed).Error; err != nil {
-			return err
-		}
-		return tx.Where("uid = ?", user.ID).Delete(&model.UserSession{}).Error
-	})
 }

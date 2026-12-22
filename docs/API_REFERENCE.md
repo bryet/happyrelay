@@ -1,6 +1,6 @@
 # HappyRelay API 接口说明
 
-本文档按当前主控源码中的路由注册整理。除监控指标接口外，HTTP API 前缀为 `/api/v1`。网页中的哈希路由（例如 `#/nodemg`）属于前端页面地址，不是 API 地址。
+本文档按当前主控源码中的路由注册整理，列出内置控制台、节点程序及现有集成功能使用的接口。项目不提供独立的第三方开发者 API。HTTP 接口前缀为 `/api/v1`。网页中的哈希路由（例如 `#/nodemg`）属于前端页面地址，不是 API 地址。
 
 ## 通用约定
 
@@ -34,13 +34,9 @@ Authorization: Bearer <session-token>
 | 方法 | 路径 | 权限 | 作用 |
 | --- | --- | --- | --- |
 | GET | `/guest/kv/:key` | 公开 | 获取允许公开读取的站点配置，目前用于 `site_info`。 |
-| GET | `/guest/telegram/webhook` | 公开 | 检查 Telegram Webhook 是否可用。 |
-| POST | `/guest/telegram/webhook` | Webhook 密钥 | 接收 Telegram Bot 更新，用于处理绑定等交互。需要 Telegram 的 `X-Telegram-Bot-Api-Secret-Token` 请求头。 |
 | POST | `/auth/login` | 公开 | 用户名和密码登录。启用两步验证时还需提交 `totp_code`。成功返回会话令牌。 |
 | POST | `/auth/register` | 公开 | 注册账号。请求包含 `username`、`password`，以及站点启用验证码时需要的 `captcha_key`。 |
 | POST | `/auth/logout` | 登录令牌 | 注销当前会话。令牌从 `Authorization` 或 `Token` 请求头读取。 |
-| POST | `/auth/password/reset-request` | 公开 | 请求向账号已绑定的 Telegram 发送密码重置验证码。 |
-| POST | `/auth/password/reset-confirm` | 公开 | 使用用户名、Telegram 验证码和新密码完成重置。 |
 | GET、POST | `/auth/captcha/get` | 公开 | 生成行为点选验证码，返回验证码图片及 `captcha_key`。 |
 | POST | `/auth/captcha/check` | 公开 | 校验验证码点选结果。 |
 
@@ -77,10 +73,7 @@ Authorization: Bearer <session-token>
 | GET | `/user/info` | 登录 | 获取当前账号信息。 |
 | POST | `/user/reset_password` | 登录 | 修改当前账号密码。请求包含当前密码（`old_password` 或 `current_password`）和 `new_password`。 |
 | GET | `/user/statistic` | 登录 | 获取当前账号统计数据。 |
-| GET | `/user/kv/:key` | 登录 | 获取用户可读配置，例如站点公告和 Telegram Bot 展示信息。 |
-| GET | `/user/notification/settings` | 登录 | 获取通知设置。 |
-| PUT | `/user/notification/settings` | 登录 | 更新通知设置。 |
-| POST | `/user/telegram/bind` | 登录 | 生成 Telegram 绑定指令；查询参数 `unbind=1` 用于发起解绑。 |
+| GET | `/user/kv/:key` | 登录 | 获取用户可读配置，例如站点公告。 |
 | POST | `/user/2fa/setup` | 登录 | 创建两步验证配置并返回设置所需信息。 |
 | POST | `/user/2fa/enable` | 登录 | 使用动态验证码启用两步验证，并返回恢复码。 |
 | POST | `/user/2fa/disable` | 登录 | 使用密码及动态验证码或恢复码关闭两步验证。 |
@@ -146,12 +139,6 @@ Authorization: Bearer <session-token>
 | POST | `/admin/devicegroup/folder/bind` | 将设备组绑定到文件夹或调整归属。 |
 
 以上接口均需管理员权限。
-
-## Prometheus 指标
-
-| 方法 | 路径 | 权限 | 作用 |
-| --- | --- | --- | --- |
-| GET | `/metrics` | 指标令牌 | 输出 Prometheus 格式的主控指标。需在配置中启用 metrics 并设置令牌。可通过 `Authorization: Bearer <token>` 或查询参数 `token` 传入。 |
 
 ## 已停用路径
 
