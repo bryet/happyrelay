@@ -152,3 +152,32 @@ Authorization: Bearer <session-token>
 ## 与前端页面路由的区别
 
 节点管理页面使用前端地址 `#/nodemg`。页面数据通过 `/api/v1/panel/devicegroup` 等接口读写，前端页面路由本身不是后端 API。
+
+## NAT 与 TLS 字段
+
+以下路径沿用 `/api/v1` 前缀，均使用现有接口。主控安装、面板 HTTPS 和节点证书信任方式保持原样。
+
+| 接口或消息 | 新增或变化的字段 | 使用方式 |
+| --- | --- | --- |
+| `PUT /panel/devicegroup`、`POST /panel/devicegroup/:id` | `port_range`、`config.tls_inbound_policy` | 入口只接受本机端口和区间，如 `10443,12000-12999`。留空表示不限范围。策略整数 0 关闭、1 允许、2 强制 |
+| `PUT /user/forward`、`POST /user/forward`、`POST /user/forward/:id` | `listen_port`、`tls`、`accept_proxy_protocol` | 指定本机监听端口，TLS 项可放在顶层或 `config` 内。顶层优先，省略保留原配置，`false` 或 `[]` 清除，`true` 表示兜底 |
+| `GET /user/forward`、`POST /user/forward/search_rules` | `listen_port` | 返回和筛选都使用入口本机监听端口 |
+| `GET /user/forward/:id/diagnose` | 诊断文本 | 查看 SNI、自定义证书标识与出口公网地址，仍沿用地址显示策略 |
+| `GET /system/node/status` | `servers[].public_addr`、`servers[].tunnel_port` | 查看实例上报的公网隧道地址和本机隧道端口 |
+| 节点鉴权与规则同步 | `public_addr`、`listen_port`、`tls_inbound` | 出口按实例上报公网隧道地址。入口按 `listen_port` 原值监听。调试配置不返回证书私钥 |
+
+每条规则最多 32 项 TLS，支持单个对象或数组。每项的 `sni` 忽略大小写与末尾的点，支持 `*.example.com` 和 `*`。`alpn` 可用数组或逗号分隔字符串，最多 8 项，每项最多 64 字节。`cert` 和 `key` 必须同时提供并匹配，整条持久化配置仍受 64 KiB 限制。纯 UDP 规则无法启用 TLS，`all` 开启 TLS 后实际使用 TCP。`accept_proxy_protocol` 为 0 或 1，同端口所有 TLS 规则取值须一致。
+
+```json
+{
+  "name": "业务入口",
+  "device_group_in": 1,
+  "device_group_out": 2,
+  "listen_port": 10443,
+  "protocol": "tcp",
+  "dest": ["app.internal:8080"],
+  "tls": [{"sni": "app.example.com", "alpn": ["http/1.1"]}]
+}
+```
+
+批量导入可在 JSON 行中指定 `tls`。同一监听端口已被多个 SNI 共享时，`batch_change` 无法仅凭端口定位规则，该行计为拒绝。请使用规则 ID 更新。变更入口、覆盖整条配置或修改 PROXY Protocol 时，主控会校验提交后的同端口规则，冲突时回滚该批量更新事务。

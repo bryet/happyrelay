@@ -231,6 +231,9 @@ func ValidatePlanConfiguration(tx *gorm.DB) error {
 		self := groups[uint(r.DeviceGroupIn)]
 		selfCfg := self.GetParsedConfig()
 		item := protocol.RuleItem{ID: r.ID, Name: r.Name, ListenPort: 65535, TargetHost: cfg.TargetHost, TargetPort: 65535, Targets: cfg.Targets, Protocol: cfg.Protocol, DestPolicy: cfg.DestPolicy, TunnelType: strings.Repeat("x", 64), TunnelAddr: strings.Repeat("x", 512), TunnelEpoch: strings.Repeat("x", 256), TunnelPeerKey: strings.Repeat("x", 128), RouteError: strings.Repeat("x", 256), OutboundType: strings.Repeat("x", 64), UserID: math.MaxInt64, UserLimits: protocol.PolicyLimits{SpeedLimit: math.MaxInt64, IPLimit: math.MaxInt, ConnectionLimit: math.MaxInt64}, SpeedLimit: math.MaxInt64, IPLimit: math.MaxInt, ConnectionLimit: math.MaxInt64, AcceptProxyProtocol: 1, ProxyProtocol: 3}
+		for _, entry := range cfg.TLS {
+			item.TLSInbound = append(item.TLSInbound, protocol.TLSInboundConfig(entry))
+		}
 		if r.DeviceGroupOut <= 0 {
 			item.OutboundConfig = selfCfg.OutboundConfig
 		}

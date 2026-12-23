@@ -22,6 +22,7 @@ import (
 var (
 	ErrForwardFolder         = errors.New("分组不存在或无权使用")
 	ErrTLSInboundUnsupported = errors.New("当前节点不支持 TLS 入站规则")
+	ErrTLSInboundRequired    = errors.New("当前入口节点要求必须启用 TLS 入站规则")
 	ErrForwardDestination    = errors.New("目标地址必须包含主机和 1–65535 范围内的端口")
 	ErrRuleNotFound          = errors.New("规则不存在")
 	ErrRuleUnauthorized      = errors.New("无权操作该规则")
@@ -47,8 +48,13 @@ func ValidateForwardInput(input map[string]interface{}, depth int) error {
 	if depth > 5 {
 		return errors.New("规则配置嵌套过深")
 	}
-	if tls := input["tls"]; tls != nil && tls != false {
-		return ErrTLSInboundUnsupported
+	if raw, ok := input["accept_proxy_protocol"]; ok && raw != float64(0) && raw != float64(1) {
+		return errors.New("accept_proxy_protocol 必须为 0 或 1")
+	}
+	if tlsRaw, hasTLS := input["tls"]; hasTLS && tlsRaw != nil {
+		if _, _, err := model.ParseTLSInboundList(tlsRaw); err != nil {
+			return err
+		}
 	}
 	switch raw := input["config"].(type) {
 	case string:
@@ -72,6 +78,12 @@ func ValidateForwardInput(input map[string]interface{}, depth int) error {
 					return ErrForwardDestination
 				}
 			}
+		case []string:
+			for _, target := range targets {
+				if ValidateForwardDestination(target) != nil {
+					return ErrForwardDestination
+				}
+			}
 		case string:
 			for _, target := range strings.Split(targets, "\n") {
 				if strings.TrimSpace(target) != "" && ValidateForwardDestination(target) != nil {
@@ -86,12 +98,6 @@ func ValidateForwardInput(input map[string]interface{}, depth int) error {
 		number, ok := port.(float64)
 		if !ok || number < 1 || number > 65535 || number != float64(int(number)) {
 			return ErrForwardDestination
-		}
-	}
-	if value, present := input["tunnel_public_port"]; present {
-		port, ok := value.(float64)
-		if !ok || math.IsNaN(port) || math.IsInf(port, 0) || port < 0 || port > 65535 || port != math.Trunc(port) {
-			return errors.New("连接端口必须为 1–65535 的整数，或 0 表示保留原连接方式")
 		}
 	}
 	return nil
@@ -111,9 +117,6 @@ func DecodeForwardConfig(raw string, depth int) (map[string]interface{}, error) 
 
 // ValidateForwardTargets 校验 ForwardRuleConfig 中 targets 的合法性
 func ValidateForwardTargets(config *model.ForwardRuleConfig) error {
-	if config.TunnelPublicPort < 0 || config.TunnelPublicPort > 65535 {
-		return errors.New("连接端口超出允许范围")
-	}
 	if len(config.Targets) == 0 {
 		if config.TargetPort < 1 || config.TargetPort > 65535 {
 			return ErrForwardDestination
@@ -138,22 +141,23 @@ type RuleDTO struct {
 
 // ForwardRuleSaveRequest 转发规则创建与更新强类型请求体 (Station 6)
 type ForwardRuleSaveRequest struct {
-	Name           string      `json:"name"`
-	ListenPort     int         `json:"listen_port"`
-	DeviceGroupIn  int64       `json:"device_group_in"`
-	DeviceGroupOut *int64      `json:"device_group_out"`
-	Paused         *bool       `json:"paused"`
-	Config         interface{} `json:"config"`
-	Protocol       string      `json:"protocol"`
-	Strategy       string      `json:"strategy"`
-	TargetHost     string      `json:"target_host"`
-	TargetPort     int         `json:"target_port"`
-	Targets        interface{} `json:"targets"`
-	Dest           interface{} `json:"dest"`
-	SNI            string      `json:"sni"`
-	TLS            interface{} `json:"tls"`
-	ProxyProtocol  interface{} `json:"proxy_protocol"`
-	Note           string      `json:"note"`
+	Name                string      `json:"name"`
+	ListenPort          int         `json:"listen_port"`
+	DeviceGroupIn       int64       `json:"device_group_in"`
+	DeviceGroupOut      *int64      `json:"device_group_out"`
+	Paused              *bool       `json:"paused"`
+	Config              interface{} `json:"config"`
+	Protocol            string      `json:"protocol"`
+	Strategy            string      `json:"strategy"`
+	TargetHost          string      `json:"target_host"`
+	TargetPort          int         `json:"target_port"`
+	Targets             interface{} `json:"targets"`
+	Dest                interface{} `json:"dest"`
+	SNI                 string      `json:"sni"`
+	TLS                 interface{} `json:"tls"`
+	AcceptProxyProtocol interface{} `json:"accept_proxy_protocol"`
+	ProxyProtocol       interface{} `json:"proxy_protocol"`
+	Note                string      `json:"note"`
 }
 
 // ToMap 将请求体转换为配置字典
@@ -197,6 +201,9 @@ func (r *ForwardRuleSaveRequest) ToMap() map[string]interface{} {
 	}
 	if r.TLS != nil {
 		m["tls"] = r.TLS
+	}
+	if r.AcceptProxyProtocol != nil {
+		m["accept_proxy_protocol"] = r.AcceptProxyProtocol
 	}
 	if r.ProxyProtocol != nil {
 		m["proxy_protocol"] = r.ProxyProtocol
@@ -256,19 +263,63 @@ func forwardConfigFromMap(input map[string]interface{}) *model.ForwardRuleConfig
 	return config
 }
 
-func forwardPortInUse(ctx context.Context, groupID int64, port int) bool {
-	var count int64
-	model.DB.WithContext(ctx).Model(&model.ForwardRule{}).
-		Where("device_group_in = ? AND listen_port = ?", groupID, port).
-		Count(&count)
-	return count > 0
+func validateRuleTLSInboundPolicy(inDG model.DeviceGroup, ruleCfg *model.ForwardRuleConfig) error {
+	policy := inDG.GetParsedConfig().TLSInboundPolicy
+	hasTLS := ruleCfg != nil && len(ruleCfg.TLS) > 0
+	if hasTLS && policy == 0 {
+		return ErrTLSInboundUnsupported
+	}
+	if !hasTLS && policy == 2 {
+		return ErrTLSInboundRequired
+	}
+	if hasTLS && strings.EqualFold(ruleCfg.Protocol, "udp") {
+		return errors.New("TLS 入站规则不支持纯 UDP 协议，请使用 TCP")
+	}
+	return nil
 }
 
-func saveAndPushForwardRule(ctx context.Context, rule *model.ForwardRule, folderID uint) error {
-	if err := InsertForwardRule(model.DB.WithContext(ctx), rule, folderID); err != nil {
+func checkPortAndSNIConflictTx(tx *gorm.DB, inDG model.DeviceGroup, excludeRuleID uint, listenPort int, ruleCfg *model.ForwardRuleConfig) error {
+	q := tx.Model(&model.ForwardRule{}).Where("device_group_in = ? AND listen_port = ?", inDG.ID, listenPort)
+	if excludeRuleID > 0 {
+		q = q.Where("id != ?", excludeRuleID)
+	}
+	var samePort []model.ForwardRule
+	if err := q.Select("id, config").Find(&samePort).Error; err != nil {
 		return err
 	}
-	GlobalNodeManager.PushRulesForForwardRule(rule)
+	return validateSharedPort(listenPort, ruleCfg, samePort)
+}
+
+func validateSharedPort(listenPort int, ruleCfg *model.ForwardRuleConfig, samePort []model.ForwardRule) error {
+	if len(samePort) == 0 {
+		return nil
+	}
+	if ruleCfg == nil || len(ruleCfg.TLS) == 0 {
+		return ErrPortInUse
+	}
+	newSNIs := make(map[string]bool, len(ruleCfg.TLS))
+	for _, entry := range ruleCfg.TLS {
+		newSNIs[model.NormalizeTLSInboundSNI(entry.SNI)] = true
+	}
+	for _, ex := range samePort {
+		exCfg := ex.GetParsedConfig()
+		if len(exCfg.TLS) == 0 {
+			return ErrPortInUse
+		}
+		if exCfg.AcceptProxyProtocol != ruleCfg.AcceptProxyProtocol {
+			return errors.New("同端口共享 TLS 入站的规则必须保持一致的 Proxy Protocol 接收设置")
+		}
+		for _, exEntry := range exCfg.TLS {
+			sni := model.NormalizeTLSInboundSNI(exEntry.SNI)
+			if newSNIs[sni] {
+				label := sni
+				if label == "" {
+					label = "*"
+				}
+				return fmt.Errorf("端口 %d 上的 TLS SNI (%s) 已被规则 #%d 占用", listenPort, label, ex.ID)
+			}
+		}
+	}
 	return nil
 }
 
@@ -328,7 +379,12 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, f
 		}
 		var inDG model.DeviceGroup
 		if deviceGroupIn > 0 {
-			_ = tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&inDG, deviceGroupIn).Error
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&inDG, deviceGroupIn).Error; err != nil {
+				return err
+			}
+		}
+		if err := validateRuleTLSInboundPolicy(inDG, ruleCfg); err != nil {
+			return err
 		}
 		intervals := ParsePortRanges(inDG.PortRange)
 		chosenPort := listenPort
@@ -342,14 +398,8 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, f
 				return ErrPortExhausted
 			}
 		}
-		var conflictCount int64
-		if err := tx.Model(&model.ForwardRule{}).
-			Where("device_group_in = ? AND listen_port = ?", deviceGroupIn, chosenPort).
-			Count(&conflictCount).Error; err != nil {
+		if err := checkPortAndSNIConflictTx(tx, inDG, 0, chosenPort, ruleCfg); err != nil {
 			return err
-		}
-		if conflictCount > 0 {
-			return ErrPortInUse
 		}
 		ruleName := strings.TrimSpace(name)
 		if ruleName == "" {
@@ -458,23 +508,27 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 	rule.Config = ruleCfg.ToJSON()
 
 	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if (newDGI != oldRule.DeviceGroupIn) || portSpecified {
-			var inDG model.DeviceGroup
-			if rule.DeviceGroupIn > 0 {
-				_ = tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&inDG, rule.DeviceGroupIn).Error
+		var inDG model.DeviceGroup
+		if rule.DeviceGroupIn > 0 {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&inDG, rule.DeviceGroupIn).Error; err != nil {
+				return err
 			}
+		}
+		if err := validateRuleTLSInboundPolicy(inDG, ruleCfg); err != nil {
+			return err
+		}
+		_, configChanged := reqMap["config"]
+		_, tlsChanged := reqMap["tls"]
+		_, appChanged := reqMap["accept_proxy_protocol"]
+		if (newDGI != oldRule.DeviceGroupIn) || portSpecified {
 			intervals := ParsePortRanges(inDG.PortRange)
 			if checkPort < 1 || checkPort > 65535 || !IsPortAllowed(checkPort, intervals) {
 				return fmt.Errorf("端口 %d 不在入口节点允许的端口范围 [%s] 内", checkPort, inDG.PortRange)
 			}
-			var conflictCount int64
-			if err := tx.Model(&model.ForwardRule{}).
-				Where("device_group_in = ? AND listen_port = ? AND id != ?", rule.DeviceGroupIn, checkPort, rule.ID).
-				Count(&conflictCount).Error; err != nil {
+		}
+		if (newDGI != oldRule.DeviceGroupIn) || portSpecified || configChanged || tlsChanged || appChanged {
+			if err := checkPortAndSNIConflictTx(tx, inDG, rule.ID, checkPort, ruleCfg); err != nil {
 				return err
-			}
-			if conflictCount > 0 {
-				return ErrPortInUse
 			}
 			rule.ListenPort = checkPort
 		}
@@ -585,10 +639,25 @@ func (s *forwardRuleService) DiagnoseRule(ctx context.Context, user *model.User,
 		return raw
 	}
 
+	ruleCfgSummary := rule.GetParsedConfig()
 	backendLogs := []string{
 		fmt.Sprintf("[Master] 规则 #%d (%s) 查询成功", rule.ID, rule.Name),
 		fmt.Sprintf("[Master] 监听端口: %d, 累计流量: %.2f MB", rule.ListenPort, float64(rule.TrafficUsed)/(1024*1024)),
 		fmt.Sprintf("[Master] 状态: %s", diagnoseForwardRuleState(rule)),
+	}
+	if len(ruleCfgSummary.TLS) > 0 {
+		tlsTags := make([]string, 0, len(ruleCfgSummary.TLS))
+		for _, entry := range ruleCfgSummary.TLS {
+			label := entry.SNI
+			if label == "" {
+				label = "*"
+			}
+			if entry.Cert != "" {
+				label += "(自定义证书)"
+			}
+			tlsTags = append(tlsTags, label)
+		}
+		backendLogs = append(backendLogs, fmt.Sprintf("[Master] TLS 入站卸载: %s", strings.Join(tlsTags, ", ")))
 	}
 
 	// 1. 入口节点诊断
@@ -640,11 +709,15 @@ func (s *forwardRuleService) DiagnoseRule(ctx context.Context, user *model.User,
 				}
 				outOnline++
 				weight := GlobalNodeManager.GetNodeWeightForNode(node)
+				extraAddr := ""
+				if node.PublicAddr != "" {
+					extraAddr = fmt.Sprintf(", 公网隧道: %s", address(node.PublicAddr))
+				}
 				outResults = append(outResults, map[string]interface{}{
 					"name":   fmt.Sprintf("%s (%s)", outDG.Name, address(node.RemoteIP)),
-					"result": fmt.Sprintf("出口节点在线 (权重: %d, CPU: %.1f%%, 内存: %.1f%%, 版本: %s)", weight, node.Metrics.CPUPercent, node.Metrics.MemPercent, node.Version),
+					"result": fmt.Sprintf("出口节点在线 (权重: %d, CPU: %.1f%%, 内存: %.1f%%, 版本: %s%s)", weight, node.Metrics.CPUPercent, node.Metrics.MemPercent, node.Version, extraAddr),
 				})
-				backendLogs = append(backendLogs, fmt.Sprintf("[Outbound] 设备组 #%d (%s) 在线: %s (权重=%d)", outDG.ID, outDG.Name, address(node.RemoteIP), weight))
+				backendLogs = append(backendLogs, fmt.Sprintf("[Outbound] 设备组 #%d (%s) 在线: %s (权重=%d%s)", outDG.ID, outDG.Name, address(node.RemoteIP), weight, extraAddr))
 			}
 			if outOnline == 0 {
 				outResults = append(outResults, map[string]interface{}{

@@ -71,6 +71,7 @@ NODE_TOKEN="替换为节点令牌"
 MASTER_URL="https://替换为主控域名"
 NODE_OUTBOUND="0"
 HAPPYRELAY_WS_PORT="28888"
+HAPPYRELAY_PUBLIC_ADDR=""
 HAPPYRELAY_TUNNEL_TYPE="quic"
 ```
 
@@ -91,7 +92,47 @@ journalctl -u happyrelay-node.service -n 80 --no-pager
 
 节点启动脚本会读取 `config/node.env` 并启动压缩包内对应架构的程序。
 
+## NAT 与 TLS 入站
+
+请在路由器、云平台或防火墙上设置端口映射。入口只填写本机监听端口。出口如果经过 NAT，在部署时为每台实例指定入口可达的公网隧道地址。
+
+| 配置位置 | 示例 | 效果 |
+| --- | --- | --- |
+| 入口节点的「允许端口范围」 | `10443,12000-12999` | 允许监听本机 `10443` 和 `12000` 至 `12999` |
+| 规则的「监听端口」 | `10443` | 节点监听 `10443`，规则列表和复制地址也使用 `10443` |
+| 出口节点的「本机隧道端口」 | `28888` | 对应 `--ws-port` 或 `HAPPYRELAY_WS_PORT` |
+| 出口实例的「公网隧道地址」 | `nat.example.com:41000` | 对应 `--public-addr` 或 `HAPPYRELAY_PUBLIC_ADDR`，入口会拨这个地址 |
+
+入口允许范围可留空，也可用英文逗号分隔单个端口和区间。若网关把公网 `30443` 转到本机 `10443`，规则填写 `10443`，对外提供的地址使用 `30443`。复制面板地址后请自行替换端口。TLS 卸载只使用 TCP，普通规则可用 TCP、UDP 或两者。
+
+同一组的多个出口可以分别上报不同的公网地址。`:41000` 沿用主控探测到的实例地址，仅替换端口。探测地址无法从入口访问时，请填写完整地址，例如 `nat.example.com:41000` 或 `[2001:db8::1]:41000`。安装器会保留现有值。取消映射时给安装命令追加 `--public-addr ''`，或将该实例的 `HAPPYRELAY_PUBLIC_ADDR` 设为空字符串后重启节点。未配置公网地址时沿用原有选址和权重逻辑。
+
+旧版按规则填写的出口端口已停用。升级前记录原值和对应的出口实例，先升级出口节点并配置 `--ws-port 28888 --public-addr :41000`，再升级入口和主控。若同一台出口原来有多个公网端口，需选一个所有相关入口都可达的地址，或拆分实例。
+
+### 配置 TLS 入站
+
+1. 编辑入口节点，在「TLS 入站策略」中选择允许或强制。默认关闭。切换策略后，不符合策略的已有规则会暂停下发运行，恢复策略后会重新计算。
+2. 编辑转发规则，启用 TLS 入站，填写一个或多个用英文逗号分隔的 SNI。完全匹配优先，其次按最长通配后缀匹配，留空或 `*` 作为兜底。未匹配且没有兜底时，握手失败。
+3. 如有需要，填写 `h2,http/1.1` 等 ALPN。要在同一端口分到不同目标，请为每组目标分别创建规则并指定相同的本机监听端口。共享端口的规则必须使用不同 SNI 和相同的接收 PROXY Protocol 设置。普通规则独占端口。
+4. 入口解密后将明文发送到目标，目标服务应能接收该明文协议。缺省使用节点临时生成的自签证书。需要受信证书时，在「更多操作 → 编辑配置 JSON」中给对应的 `tls` 条目同时填写 PEM 格式的 `cert` 和 `key`，换行在 JSON 中写成 `\n`。请通过受信的加密通道配置和下发私钥。
+
+```json
+{
+  "protocol": "tcp",
+  "dest": ["127.0.0.1:8080"],
+  "tls": [{"sni": "app.example.com", "alpn": ["http/1.1"]}]
+}
+```
+
+### NAT and inbound TLS
+
+Configure port forwarding at the gateway first. Use local ports for the ingress group and its rules. If the gateway forwards public port `30443` to local port `10443`, set `listen_port` to `10443` and give clients port `30443`. The panel copies the local port. Each egress instance can advertise its own address with `--ws-port 28888 --public-addr nat.example.com:41000` or `HAPPYRELAY_PUBLIC_ADDR`. Use `:41000` to keep the detected host. Migrate old per-rule overrides to each egress instance before upgrading the master.
+
+Set `tls_inbound_policy` to `0` (off), `1` (optional) or `2` (required). TLS termination forwards plaintext over TCP. Distinct SNI names can share a port if their incoming PROXY protocol settings match. The node generates self-signed certificates unless the rule provides a matching PEM `cert` and `key`. Protect backups and exported rules containing private keys.
+
 ## 备份恢复
+
+**备份和导出的规则 JSON 可能包含 TLS 私钥。** 请限制访问，妥善加密保存。备份不包含各出口实例的 `node.env`，迁移服务器时需单独保存这些文件。
 
 登录面板，点击右上角头像左侧的齿轮，选择「备份恢复」进入 `/console/#/backup`。
 

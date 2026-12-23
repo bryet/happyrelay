@@ -51,6 +51,7 @@ func (m *NodeManager) routeSnapshot() map[string][]routeNode {
 				LastSeen:        n.LastSeen,
 				RemoteIP:        n.RemoteIP,
 				TunnelPort:      n.TunnelPort,
+				PublicAddr:      n.PublicAddr,
 				ProbeIP:         n.probeIP,
 				BootID:          n.BootID,
 				OutboundVersion: n.OutboundVersion,
@@ -202,6 +203,9 @@ func compileTunnelPolicyForNodes(input *planSnapshot, self model.DeviceGroup, se
 		}
 		expires := int64(0)
 		if out.ID == self.ID {
+			if len(cfg.TLS) > 0 {
+				cfg.Protocol = "tcp"
+			}
 			add(r.ID, uint(r.DeviceGroupIn), targets, cfg.Protocol, expires)
 		}
 	}

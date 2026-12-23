@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -9,42 +10,44 @@ import (
 	"gorm.io/gorm"
 )
 
-// ParsePortRanges 解析端口范围字符串，如 "2000-65535,30000-50000" 或 "19020"
+// ParsePortRanges 解析本机监听端口，如 "10443,12000-12999"。
+// nil 表示未设限制。已有配置格式无效时返回空切片，禁止监听或自动分配端口。
 func ParsePortRanges(rangeStr string) [][2]int {
-	var intervals [][2]int
 	if strings.TrimSpace(rangeStr) == "" {
-		return intervals
+		return nil
 	}
-	parts := strings.Split(rangeStr, ",")
-	for _, p := range parts {
-		p = strings.TrimSpace(p)
-		if p == "" {
-			continue
+	var intervals [][2]int
+	for _, part := range strings.Split(rangeStr, ",") {
+		left, right, isRange := strings.Cut(part, "-")
+		start, err := strconv.Atoi(strings.TrimSpace(left))
+		if err != nil || start < 1 || start > 65535 {
+			return [][2]int{}
 		}
-		if strings.Contains(p, "-") {
-			bounds := strings.Split(p, "-")
-			if len(bounds) == 2 {
-				start, err1 := strconv.Atoi(strings.TrimSpace(bounds[0]))
-				end, err2 := strconv.Atoi(strings.TrimSpace(bounds[1]))
-				if err1 == nil && err2 == nil && start > 0 && end >= start {
-					intervals = append(intervals, [2]int{start, end})
-				}
-			}
-		} else {
-			if single, err := strconv.Atoi(p); err == nil && single > 0 {
-				intervals = append(intervals, [2]int{single, single})
+		end := start
+		if isRange {
+			end, err = strconv.Atoi(strings.TrimSpace(right))
+			if err != nil || end < start || end > 65535 {
+				return [][2]int{}
 			}
 		}
+		intervals = append(intervals, [2]int{start, end})
 	}
 	return intervals
 }
 
+func ValidatePortRange(rangeStr string) error {
+	if intervals := ParsePortRanges(rangeStr); intervals != nil && len(intervals) == 0 {
+		return errors.New("允许端口范围无效，请填写 1 至 65535 的本机端口或区间，如 10443,12000-12999")
+	}
+	return nil
+}
+
 // IsPortAllowed 检查指定端口是否在允许的区间列表中
 func IsPortAllowed(port int, intervals [][2]int) bool {
-	if port < 0 || port > 65535 {
+	if port < 1 || port > 65535 {
 		return false
 	}
-	if len(intervals) == 0 {
+	if intervals == nil {
 		return true
 	}
 	for _, inv := range intervals {
@@ -62,8 +65,10 @@ func AllocatePort(dgID int64, portRange string) int {
 
 func allocatePortTx(db *gorm.DB, dgID int64, portRange string) int {
 	intervals := ParsePortRanges(portRange)
-	if len(intervals) == 0 {
+	if intervals == nil {
 		intervals = [][2]int{{19020, 19080}}
+	} else if len(intervals) == 0 {
+		return 0
 	}
 	var occupied []int
 	db.Model(&model.ForwardRule{}).Where("device_group_in = ?", dgID).Pluck("listen_port", &occupied)

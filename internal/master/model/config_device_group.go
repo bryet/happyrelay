@@ -17,14 +17,15 @@ const (
 
 // DeviceGroupConfig 设备组标准化扩展配置
 type DeviceGroupConfig struct {
-	UDPSmartBind    bool     `json:"udp_smart_bind,omitempty"`
-	Protocol        string   `json:"protocol,omitempty"`        // 隧道传输协议: "quic", "smux", "tls_simple"
-	DirectPolicy    int      `json:"direct_policy"`             // 0: 禁止直转(必选出口), 1: 允许直转, 2: 强制直转(禁止出口)
-	DirectPolicySet bool     `json:"-"`                         // 区分显式禁止直出和没有该配置的历史设备
-	OutboundType    string   `json:"outbound_type,omitempty"`   // "direct", "socks5", "shadowsocks", "trojan", "http"
-	OutboundConfig  string   `json:"outbound_config,omitempty"` // 出站代理链接 URL
-	ServerIPs       []string `json:"server_ips,omitempty"`      // 节点额外分配 IP 列表
-	Features        []string `json:"features,omitempty"`        // 节点特性列表
+	UDPSmartBind     bool     `json:"udp_smart_bind,omitempty"`
+	Protocol         string   `json:"protocol,omitempty"`           // 隧道传输协议: "quic", "smux", "tls_simple"
+	DirectPolicy     int      `json:"direct_policy"`                // 0: 禁止直转(必选出口), 1: 允许直转, 2: 强制直转(禁止出口)
+	DirectPolicySet  bool     `json:"-"`                            // 区分显式禁止直出和没有该配置的历史设备
+	TLSInboundPolicy int      `json:"tls_inbound_policy,omitempty"` // 0: 禁止 TLS 入站, 1: 允许 TLS 入站, 2: 强制 TLS 入站
+	OutboundType     string   `json:"outbound_type,omitempty"`      // "direct", "socks5", "shadowsocks", "trojan", "http"
+	OutboundConfig   string   `json:"outbound_config,omitempty"`    // 出站代理链接 URL
+	ServerIPs        []string `json:"server_ips,omitempty"`         // 节点额外分配 IP 列表
+	Features         []string `json:"features,omitempty"`           // 节点特性列表
 }
 
 // FullType 获取设备组完整枚举类型字符串 (如 DeviceGroupType_Inbound)
@@ -83,6 +84,12 @@ func (dg *DeviceGroup) ValidateConfiguration() error {
 	if json.Unmarshal([]byte(dg.Config), &config) != nil || config == nil {
 		return errors.New("配置必须是 JSON 对象")
 	}
+	if raw, ok := config["tls_inbound_policy"]; ok {
+		var policy *int
+		if json.Unmarshal(raw, &policy) != nil || policy == nil || *policy < 0 || *policy > 2 {
+			return errors.New("TLS 入站策略必须为 0、1 或 2")
+		}
+	}
 	if _, exists := config["chain"]; exists {
 		return errors.New("不支持的节点配置字段: chain")
 	}
@@ -121,6 +128,9 @@ func ParseDeviceGroupConfig(raw string) *DeviceGroupConfig {
 	if dp, ok := m["direct_policy"].(float64); ok {
 		cfg.DirectPolicy = int(dp)
 		cfg.DirectPolicySet = true
+	}
+	if tp, ok := m["tls_inbound_policy"].(float64); ok {
+		cfg.TLSInboundPolicy = int(tp)
 	}
 	cfg.UDPSmartBind, _ = m["udp_smart_bind"].(bool)
 	if ot, ok := m["outbound_type"].(string); ok && ot != "" {

@@ -207,6 +207,9 @@ func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser 
 	if err := group.ValidateConfiguration(); err != nil {
 		return nil, err
 	}
+	if err := ValidatePortRange(group.PortRange); err != nil {
+		return nil, err
+	}
 	group.Type = group.NormalizedType()
 
 	if group.Token == "" {
@@ -261,6 +264,14 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 		}
 	}
 
+	if prRaw, exists := updates["port_range"]; exists {
+		if prStr, ok := prRaw.(string); ok {
+			if err := ValidatePortRange(prStr); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	if cfgRaw, exists := updates["config"]; exists {
 		text, ok := cfgRaw.(string)
 		if !ok {
@@ -270,9 +281,10 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 			}
 			text = string(bytes)
 		}
-		var object map[string]interface{}
-		if strings.TrimSpace(text) != "" && (json.Unmarshal([]byte(text), &object) != nil || object == nil) {
-			return nil, errors.New("配置必须是 JSON 对象")
+		candidate := group
+		candidate.Config = text
+		if err := candidate.ValidateConfiguration(); err != nil {
+			return nil, err
 		}
 		updates["config"] = text
 	}
@@ -466,6 +478,15 @@ func (s *deviceGroupService) GetClientDebugConfig(ctx context.Context, token str
 
 	var rules []model.ForwardRule
 	model.DB.WithContext(ctx).Where("device_group_in = ? OR device_group_out = ?", dg.ID, dg.ID).Find(&rules)
+
+	// The debug endpoint also serves egress nodes. Only an ingress plan needs the private key.
+	for i := range rules {
+		cfg := rules[i].GetParsedConfig()
+		for j := range cfg.TLS {
+			cfg.TLS[j].Key, cfg.TLS[j].Cert = "", ""
+		}
+		rules[i].Config = cfg.ToJSON()
+	}
 
 	allNodes := GlobalNodeManager.GetNodesByToken(token)
 	var onlineNodes []*ConnectedNode

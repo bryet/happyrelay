@@ -64,6 +64,11 @@ func outboundRouteEpoch(group model.DeviceGroup, node routeNode, network string)
 	}
 	return node.BootID + ":" + strconv.FormatUint(node.Outbound.Generation, 10), nil
 }
+
+func sanitizeNodePublicAddr(raw string) string {
+	return protocol.NormalizePublicAddr(raw)
+}
+
 func outboundTunnelAddress(group model.DeviceGroup, peer routeNode, peerCount int) (string, error) {
 	configured := strings.TrimSpace(group.ConnectHost)
 	peerHost := ""
@@ -73,6 +78,17 @@ func outboundTunnelAddress(group model.DeviceGroup, peer routeNode, peerCount in
 		peerHost = host
 	} else if ip := strings.Trim(strings.TrimSpace(peer.RemoteIP), "[]"); net.ParseIP(ip) != nil {
 		peerHost = ip
+	}
+	// Per-instance NAT public address advertised by the node (--public-addr) takes highest priority
+	// so both single-node and 1:N multi-node NAT egress groups route to the exact public NAT port.
+	if pub := sanitizeNodePublicAddr(peer.PublicAddr); pub != "" {
+		if strings.HasPrefix(pub, ":") {
+			if peerHost != "" {
+				return net.JoinHostPort(peerHost, strings.TrimPrefix(pub, ":")), nil
+			}
+		} else {
+			return pub, nil
+		}
 	}
 	configuredPort := ""
 	if strings.HasPrefix(configured, ":") {

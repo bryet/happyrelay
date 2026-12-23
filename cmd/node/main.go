@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"happyrelay/internal/node/agent"
 	"happyrelay/pkg/forwarder"
+	"happyrelay/pkg/protocol"
 	"happyrelay/pkg/resource"
 
 	"github.com/sirupsen/logrus"
@@ -37,6 +39,7 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	token := fs.String("t", "", "Node Authentication Token (UUID)")
 	masterURL := fs.String("u", "", "Master Panel URL")
 	wsPort := fs.Int("ws-port", 0, "Custom tunnel listen port (e.g. 28888)")
+	publicAddr := fs.String("public-addr", getenv("HAPPYRELAY_PUBLIC_ADDR"), "Advertised external/NAT tunnel address for outbound nodes (e.g. nat.example.com:45678 or :45678)")
 	tunnelType := fs.String("tunnel-type", "quic", "Inter-node tunnel type: quic | smux")
 	isOutbound := fs.Bool("o", false, "Is Outbound Node (落地端)")
 	versionFlag := fs.Bool("version", false, "Print version")
@@ -144,6 +147,10 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	if err != nil {
 		return parsedNodeCLI{}, err
 	}
+	cleanPublicAddr := protocol.NormalizePublicAddr(*publicAddr)
+	if strings.TrimSpace(*publicAddr) != "" && cleanPublicAddr == "" {
+		return parsedNodeCLI{}, fmt.Errorf("public-addr must be host:port or :port, port 1-65535")
+	}
 	cfg := agent.NodeConfig{
 		RemoteTerminal:      getenv("HAPPYRELAY_REMOTE_TERMINAL") == "1",
 		RemoteUpdate:        getenv("HAPPYRELAY_REMOTE_UPDATE") == "1",
@@ -158,6 +165,7 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 		Token:               *token,
 		MasterURL:           *masterURL,
 		WSPort:              *wsPort,
+		PublicAddr:          cleanPublicAddr,
 		TunnelType:          *tunnelType,
 		IsOutbound:          *isOutbound,
 		Version:             version,
@@ -188,7 +196,7 @@ func main() {
 		return
 	}
 	if parsed.usageOnly {
-		fmt.Println("使用方法: ./node -t <Token> -u <MasterURL> [-o] [-ws-port <Port>] [-tunnel-type quic|smux]")
+		fmt.Println("使用方法: ./node -t <Token> -u <MasterURL> [-o] [-ws-port <Port>] [--public-addr <host:port|:port>] [-tunnel-type quic|smux]")
 		return
 	}
 	cfg := parsed.cfg

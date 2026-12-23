@@ -23,7 +23,7 @@ fail() { printf '错误: %s\n' "$*" >&2; exit 1; }
 usage() {
     printf '%s\n' '用法: happyrelay-install.sh [-outbound|--inbound] -t TOKEN -u MASTER_URL'
     printf '%s\n' '可选: --ca-cert FILE'
-    printf '%s\n' '      --tarball FILE --state-dir DIR --allow-targets CIDRS --ws-port PORT --tunnel-type TYPE'
+    printf '%s\n' '      --tarball FILE --state-dir DIR --allow-targets CIDRS --ws-port PORT --public-addr HOST:PORT|:PORT --tunnel-type TYPE'
     printf '%s\n' '      --trust-private-network --no-trust-private-network（控制私网明文隧道） --mode preserve|1|2'
 }
 value_required() { [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || fail "$1 缺少参数"; }
@@ -74,6 +74,7 @@ NET_MODE=${NET_MODE:-preserve}
 OFFLINE_DIR=''
 TARBALL=''
 WS_PORT=${HAPPYRELAY_WS_PORT:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_WS_PORT)}
+PUBLIC_ADDR=${HAPPYRELAY_PUBLIC_ADDR-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_PUBLIC_ADDR)}
 TUNNEL_TYPE=${HAPPYRELAY_TUNNEL_TYPE:-$(read_saved "$READ_ENV_FILE" HAPPYRELAY_TUNNEL_TYPE)}
 if [[ -r "$READ_UNIT_FILE" ]]; then
     [[ -n "$ALLOW_TARGETS" ]] || ALLOW_TARGETS=$(sed -nE 's/^ExecStart=.*[[:space:]]--?allow-targets[[:space:]]+([^[:space:]]+).*/\1/p' "$READ_UNIT_FILE" | head -n 1)
@@ -98,6 +99,7 @@ while (($#)); do
         --state-dir|-state-dir) value_required "$@"; STATE_DIR=$2; STATE_EXPLICIT=1; shift 2 ;;
         --ca-cert|-ca-cert|--cacert) value_required "$@"; CA_CERT=$2; shift 2 ;;
         --ws-port|-ws-port) value_required "$@"; WS_PORT=$2; shift 2 ;;
+        --public-addr|-public-addr) [[ $# -ge 2 ]] || fail "$1 缺少参数"; PUBLIC_ADDR=$2; shift 2 ;;
         --tunnel-type|-tunnel-type) value_required "$@"; TUNNEL_TYPE=$2; shift 2 ;;
         --mode|-m) value_required "$@"; NET_MODE=$2; shift 2 ;;
         --tarball) value_required "$@"; TARBALL=$2; shift 2 ;;
@@ -119,6 +121,13 @@ done
 if [[ -n "$WS_PORT" ]]; then
     [[ "$WS_PORT" =~ ^[0-9]{1,5}$ ]] && ((10#$WS_PORT >= 1 && 10#$WS_PORT <= 65535)) || fail '隧道端口必须为 1-65535'
     WS_PORT=$((10#$WS_PORT))
+fi
+if [[ "$OUTBOUND" == 0 ]]; then
+    PUBLIC_ADDR=''
+elif [[ -n "$PUBLIC_ADDR" ]]; then
+    [[ "$PUBLIC_ADDR" =~ ^([a-zA-Z0-9._-]+|\[[a-fA-F0-9:.]+\])?:([0-9]{1,5})$ && ${#PUBLIC_ADDR} -le 265 ]] || fail '--public-addr 应为 host:port、[IPv6]:port 或 :port'
+    public_port=${BASH_REMATCH[2]}
+    ((10#$public_port >= 1 && 10#$public_port <= 65535)) || fail '公网隧道端口必须为 1-65535'
 fi
 case "$(uname -m)" in
     x86_64|amd64) ARCH=amd64 ;;
@@ -239,7 +248,7 @@ chmod 0755 "$STAGE/node"
 
 # Carry forward unrelated environment settings, including direct resource limits.
 if [[ -r "$READ_ENV_FILE" ]]; then
-    grep -Ev '^(NODE_TOKEN|MASTER_URL|NODE_OUTBOUND|HAPPYRELAY_TRUST_PRIVATE_NETWORK|HAPPYRELAY_ALLOW_TARGETS|HAPPYRELAY_STATE_DIR|HAPPYRELAY_WS_PORT|HAPPYRELAY_TUNNEL_TYPE|HAPPYRELAY_REMOTE_UPDATE|HAPPYRELAY_REMOTE_TERMINAL|HAPPYRELAY_RELEASE_PUBLIC_KEY|SSL_CERT_FILE)=' "$READ_ENV_FILE" > "$STAGE/node.env" || {
+    grep -Ev '^(NODE_TOKEN|MASTER_URL|NODE_OUTBOUND|HAPPYRELAY_TRUST_PRIVATE_NETWORK|HAPPYRELAY_ALLOW_TARGETS|HAPPYRELAY_STATE_DIR|HAPPYRELAY_WS_PORT|HAPPYRELAY_PUBLIC_ADDR|HAPPYRELAY_TUNNEL_TYPE|HAPPYRELAY_REMOTE_UPDATE|HAPPYRELAY_REMOTE_TERMINAL|HAPPYRELAY_RELEASE_PUBLIC_KEY|SSL_CERT_FILE)=' "$READ_ENV_FILE" > "$STAGE/node.env" || {
         status=$?; ((status == 1)) || fail '无法读取原节点环境配置'
     }
 fi
@@ -247,6 +256,7 @@ fi
     printf 'NODE_TOKEN="%s"\nMASTER_URL="%s"\n' "$TOKEN" "$URL"
     printf 'NODE_OUTBOUND="%s"\nHAPPYRELAY_TRUST_PRIVATE_NETWORK="%s"\n' "$OUTBOUND" "$TRUST_PRIVATE"
     printf 'HAPPYRELAY_ALLOW_TARGETS="%s"\nHAPPYRELAY_STATE_DIR="%s"\n' "$ALLOW_TARGETS" "$STATE_DIR"
+    printf 'HAPPYRELAY_PUBLIC_ADDR="%s"\n' "$PUBLIC_ADDR"
     printf 'HAPPYRELAY_WS_PORT="%s"\nHAPPYRELAY_TUNNEL_TYPE="%s"\n' "$WS_PORT" "$TUNNEL_TYPE"
     printf 'HAPPYRELAY_REMOTE_UPDATE="%s"\nHAPPYRELAY_REMOTE_TERMINAL="%s"\n' "$REMOTE_UPDATE" "$REMOTE_TERMINAL"
     if [[ -f "$STAGE/ca-bundle.crt" ]]; then printf 'SSL_CERT_FILE="%s"\n' "$CA_BUNDLE"; fi
@@ -256,6 +266,7 @@ EXEC_START="ExecStart=$BIN_DIR/node"' -t ${NODE_TOKEN} -u ${MASTER_URL}'
 [[ "$OUTBOUND" == 0 ]] || EXEC_START+=' -o'
 [[ "$TRUST_PRIVATE" == 0 ]] || EXEC_START+=' -trust-private-network'
 [[ -z "$ALLOW_TARGETS" ]] || EXEC_START+=' -allow-targets ${HAPPYRELAY_ALLOW_TARGETS}'
+[[ -z "$PUBLIC_ADDR" ]] || EXEC_START+=' -public-addr ${HAPPYRELAY_PUBLIC_ADDR}'
 [[ -z "$WS_PORT" ]] || EXEC_START+=' -ws-port ${HAPPYRELAY_WS_PORT}'
 [[ -z "$TUNNEL_TYPE" ]] || EXEC_START+=' -tunnel-type ${HAPPYRELAY_TUNNEL_TYPE}'
 if [[ -r "$READ_UNIT_FILE" ]]; then

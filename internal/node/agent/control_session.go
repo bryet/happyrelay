@@ -144,6 +144,9 @@ func (a *Agent) exchangeControlAuth(conn *websocket.Conn) (protocol.AuthRespPayl
 		TrafficVersion:      2,
 		TrafficStream:       trafficStream,
 	}
+	if a.cfg.IsOutbound {
+		payload.PublicAddr = a.cfg.PublicAddr
+	}
 	var auth protocol.AuthRespPayload
 	if err := a.sendControl(conn, protocol.MsgTypeAuth, payload); err != nil {
 		return auth, err

@@ -99,14 +99,14 @@ func (b *PanelBackup) validate() error {
 	tokens := make(map[string]bool, len(b.Groups))
 	for _, g := range b.Groups {
 		if g.ID == 0 || groups[g.ID].ID != 0 || g.UID != b.OwnerID || strings.TrimSpace(g.Name) == "" ||
-			strings.TrimSpace(g.Token) == "" || tokens[g.Token] || g.Type == "" || g.ValidateConfiguration() != nil || g.TrafficUsed < 0 {
+			strings.TrimSpace(g.Token) == "" || tokens[g.Token] || g.Type == "" || g.ValidateConfiguration() != nil || ValidatePortRange(g.PortRange) != nil || g.TrafficUsed < 0 {
 			return fmt.Errorf("节点 #%d 的配置无效或重复", g.ID)
 		}
 		groups[g.ID] = g
 		tokens[g.Token] = true
 	}
 	rules := make(map[uint]bool, len(b.Rules))
-	ports := make(map[[2]int64]bool, len(b.Rules))
+	ports := make(map[[2]int64][]model.ForwardRule, len(b.Rules))
 	for _, r := range b.Rules {
 		in, out := groups[uint(r.DeviceGroupIn)], groups[uint(r.DeviceGroupOut)]
 		port := [2]int64{r.DeviceGroupIn, int64(r.ListenPort)}
@@ -114,13 +114,18 @@ func (b *PanelBackup) validate() error {
 			checkDeviceGroupPolicy(in, out, r.DeviceGroupIn, r.DeviceGroupOut, true) != nil {
 			return fmt.Errorf("规则 #%d 的节点关联无效或规则重复", r.ID)
 		}
-		if ports[port] || r.ListenPort < 1 || !IsPortAllowed(r.ListenPort, ParsePortRanges(in.PortRange)) {
+		if r.ListenPort < 1 || !IsPortAllowed(r.ListenPort, ParsePortRanges(in.PortRange)) {
 			return fmt.Errorf("规则 #%d 的监听端口无效或重复", r.ID)
 		}
-		if _, err := DecodeForwardConfig(r.Config, 0); err != nil || ValidateForwardTargets(r.GetParsedConfig()) != nil {
+		cfg := r.GetParsedConfig()
+		if _, err := DecodeForwardConfig(r.Config, 0); err != nil || ValidateForwardTargets(cfg) != nil {
 			return fmt.Errorf("规则 #%d 的转发配置无效", r.ID)
 		}
-		rules[r.ID], ports[port] = true, true
+		if err := validateSharedPort(r.ListenPort, cfg, ports[port]); err != nil {
+			return fmt.Errorf("规则 #%d 的监听端口冲突: %w", r.ID, err)
+		}
+		rules[r.ID] = true
+		ports[port] = append(ports[port], r)
 	}
 	groupFolders, ruleFolders := map[uint]bool{}, map[uint]bool{}
 	for _, f := range b.GroupFolders {

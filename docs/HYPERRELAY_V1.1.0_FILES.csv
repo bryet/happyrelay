@@ -1,0 +1,70 @@
+上游状态,分类,HyperRelay路径,happyrelay路径,新增行,删除行,最近上游提交,接入前本地状态,原对照建议,变化摘要,本次处理
+M,安装、发布与容器,Dockerfile,Dockerfile,1,1,78e41ab,本地缺失或已裁剪,仅按功能需要移植，先确认 happyrelay 是否保留该能力,健康检查兼容 HTTPS 和 HTTP,按要求排除 HTTPS 安装和指纹增强
+M,文档,README.md,README.md,8,9,78e41ab,happyrelay 已修改,逐段合并，禁止整文件覆盖,更新自动 HTTPS、Docker TLS 和节点部署安全说明,按要求排除 HTTPS 安装和指纹增强
+M,节点 CLI,cmd/node/main.go,cmd/node/main.go,24,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,增加 --public-addr 和 HYPERRELAY_PUBLIC_ADDR，校验 host:port 或 :port,已合并并适配 happyrelay
+M,安装、发布与容器,docker-compose.yml,docker-compose.yml,4,0,78e41ab,本地缺失或已裁剪,仅按功能需要移植，先确认 happyrelay 是否保留该能力,Docker 默认 self-signed TLS，并支持 HYPERRELAY_TLS_MODE 和 HYPERRELAY_PUBLIC_IP,按要求排除 HTTPS 安装和指纹增强
+M,文档,docs/TESTING_DOCUMENTATION_GUIDE.md,docs/TESTING_DOCUMENTATION_GUIDE.md,9,7,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,补充 v1.1.0 TLS/NAT 和代理 OTA 验证说明,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/admin/02-device-groups-and-json.md,docs/manual/admin/02-device-groups-and-json.md,2,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/admin/03-node-deployment-and-ops.md,docs/manual/admin/03-node-deployment-and-ops.md,2,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/en/admin/02-device-groups-and-json.md,docs/manual/en/admin/02-device-groups-and-json.md,2,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/en/admin/03-node-deployment-and-ops.md,docs/manual/en/admin/03-node-deployment-and-ops.md,2,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/en/user/02-forward-rules.md,docs/manual/en/user/02-forward-rules.md,4,2,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/admin/02-device-groups-and-json.html,docs/manual/site/admin/02-device-groups-and-json.html,1,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/admin/03-node-deployment-and-ops.html,docs/manual/site/admin/03-node-deployment-and-ops.html,1,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/assets/search-data-en.js,docs/manual/site/assets/search-data-en.js,1,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/assets/search-data.js,docs/manual/site/assets/search-data.js,1,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/assets/search-index-en.json,docs/manual/site/assets/search-index-en.json,3,3,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/assets/search-index.json,docs/manual/site/assets/search-index.json,3,3,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/en/admin/02-device-groups-and-json.html,docs/manual/site/en/admin/02-device-groups-and-json.html,1,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/en/admin/03-node-deployment-and-ops.html,docs/manual/site/en/admin/03-node-deployment-and-ops.html,1,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/en/user/02-forward-rules.html,docs/manual/site/en/user/02-forward-rules.html,2,2,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/site/user/02-forward-rules.html,docs/manual/site/user/02-forward-rules.html,2,2,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,文档,docs/manual/user/02-forward-rules.md,docs/manual/user/02-forward-rules.md,4,2,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,合并至 docs/MANUAL_DEPLOYMENT.md、API_REFERENCE.md 与本次差异说明，站点由本地构建器生成
+M,前端控制台,frontend/src/DeviceRouteFields.tsx,frontend/src/DeviceRouteFields.tsx,4,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,入口设备组增加 TLS 入站策略下拉框,已合并并适配 happyrelay
+M,前端控制台,frontend/src/NodePages.tsx,frontend/src/NodePages.tsx,54,10,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,节点部署命令加入 CA 和发布公钥 SHA-256 pin，展示公网 HTTP 风险及 NAT 端口范围提示,仅增加普通端口范围示例和出口实例部署配置，排除入口映射与安装安全增强
+M,前端控制台,frontend/src/PageParts.tsx,frontend/src/PageParts.tsx,2,1,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,表单字段支持 placeholder,已合并并适配 happyrelay
+M,前端控制台,frontend/src/RuleEditor.tsx,frontend/src/RuleEditor.tsx,56,6,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,规则编辑器增加 TLS 入站、SNI 和 ALPN 配置，策略强制时自动启用,已合并并适配 happyrelay
+M,前端控制台,frontend/src/Rules.tsx,frontend/src/Rules.tsx,12,3,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,规则列表展示本机映射端口及 TLS SNI，编辑 JSON 时支持清除 TLS,保留 TLS SNI 展示及清除逻辑，列表使用规则监听端口
+M,前端控制台,frontend/src/api.ts,frontend/src/api.ts,2,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,前端类型增加 local_listen_port 和 tls,仅接入 TLS 字段
+M,前端控制台,frontend/src/i18n_en.ts,frontend/src/i18n_en.ts,16,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,增加 TLS、NAT 和节点部署安全提示翻译,保留本机端口示例、出口公网地址与 TLS 翻译
+M,前端控制台,frontend/src/ruleConfig.ts,frontend/src/ruleConfig.ts,15,1,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,解析规则 tls 数组并提供设备组 TLS 策略读取函数,已合并并适配 happyrelay
+M,测试,frontend/tests/legacy_suite.py,frontend/tests/legacy_suite.py,11,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,调整旧版控制台回归断言以适配新部署流程,适配到 frontend/tests/tls_nat.test.mjs 和 scripts/tests/relay_e2e.py，排除安装安全场景
+M,测试,frontend/tests/manual_parity_e2e.mjs,frontend/tests/manual_parity_e2e.mjs,389,1,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,补充 HTTPS、自签 CA、TLS 入站和 NAT UI 场景,适配到 frontend/tests/tls_nat.test.mjs 和 scripts/tests/relay_e2e.py，排除安装安全场景
+M,安装、发布与容器,install.sh,install.sh,43,42,78e41ab,happyrelay 已修改,逐段合并，禁止整文件覆盖,无域名时默认自动配置 IP HTTPS，改进 ip-auto、IP 自签和非交互安装流程,按要求排除 HTTPS 安装和指纹增强
+M,主控模型与配置,internal/master/model/config_device_group.go,internal/master/model/config_device_group.go,9,5,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,设备组配置增加 tls_inbound_policy，控制关闭、允许或强制 TLS 入站,已合并并适配 happyrelay
+M,主控模型与配置,internal/master/model/config_forward.go,internal/master/model/config_forward.go,193,11,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,解析和校验规则 tls 数组，支持 SNI、ALPN、自定义 cert/key、通配符和显式清空,已合并并适配 happyrelay
+M,主控服务与计划,internal/master/service/control_lifecycle.go,internal/master/service/control_lifecycle.go,1,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,路由节点快照结构传递 public_addr,已合并并适配 happyrelay
+M,主控服务与计划,internal/master/service/device_group_service.go,internal/master/service/device_group_service.go,11,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,校验单个端口和区间，拒绝入口映射语法
+M,主控服务与计划,internal/master/service/forward_batch_service.go,internal/master/service/forward_batch_service.go,62,12,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,批量创建、批量编辑和迁移规则复用 TLS 策略及 NAT/SNI 冲突检查,按本机端口检查冲突，保留 TLS 策略和 SNI 校验
+M,主控服务与计划,internal/master/service/forward_rule_service.go,internal/master/service/forward_rule_service.go,150,22,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,增加 TLS 策略校验、同端口不同 SNI 复用、SNI 冲突和 Proxy Protocol 一致性检查，诊断输出 NAT/TLS 信息,保留 TLS 校验及诊断，列表和搜索只返回规则监听端口
+M,主控服务与计划,internal/master/service/node_manager.go,internal/master/service/node_manager.go,3,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,节点鉴权接收并清洗 public_addr，状态和路由快照保存 NAT 公网隧道地址,仅出口设备组接收公网隧道地址
+M,主控服务与计划,internal/master/service/outbound_policy.go,internal/master/service/outbound_policy.go,35,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,出口拨号地址优先使用节点 public_addr，支持每个 NAT 节点不同公网端口,已合并并适配 happyrelay
+M,主控服务与计划,internal/master/service/plan_compile.go,internal/master/service/plan_compile.go,24,1,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,将公网监听端口编译为节点本机端口，填充 public_port 和 tls_inbound，TLS 规则强制 TCP,直接下发 listen_port，保留 TLS 入站与出口实例选址
+M,主控服务与计划,internal/master/service/plan_snapshot.go,internal/master/service/plan_snapshot.go,10,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,计划快照按设备组 TLS 策略暂停或报错不符合规则,已合并并适配 happyrelay
+M,主控服务与计划,internal/master/service/port_allocator.go,internal/master/service/port_allocator.go,174,3,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,port_range 支持 公网端口->本机端口 的单值和等长区间映射，并提供本机端口解析和冲突检测,仅校验和分配本机端口，排除入口 NAT 转换
+M,主控服务与计划,internal/master/service/telemetry_service.go,internal/master/service/telemetry_service.go,38,8,78e41ab,happyrelay 已修改,逐段合并，禁止整文件覆盖,system info 暴露发布公钥和自签 CA 的 SHA-256 指纹，供安装命令 pinning,按要求排除 HTTPS 安装和指纹增强
+M,测试,internal/master/service/telemetry_service_test.go,internal/master/service/telemetry_service_test.go,50,0,78e41ab,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,验证 system info 指纹字段和 TLS 开关,按要求排除 HTTPS 安装和指纹增强
+A,测试,internal/master/service/tls_inbound_and_nat_test.go,internal/master/service/tls_inbound_and_nat_test.go,316,0,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,验证本机端口、拒绝入口映射、TLS 入站和出口 NAT
+M,主控服务与计划,internal/master/service/tunnel_security.go,internal/master/service/tunnel_security.go,1,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,隧道策略路由节点携带 public_addr,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/agent.go,internal/node/agent/agent.go,1,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,NodeConfig 增加 PublicAddr,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/control_session.go,internal/node/agent/control_session.go,1,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,节点鉴权上报 public_addr,仅出口节点上报公网隧道地址
+M,节点代理,internal/node/agent/port_manager.go,internal/node/agent/port_manager.go,15,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,运行规则管理 TLS listener lease 的启用、停用和释放,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/route_validation.go,internal/node/agent/route_validation.go,14,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,规范化 TLS SNI，并将 TLS 入站规则统一为 TCP,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/rule_control.go,internal/node/agent/rule_control.go,8,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,规则计划复制 TLS 配置，避免 ALPN 切片共享导致热更新污染,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/rule_coordinator.go,internal/node/agent/rule_coordinator.go,22,3,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/rule_reconcile.go,internal/node/agent/rule_reconcile.go,24,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,将同端口不同 SNI 视为可并存租约，阻止普通 TCP 或重复 SNI 冲突,已合并并适配 happyrelay
+M,节点代理,internal/node/agent/rule_runtime.go,internal/node/agent/rule_runtime.go,49,0,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,TLS 规则建立 TCP StreamEngine 和共享 TLS mux，转发解密后的明文流量,保留 TLS 共享监听和 SNI 日志，排除入口 NAT 日志
+A,测试,internal/node/agent/tls_inbound_sync_test.go,internal/node/agent/tls_inbound_sync_test.go,134,0,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,上游 v1.1.0 文件变化，详见 Git diff 和本文件的分类,已合并并适配 happyrelay
+M,转发器运行时,pkg/forwarder/listeners.go,pkg/forwarder/listeners.go,29,4,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,ListenerManager 增加 TLS mux 资源、租约、引用计数和普通 TCP 冲突保护,已合并并适配 happyrelay
+A,转发器运行时,pkg/forwarder/tls_inbound.go,pkg/forwarder/tls_inbound.go,549,0,f9016a8,本地缺失或已裁剪,仅按功能需要移植，先确认 happyrelay 是否保留该能力,新增共享 TCP 端口 TLS 终止与 SNI、通配符、ALPN 路由，支持动态自签证书、自定义证书、热加载和入站 PROXY Protocol,已合并并适配 happyrelay
+A,测试,pkg/forwarder/tls_inbound_test.go,pkg/forwarder/tls_inbound_test.go,317,0,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,覆盖共享端口、多 SNI、通配符、ALPN、自定义证书、热删除和 PROXY Protocol,已合并并适配 happyrelay
+M,控制协议,pkg/protocol/message.go,pkg/protocol/message.go,20,9,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,控制消息增加 public_addr、RuleItem 的 public_port 和 tls_inbound 字段,保留出口 public_addr 和入口 tls_inbound，排除 public_port
+M,控制协议,pkg/protocol/plan.go,pkg/protocol/plan.go,11,1,f9016a8,仍等同 v1.0.9,可优先移植上游增量，随后做本地命名和业务适配,计划存储校验增加 TLS 条目、SNI、ALPN、证书和私钥大小上限,已合并并适配 happyrelay
+M,安装、发布与容器,public/download/hyperrelay-install.sh,public/download/happyrelay-install.sh,120,17,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,在线节点安装增加 CA 信任、公钥 pin、严格 TLS 和远程更新配置,由 happyrelay 统一安装器和离线入口处理公网地址参数，不移植指纹校验
+M,安装、发布与容器,public/download/nyanpass-install.sh,public/download/nyanpass-install.sh,174,15,f9016a8,本地缺失或已裁剪,仅按功能需要移植，先确认 happyrelay 是否保留该能力,同步 Nyanpass 安装器的 CA、公钥 pin 和远程更新逻辑,由 happyrelay 统一安装器和离线入口处理公网地址参数，不移植指纹校验
+M,安装、发布与容器,scripts/release/cert.sh,scripts/release/cert.sh,65,23,78e41ab,happyrelay 已修改,逐段合并，禁止整文件覆盖,增加直接 TLS、自签 CA、证书状态和节点严格信任提示,按要求排除 HTTPS 安装和指纹增强
+M,安装、发布与容器,scripts/release/docker-entrypoint.sh,scripts/release/docker-entrypoint.sh,111,5,78e41ab,本地缺失或已裁剪,仅按功能需要移植，先确认 happyrelay 是否保留该能力,Docker 首次启动自动生成持久化 IP 自签 HTTPS，并发布 master-ca.crt,按要求排除 HTTPS 安装和指纹增强
+M,安装、发布与容器,scripts/release/offline.sh,scripts/release/offline.sh,96,9,f9016a8,happyrelay 已修改,逐段合并，禁止整文件覆盖,离线安装增加发布公钥 SHA-256 pin、CA 导入和远程更新 systemd 环境,由 happyrelay 统一安装器和离线入口处理公网地址参数，不移植指纹校验
+A,测试,scripts/tests/full_system_suite/multinode_and_proxy_ota_e2e.py,scripts/tests/full_system_suite/multinode_and_proxy_ota_e2e.py,914,0,9e89d66,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,新增多节点、反代 HTTPS、OTA 和 5 命名空间回归 E2E,适配到 scripts/tests/relay_e2e.py，使用本机端口映射和临时进程
+A,测试,scripts/tests/full_system_suite/tls_inbound_and_nat_e2e.py,scripts/tests/full_system_suite/tls_inbound_and_nat_e2e.py,524,0,f9016a8,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,新增真实 Linux 网络命名空间、iptables NAT、TLS SNI 和 NAT 出口故障转移 E2E,本地模拟网关，入口只填本机端口，验证 TLS 和出口公网地址切换
+M,测试,scripts/tests/release_installer_e2e.py,scripts/tests/release_installer_e2e.py,97,18,78e41ab,本地缺失或已裁剪,可选接入，优先保留核心代码验证，文档和测试按需要补回,安装回归增加 remote_update=true 断言和严格自签 TLS 验证,用 scripts/tests/node_installer_test.sh 模拟安装，排除安装安全场景

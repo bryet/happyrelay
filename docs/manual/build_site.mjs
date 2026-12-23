@@ -611,7 +611,7 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         footerRight: "按 <kbd>Ctrl K</kbd> 随时检索全站内容",
         tocTitle: "本页目录",
         searchDialogAria: "全站搜索",
-        searchPlaceholder: "输入关键字，如 连接端口、--allow-targets、访问模式、TG 推送…",
+        searchPlaceholder: "输入关键字，如 NAT、TLS 入站、--public-addr、备份恢复…",
         searchEmpty: "输入 1 个以上关键词开始全文检索（支持使用手册所有章节及字段）。",
         lightboxCloseAria: "关闭大图",
       };

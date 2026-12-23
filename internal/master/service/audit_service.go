@@ -114,6 +114,10 @@ func sanitizeAuditValue(v interface{}) interface{} {
 
 // SanitizeAuditPayload 脱敏并截断请求体 JSON 摘要，防止明文密钥落盘审计表
 func SanitizeAuditPayload(raw []byte) string {
+	// PEM can also be inside a JSON string or a truncated batch request.
+	if strings.Contains(string(raw), "PRIVATE KEY-----") {
+		return "[REDACTED]"
+	}
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" {
 		return ""

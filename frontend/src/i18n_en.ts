@@ -431,10 +431,6 @@ export const ZH_TO_EN: Record<string, string> = {
   '连接地址': 'Endpoint',
   '复制连接地址': 'Copy Endpoint',
   '监听端口': 'Listen Port',
-  '连接端口': 'Connection Port',
-  '留空保持原连接方式': 'Leave blank to retain the existing connection',
-  '选填；入口连接此端口，出口继续共用原隧道监听端口。': 'Optional: ingress connects to this port; egress keeps its shared tunnel listener.',
-  '连接端口须为 1 至 65535 的整数': 'The connection port must be an integer from 1 to 65535',
   '出口连接地址': 'Egress Connection Address',
   '在节点管理中配置': 'Configure in Node Management',
   '暂无可用入口，请联系管理员添加节点。': 'No ingress Node is available. Ask an administrator to add one.',
@@ -815,6 +811,20 @@ export const ZH_TO_EN: Record<string, string> = {
   '设备组 ID，多个用逗号分隔': 'Device Group IDs (comma-separated)',
   '（已启用）': ' (Enabled)',
   '。拒绝': '. Rejected',
+  '本机隧道端口': 'Local tunnel port',
+  '此实例的公网隧道地址': 'Public tunnel address for this instance',
+  '选填。仅填 :端口 时沿用节点探测地址。': 'Optional. Use :port to keep the detected node address.',
+  'TLS 入站策略': 'TLS Inbound Policy',
+  '关闭 TLS 入站': 'Disable TLS Inbound',
+  '允许 TLS 入站（支持同端口 SNI 复用）': 'Allow TLS Inbound (Shared-Port SNI Mux)',
+  '强制仅允许 TLS 入站': 'Require TLS Inbound Only',
+  '启用 TLS 入站卸载（SNI 分流）': 'Enable TLS Inbound Offload (SNI Routing)',
+  'TLS SNI 域名': 'TLS SNI Hostname(s)',
+  '如 example.com（多个用逗号分隔，留空兜底）': 'e.g. example.com (comma-separated, blank for fallback)',
+  'ALPN 协议（可选）': 'ALPN Protocols (Optional)',
+  '如 http/1.1 或 h2': 'e.g. http/1.1 or h2',
+  '入口将自动按 SNI 动态签发自签证书完成 TLS 卸载（仅作用于 TCP，不同 SNI 可共享端口）；如需自定义证书请在「更多操作 → 编辑配置 JSON」中配置。': 'Ingress dynamically signs per-SNI certs to terminate TLS (TCP only; distinct SNIs can share one port). Configure custom cert/key via More -> Edit JSON.',
+  '如 10443,12000-12999': 'e.g. 10443,12000-12999',
 }
 
 function sub(phrase: string): string {
@@ -911,6 +921,7 @@ export function translateZhToEn(raw: string): string {
     [' / 不限', ' / Unlimited'],
     ['台在线', ' online'],
     [' · 已选 ', ' · Selected '],
+    [' · TLS 入站 (', ' · TLS Inbound ('],
     [' 项', ''],
   ] as const) {
     if (partial.includes(zh)) partial = partial.replaceAll(zh, en)

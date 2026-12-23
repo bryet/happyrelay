@@ -166,30 +166,20 @@ func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.U
 			}
 		}
 
-		listenPort := rule.ListenPort
-		if listenPort <= 0 || !IsPortAllowed(listenPort, intervals) {
-			listenPort = AllocatePort(req.DeviceGroupIn, inDG.PortRange)
+		// Use the single-rule transaction for allocation, shared SNI checks and quota.
+		// Preserve the legacy automatic fallback for occupied plain ports.
+		port := rule.ListenPort
+		if !IsPortAllowed(port, intervals) {
+			port = 0
 		}
-		if listenPort <= 0 {
-			continue
+		save := ForwardRuleSaveRequest{Name: rule.Name, ListenPort: port, DeviceGroupIn: req.DeviceGroupIn,
+			DeviceGroupOut: &rule.DeviceGroupOut, Config: rule.Config}
+		_, err = s.CreateRule(ctx, user, folderID, save)
+		if port != 0 && errors.Is(err, ErrPortInUse) && len(rule.GetParsedConfig().TLS) == 0 {
+			save.ListenPort = 0
+			_, err = s.CreateRule(ctx, user, folderID, save)
 		}
-
-		if forwardPortInUse(ctx, req.DeviceGroupIn, listenPort) {
-			listenPort = AllocatePort(req.DeviceGroupIn, inDG.PortRange)
-			if listenPort <= 0 {
-				continue
-			}
-		}
-
-		if account.MaxRules > 0 && (currentRuleCount+int64(createdCount)) >= account.MaxRules {
-			rejectedCount++
-			continue
-		}
-
-		rule.UID = ownerUID
-		rule.ListenPort = listenPort
-		rule.DeviceGroupIn = req.DeviceGroupIn
-		if err := saveAndPushForwardRule(ctx, &rule, folderID); err != nil {
+		if err != nil {
 			rejectedCount++
 			continue
 		}
@@ -263,7 +253,7 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 	}
 	prepared := make([]preparedUpdate, 0, len(items))
 	var routeIDs []uint
-	changedEntrances := make(map[uint]bool)
+	checkListeners := make(map[uint]bool)
 
 	for _, item := range items {
 		if len(item.IDs) == 0 {
@@ -286,7 +276,7 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 			routeIDs = append(routeIDs, item.IDs...)
 			if item.Column == "device_group_in" {
 				for _, id := range item.IDs {
-					changedEntrances[id] = true
+					checkListeners[id] = true
 				}
 			}
 		case "config_patch":
@@ -300,15 +290,24 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 			if !ok {
 				return errors.New("批量修改未提交: invalid config value")
 			}
-			if _, err := DecodeForwardConfig(text, 0); err != nil {
+			input, err := DecodeForwardConfig(text, 0)
+			if err != nil {
 				return errors.New("批量修改未提交: " + err.Error())
 			}
-			if err := ValidateForwardTargets(model.ParseForwardRuleConfig(text)); err != nil {
+			cfg := forwardConfigFromMap(input)
+
+			if err := ValidateForwardTargets(cfg); err != nil {
 				return errors.New("批量修改未提交: " + err.Error())
 			}
-			value = text
+			value = cfg.ToJSON()
 		default:
 			return errors.New("批量修改未提交: unsupported batch column")
+		}
+		if item.Column == "config" || item.Column == "config_patch" {
+			routeIDs = append(routeIDs, item.IDs...)
+			for _, id := range item.IDs {
+				checkListeners[id] = true
+			}
 		}
 		prepared = append(prepared, preparedUpdate{IDs: item.IDs, Column: item.Column, Value: value})
 	}
@@ -327,7 +326,7 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 		}
 		if len(routeIDs) > 0 {
 			var rules []model.ForwardRule
-			q := tx.Select("id", "uid", "listen_port", "device_group_in", "device_group_out").Where("id IN ?", routeIDs)
+			q := tx.Select("id", "uid", "listen_port", "device_group_in", "device_group_out", "config").Where("id IN ?", routeIDs)
 			q = q.Where("uid = ?", ownerUID)
 			if err := q.Find(&rules).Error; err != nil {
 				return err
@@ -336,7 +335,7 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 				if err := validateForwardDeviceGroups(tx, user, rule.UID, rule.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
 					return fmt.Errorf("规则 #%d: %w", rule.ID, err)
 				}
-				if changedEntrances[rule.ID] {
+				if checkListeners[rule.ID] {
 					if err := validateMovedForwardPort(tx, rule); err != nil {
 						return err
 					}
@@ -401,23 +400,24 @@ func mergeForwardRuleTuning(tx, selected *gorm.DB, patch map[string]interface{})
 			return err
 		}
 	}
+	// Validate the final state after all sibling patches in this transaction.
 	return nil
 }
 
 func validateMovedForwardPort(tx *gorm.DB, rule model.ForwardRule) error {
 	var group model.DeviceGroup
-	if err := tx.Select("port_range").First(&group, rule.DeviceGroupIn).Error; err != nil {
+	if err := tx.Select("id, port_range, config").First(&group, rule.DeviceGroupIn).Error; err != nil {
+		return err
+	}
+	ruleCfg := rule.GetParsedConfig()
+	if err := validateRuleTLSInboundPolicy(group, ruleCfg); err != nil {
 		return err
 	}
 	if rule.ListenPort < 1 || rule.ListenPort > 65535 || !IsPortAllowed(rule.ListenPort, ParsePortRanges(group.PortRange)) {
 		return fmt.Errorf("规则 #%d 的监听端口 %d 不在新入口允许范围内", rule.ID, rule.ListenPort)
 	}
-	var conflicts int64
-	if err := tx.Model(&model.ForwardRule{}).Where("device_group_in = ? AND listen_port = ? AND id != ?", rule.DeviceGroupIn, rule.ListenPort, rule.ID).Count(&conflicts).Error; err != nil {
-		return err
-	}
-	if conflicts > 0 {
-		return fmt.Errorf("规则 #%d 的监听端口 %d 在新入口已被占用", rule.ID, rule.ListenPort)
+	if err := checkPortAndSNIConflictTx(tx, group, rule.ID, rule.ListenPort, ruleCfg); err != nil {
+		return fmt.Errorf("规则 #%d: %w", rule.ID, err)
 	}
 	return nil
 }
@@ -433,7 +433,8 @@ func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.U
 	}
 
 	db := model.DB.WithContext(ctx)
-	if _, err := loadForwardDeviceGroup(db, user, ownerUID, req.DeviceGroupIn, "入口"); err != nil {
+	inDG, err := loadForwardDeviceGroup(db, user, ownerUID, req.DeviceGroupIn, "入口")
+	if err != nil {
 		return 0, 0, err
 	}
 
@@ -486,12 +487,13 @@ func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.U
 			continue
 		}
 
-		var rule model.ForwardRule
-		err := model.DB.WithContext(ctx).Where("device_group_in = ? AND listen_port = ? AND uid = ?", req.DeviceGroupIn, matchedPort, ownerUID).First(&rule).Error
-		if err != nil {
+		// A port-only edit cannot identify one of several SNI siblings.
+		var matches []model.ForwardRule
+		if err := db.Where("device_group_in = ? AND listen_port = ? AND uid = ?", req.DeviceGroupIn, matchedPort, ownerUID).Limit(2).Find(&matches).Error; err != nil || len(matches) != 1 {
+			rejectedCount++
 			continue
 		}
-
+		rule := matches[0]
 		oldRule := rule
 		ruleCfg := rule.GetParsedConfig()
 
@@ -507,8 +509,12 @@ func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.U
 			ruleCfg.Targets = newTargets
 		}
 
+		commonSettings := req.Config
 		if req.JsonSettings != "" {
-			jsMap, err := DecodeForwardConfig(req.JsonSettings, 0)
+			commonSettings = req.JsonSettings
+		}
+		if commonSettings != "" {
+			jsMap, err := DecodeForwardConfig(commonSettings, 0)
 			if err != nil {
 				rejectedCount++
 				continue
@@ -523,9 +529,17 @@ func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.U
 			rejectedCount++
 			continue
 		}
-
+		if err := validateRuleTLSInboundPolicy(inDG, ruleCfg); err != nil {
+			rejectedCount++
+			continue
+		}
 		rule.Config = ruleCfg.ToJSON()
-		if err := model.DB.WithContext(ctx).Save(&rule).Error; err == nil {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := checkPortAndSNIConflictTx(tx, inDG, rule.ID, rule.ListenPort, ruleCfg); err != nil {
+				return err
+			}
+			return tx.Save(&rule).Error
+		}); err == nil {
 			updatedCount++
 			GlobalNodeManager.PushRulesForForwardRule(&oldRule)
 			GlobalNodeManager.PushRulesForForwardRule(&rule)

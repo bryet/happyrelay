@@ -38,6 +38,7 @@ export type RuleChange = {
   protocol?: string
   dest?: string[]
   paused?: boolean
+  tls?: unknown
   config?: Record<string, unknown>
 }
 

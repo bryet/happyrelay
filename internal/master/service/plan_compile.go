@@ -5,8 +5,6 @@ import (
 	"errors"
 	"happyrelay/internal/master/model"
 	"happyrelay/pkg/protocol"
-	"net"
-	"strconv"
 	"time"
 )
 
@@ -141,6 +139,9 @@ func compileRulePlanForNodes(input *planSnapshot, dgID uint, selfKey string, nod
 		targetHost := ruleCfg.TargetHost
 		targetPort := ruleCfg.TargetPort
 		protocolType := ruleCfg.Protocol
+		if len(ruleCfg.TLS) > 0 {
+			protocolType = "tcp"
+		}
 		targets := ruleCfg.Targets
 		destPolicy := ruleCfg.DestPolicy
 		acceptProxy := ruleCfg.AcceptProxyProtocol
@@ -238,20 +239,17 @@ func compileRulePlanForNodes(input *planSnapshot, dgID uint, selfKey string, nod
 		if ruleCfg.TunnelType != "" {
 			tunnelType = ruleCfg.TunnelType
 		}
-		// Only the ingress connection endpoint changes for a public NAT mapping.
-		// Egress keeps its original shared tunnel listener.
-		publicPort := ruleCfg.TunnelPublicPort
-		if publicPort > 0 && publicPort <= 65535 && r.DeviceGroupOut > 0 {
-			withPort := func(address string) string {
-				host, _, err := net.SplitHostPort(address)
-				if err != nil {
-					return address
-				}
-				return net.JoinHostPort(host, strconv.Itoa(publicPort))
-			}
-			tunnelAddr = withPort(tunnelAddr)
-			for i := range tunnelBackends {
-				tunnelBackends[i].Addr = withPort(tunnelBackends[i].Addr)
+
+		var tlsInbound []protocol.TLSInboundConfig
+		if len(ruleCfg.TLS) > 0 {
+			tlsInbound = make([]protocol.TLSInboundConfig, 0, len(ruleCfg.TLS))
+			for _, t := range ruleCfg.TLS {
+				tlsInbound = append(tlsInbound, protocol.TLSInboundConfig{
+					SNI:  model.NormalizeTLSInboundSNI(t.SNI),
+					ALPN: append([]string(nil), t.ALPN...),
+					Cert: t.Cert,
+					Key:  t.Key,
+				})
 			}
 		}
 
@@ -262,6 +260,7 @@ func compileRulePlanForNodes(input *planSnapshot, dgID uint, selfKey string, nod
 			UserLimits:          limits,
 			Name:                r.Name,
 			ListenPort:          r.ListenPort,
+			TLSInbound:          tlsInbound,
 			TargetHost:          targetHost,
 			TargetPort:          targetPort,
 			Targets:             targets,
