@@ -57,7 +57,7 @@ cp -a docs/manual/site/. public/docs/
 
 ## 发布
 
-[GitHub 工作流](.github/workflows/release.yml) 构建 Linux amd64/arm64 主控、节点、维护工具、控制台和使用手册。Release 只附带主控包和节点包。每个包都包含完整目录结构，可直接解压到 `/opt`，主控包的 `/download/` 中含两个节点包和在线安装脚本。安装默认仓库为 `bryet/happyrelay`。
+[GitHub 工作流](.github/workflows/release.yml) 为 Linux amd64 和 arm64 构建主控与节点，并将控制台和使用手册打入主控包。Release 只附带主控包和节点包。每个包都包含完整目录结构，可直接解压到 `/opt`，主控包的 `/download/` 中含两个节点包和在线安装脚本。安装默认仓库为 `bryet/happyrelay`。
 
 源码仓库不保存依赖缓存、编译产物、历史测试脚本或原始实验数据。`frontend/dist`、`docs/manual/site` 等目录由构建生成。
 

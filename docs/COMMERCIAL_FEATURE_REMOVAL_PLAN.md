@@ -5012,7 +5012,7 @@ Rust benchmark 脚本、报告和 README 清理，Rust 源码及 Cargo 构建文
 | 流量处理 | 设备倍率、套餐额度和计费状态参与用量处理 | 删除商业计费及其额度停用路径，保留收据去重、重试、原始字节统计和节点计量。规则、设备组的技术资源限制仍可直接生效 | `internal/master/service/traffic_apply.go`、`traffic_inbox.go`、`traffic_aggregator.go`、`traffic_admission.go`、`internal/node/agent/traffic_journal.go` |
 | 节点路由 | 节点组数据含链式出口和备用出口配置，计划编译包含跳板及备用出口分支 | 删除链式出口与备用出口字段和路由分支。只按规则选定出口编译路由。选定出口不可用时规则失败或暂停，多实例加权选路保留 | `internal/master/model/models.go`、`internal/master/service/plan_compile.go`、`internal/master/service/plan_snapshot.go`、`internal/master/service/outbound_policy.go`、`internal/node/agent/weighted_tunnel.go` |
 | 节点管理界面 | 初始化默认创建入口、出口和单端隧道三条节点记录，页面含备用节点、组访问和文件夹操作 | 初始化默认节点改为入口和出口两条记录，默认单端隧道节点移除。单端隧道独立页面和功能保留。管理页类型限于隧道入口和隧道出口，移除备用节点和部分表单字段。规则保留公网连接端口覆盖与回环目标支持 | `internal/master/model/bootstrap.go`、`frontend/src/NodePages.tsx`、`frontend/src/NodeTypes.ts`、`frontend/src/DeviceRouteFields.tsx`、`frontend/src/RuleEditor.tsx`、`frontend/src/ruleConfig.ts`、`internal/master/service/forward_rule_service.go` |
-| 数据库 | Go 模块包含 MySQL 驱动，数据库入口接受 MySQL 和 SQLite | 只支持 SQLite，DSN 解析集中在 `pkg/storage`，维护工具使用同一规则。拒绝其他数据库连接串 | `go.mod`、`go.sum`、`internal/master/model/db.go`、`pkg/storage/sqlite.go`、`install.sh` |
+| 数据库 | Go 模块包含 MySQL 驱动，数据库入口接受 MySQL 和 SQLite | 只支持 SQLite，主控配置检查和数据库初始化共用 `pkg/storage` 中的 DSN 解析逻辑。拒绝其他数据库连接串 | `go.mod`、`go.sum`、`internal/master/model/db.go`、`pkg/storage/sqlite.go`、`install.sh` |
 | 项目与节点实现 | 模块、服务、环境变量、目录和协议标识使用 HyperRelay 名称，仓库包含 `node-rs` Rust 节点实现 | 命名统一为 happyrelay。当前节点发布由 Go 的 `cmd/node` 构建，Rust 节点源码及 Cargo 清单已移除 | `go.mod`、`cmd/node/main.go`、`internal/node/agent/`、`pkg/protocol/`、`node-rs/` |
 | 发布与安装 | 部署材料包含旧平铺布局、Docker 资源和多套安装配置下载资源 | GitHub Release 发布主控和节点压缩包。主控包自带在线安装脚本和两个架构的节点压缩包，解压后目录可直接落在 `/opt`。主控 `/download/` 仅由工作流放入两个节点压缩包和在线安装脚本 | `.github/workflows/release.yml`、`install.sh`、`public/download/happyrelay-install.sh`、`scripts/release/happyrelay.sh`、`scripts/release/start-master.sh`、`scripts/release/start-node.sh` |
 
@@ -5078,8 +5078,6 @@ API：
 
 happyrelay 新增的关键实现：
 
-- `cmd/maintenance/main.go` 增加商业数据离线迁移和账号本机维护入口。
-- `internal/master/migration/commercial.go`、`internal/master/model/technical_acl.go`、`internal/master/router/retired.go` 分别负责显式商业数据处理、直接 UID ACL 校验和退役 API 响应。
 - `pkg/apppath/paths.go`、`pkg/storage/sqlite.go` 集中目录与 SQLite 路径处理。
 - `frontend/src/NodeDeployment.ts`、`frontend/src/NodeTypes.ts` 承载节点在线安装命令和管理页节点类型集合。
 - `public/download/happyrelay-install.sh`、`scripts/release/happyrelay.sh`、`happyrelay-master.service`、`happyrelay-node.service`、`node.env`、`start-master.sh`、`start-node.sh` 支持当前安装和服务布局。
@@ -5110,3 +5108,10 @@ HyperRelay 中有、happyrelay 当前树中已删除的生产功能文件包括�
 转发规则、批量操作和规则文件夹的控制台服务不再接收目标账号 UID 参数，统一从当前登录会话确定唯一账号。UID 仅用于内部数据关联，不提供跨账号切换入口。
 
 没有为旧商业数据库、多个旧账号或旧 ACL 字段添加迁移和兼容代码。启动保留 GORM 对当前版本表结构的创建流程。历史章节里的 UID ACL、管理员角色迁移与维护工具是改造过程记录，不代表当前实现。
+
+### 32.7 离线维护工具移除
+
+- 已删除 `cmd/maintenance/main.go`、`internal/master/migration/commercial.go`、`internal/master/model/technical_acl.go` 和 `internal/master/router/retired.go`。发布工作流只编译主控和节点两个 Go 程序。
+- `internal/master/service/user_service.go` 只读取当前计量流程写入的 `user_raw_traffic`，移除旧计费统计和离线迁移标记的兼容分支。此改动不修改数据库记录。
+- `pkg/storage/sqlite.go` 继续供主控初始化、磁盘检查和备份使用。主控的账号模型、密码校验和会话管理仍在使用。
+- `pkg/protocol/maintenance.go` 定义网页终端与节点更新消息，主控和节点仍共用该文件。

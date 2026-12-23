@@ -43,7 +43,7 @@ func SQLiteDSN(value string) (string, error) {
 	return value, nil
 }
 
-// SQLiteFilePath resolves backing files for maintenance and disk/backup metadata.
+// SQLiteFilePath resolves the database file for disk usage checks and backups.
 // Memory databases do not have an on-disk file.
 func SQLiteFilePath(value string) (string, bool) {
 	value, err := SQLiteDSN(value)

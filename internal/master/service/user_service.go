@@ -172,42 +172,21 @@ func (s *userService) GetUserStatistic(ctx context.Context, uid uint) (map[strin
 			Select("COALESCE(SUM(traffic_used), 0) AS total, COUNT(*) AS rule_count").Scan(&ruleStats).Error; err != nil {
 			return err
 		}
-		return tx.Where("`key` = ? AND type IN ? AND time IN ?", strconv.FormatUint(uint64(uid), 10),
-			[]string{userRawTrafficStatistic, "user_raw_unavailable", "user_traffic"}, []int64{today.Unix(), yesterday.Unix()}).Find(&rows).Error
+		return tx.Where("type = ? AND `key` = ? AND time IN ?", userRawTrafficStatistic,
+			strconv.FormatUint(uint64(uid), 10), []int64{today.Unix(), yesterday.Unix()}).Find(&rows).Error
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	raw := make(map[int64]int64)
-	billed := make(map[int64]bool)
-	unavailable := make(map[int64]bool)
+	daily := make(map[int64]int64, len(rows))
 	for _, row := range rows {
-		if row.Type == userRawTrafficStatistic {
-			raw[row.Time] = int64(row.Number)
-		} else if row.Type == "user_raw_unavailable" {
-			unavailable[row.Time] = true
-		} else {
-			billed[row.Time] = true
-		}
-	}
-	daily := func(day time.Time) interface{} {
-		unix := day.Unix()
-		if unavailable[unix] {
-			return nil
-		}
-		if n, ok := raw[unix]; ok {
-			return n
-		}
-		if billed[unix] {
-			return nil // 历史计费记录无法还原原始字节
-		}
-		return int64(0)
+		daily[row.Time] = row.Number
 	}
 	return map[string]interface{}{
-		"traffic_today":     daily(today),
+		"traffic_today":     daily[today.Unix()],
 		"forwarded_bytes":   ruleStats.Total,
-		"traffic_yesterday": daily(yesterday),
+		"traffic_yesterday": daily[yesterday.Unix()],
 		"traffic_in":        nil,
 		"traffic_out":       nil,
 		"rule_count":        ruleStats.RuleCount,
