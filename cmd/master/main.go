@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"happyrelay/internal/master/config"
@@ -23,7 +22,8 @@ import (
 func main() {
 	configPath := flag.String("config", apppath.MasterConfigFile(), "Path to config.yml")
 	versionFlag := flag.Bool("version", false, "Print version")
-	adminPassFlag := flag.String("admin-pass", "", "Set or reset admin password")
+	panelPassFlag := flag.String("panel-pass", "", "Set or reset panel account password")
+	bootstrapOnly := flag.Bool("bootstrap-only", false, "Initialize the database and panel account, then exit")
 	flag.Parse()
 
 	version := "20261022-open"
@@ -60,10 +60,10 @@ func main() {
 	if err := model.AutoMigrate(db); err != nil {
 		logrus.Fatalf("数据库迁移失败: %v", err)
 	}
-	if err := model.BootstrapDefaultData(db, *adminPassFlag); err != nil {
-		logrus.Fatalf("初始化管理员失败: %v", err)
+	if err := model.BootstrapDefaultData(db, *panelPassFlag); err != nil {
+		logrus.Fatalf("初始化面板账号失败: %v", err)
 	}
-	if os.Getenv("MIGRATE") == "1" {
+	if *bootstrapOnly {
 		return
 	}
 

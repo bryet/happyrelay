@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Eye, EyeOff, LogOut, Menu, Radio, UserRound, Waypoints } from 'lucide-react'
 import { account, authenticate, errorText, logout, rememberPassword, SessionExpired, TOTPRequiredError, type Account } from './api'
 import { LocaleButton, LocaleProvider, useI18n } from './i18n'
-import { adminRoutes, pageFor, userRoutes } from './routes'
+import { pageFor, userRoutes } from './routes'
 import { ThemeButton, useSiteBackground, useSiteStyle, type UiStyle } from './theme'
-import { Register } from './UserPages'
 import { jsonObject, useResource, type Row } from './PageParts'
 
 const sessionKey = 'happyrelay.console.session'
+
+function storedSession() {
+  return localStorage.getItem(sessionKey) ?? ''
+}
 
 function Brand() {
   return <span className="brand"><span className="brand-mark"><Waypoints size={22} /></span>happyrelay</span>
@@ -65,7 +68,7 @@ function AccountMenu({ user, path, leaving, onSignOut }: {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }
       }}>
       <span className="avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>
-      <span className="account-details"><strong>{user.username}</strong><small>{user.admin ? t('管理员') : t('用户')}</small></span>
+      <span className="account-details"><strong>{user.username}</strong></span>
       <ChevronDown size={15} aria-hidden="true" />
     </button>
     {open && <div className="account-dropdown" id="account-actions" role="menu" aria-label={t('账户菜单')}
@@ -78,9 +81,8 @@ function AccountMenu({ user, path, leaving, onSignOut }: {
   </div>
 }
 
-function Login({ message, onLogin, register, site, allowRegistration, siteStyle }: {
-  message: string; onLogin: (token: string) => void; register: boolean
-  site: ReturnType<typeof useResource<string>>; allowRegistration: boolean; siteStyle: UiStyle
+function Login({ message, onLogin, siteStyle }: {
+  message: string; onLogin: (token: string) => void; siteStyle: UiStyle
 }) {
   const { t } = useI18n()
   const [visible, setVisible] = useState(false)
@@ -131,8 +133,8 @@ function Login({ message, onLogin, register, site, allowRegistration, siteStyle 
             <div className="diagram-node diagram-node-alt"><ArrowUpRight size={21} /></div>
           </div>
         </section>
-        <section className="login-panel" aria-label={!register ? t('登录控制台') : t('注册账号')}>
-          {register ? <Register onLogin={onLogin} site={site} /> : <div className="login-card">
+        <section className="login-panel" aria-label={t('登录控制台')}>
+          <div className="login-card">
             <h2 id="login-title">{t('登录控制台')}</h2>
             <p className="muted login-description">{t('使用现有 happyrelay 账号登录。')}</p>
             <form className="login-form" method="post" action="#/" autoComplete="on" onSubmit={submit}>
@@ -155,10 +157,7 @@ function Login({ message, onLogin, register, site, allowRegistration, siteStyle 
                 {pending ? t('登录中…') : t('登录')}<ArrowRight size={17} />
               </button>
             </form>
-            <div className="page-actions legacy-login">
-              {allowRegistration && <a className="text-link" href="#/register">{t('注册账号')} <ArrowRight size={15} /></a>}
-            </div>
-          </div>}
+          </div>
         </section>
       </main>
     </div>
@@ -167,7 +166,7 @@ function Login({ message, onLogin, register, site, allowRegistration, siteStyle 
 
 function AppShell() {
   const { locale, t } = useI18n()
-  const [token, setToken] = useState(() => sessionStorage.getItem(sessionKey) ?? '')
+  const [token, setToken] = useState(storedSession)
   const [user, setUser] = useState<Account | null>(null)
   const [message, setMessage] = useState('')
   const [accountError, setAccountError] = useState('')
@@ -188,14 +187,30 @@ function AppShell() {
     return () => window.removeEventListener('hashchange', follow)
   }, [])
 
-  const clearSession = useCallback((message = '') => {
-    sessionStorage.removeItem(sessionKey)
-    setToken('')
+  const switchSession = useCallback((next: string, message = '') => {
+    setToken(next)
     setUser(null)
     setAccountError('')
     setLogoutError('')
     setMessage(message)
   }, [])
+
+  const clearSession = useCallback((message = '') => {
+    // 旧请求的过期响应不能清除其他标签页刚建立的会话。
+    if (storedSession() !== token) return
+    localStorage.removeItem(sessionKey)
+    switchSession('', message)
+  }, [token, switchSession])
+
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage || (event.key !== sessionKey && event.key !== null)) return
+      const next = storedSession()
+      if (next !== token) switchSession(next)
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [token, switchSession])
 
   const site = useResource<string>('/guest/kv/site_info', { token: '', onExpired: clearSession })
   let siteInfo: Row = {}
@@ -207,7 +222,9 @@ function AppShell() {
     if (!token) return
     const request = new AbortController()
     setAccountError('')
-    account(token, request.signal).then(setUser).catch(error => {
+    account(token, request.signal).then(account => {
+      if (!request.signal.aborted) setUser(account)
+    }).catch(error => {
       if (request.signal.aborted) return
       if (error instanceof SessionExpired) clearSession(error.message)
       else setAccountError(errorText(error))
@@ -216,10 +233,9 @@ function AppShell() {
   }, [token, clearSession, accountRetry])
 
   function beginSession(newToken: string) {
-    window.sessionStorage.setItem(sessionKey, newToken)
-    setMessage('')
-    setToken(newToken)
-    if (!location.hash || location.hash === '#/login' || location.hash.startsWith('#/register')) {
+    localStorage.setItem(sessionKey, newToken)
+    switchSession(newToken)
+    if (!location.hash || location.hash === '#/login') {
       window.location.hash = '/'
     }
   }
@@ -238,9 +254,7 @@ function AppShell() {
     }
   }
 
-  const registration = path === "/register"
-  if (!token) return <Login message={message} onLogin={beginSession} register={registration}
-    site={site} allowRegistration={siteInfo.allow_register === true} siteStyle={siteStyle} />
+  if (!token) return <Login message={message} onLogin={beginSession} siteStyle={siteStyle} />
   if (!user) {
     return (
       <div className="session-page">
@@ -260,7 +274,7 @@ function AppShell() {
   }
 
   const context = { token, onExpired: clearSession, refreshSiteInfo: site.refresh }
-  const currentPath = path === '/login' || registration ? '/' : path
+  const currentPath = path === '/login' ? '/' : path
   const page = pageFor(currentPath, context, user, siteInfo, site)
   const nav = (routes: typeof userRoutes) => routes.map(({ route, label, Icon }) => {
     const selected = currentPath === route || route !== '/' && currentPath.startsWith(route + '/')
@@ -276,10 +290,7 @@ function AppShell() {
             onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button></div>
         <nav aria-label={t('控制台')} id="console-nav" className={menuOpen ? 'open' : ''}>
           <div className="nav-section">
-            {nav([...userRoutes, ...(user.admin ? adminRoutes : [])].filter(item => {
-              if (item.route === '/device_group') return !!user.admin || user.allow_device === true || siteInfo.allow_single_tunnel === true
-              return true
-            }))}
+            {nav(userRoutes)}
             <a className="nav-item" href={locale === 'en-US' ? '/docs/en/' : '/docs/'} target="_blank" rel="noopener noreferrer"><BookOpen size={17} />{t('使用手册')}</a>
           </div>
         </nav>

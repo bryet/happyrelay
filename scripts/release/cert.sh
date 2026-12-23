@@ -417,7 +417,7 @@ print_self_signed_node_command() {
     local ip="$1" port="$2" fingerprint
     fingerprint=$(sha256sum "$MASTER_CA" | awk '{print $1}')
     cat << EOF
-  从节点管理复制部署命令，或使用以下命令（替换 TOKEN；隧道出口及单端隧道附加 -o）：
+  从节点管理复制部署命令，或使用以下命令（替换 TOKEN；隧道出口附加 -o）：
   (mkdir -p ${ROOT_DIR} && work_dir=\$(mktemp -d ${ROOT_DIR}/.node-bootstrap.XXXXXXXX) && trap 'rm -rf "\$work_dir"' EXIT && curl --disable --insecure --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --max-redirs 0 --silent --show-error --connect-timeout 10 --max-time 120 'https://${ip}:${port}/download/master-ca.crt' -o "\$work_dir/master-ca.crt" && { printf '%s  %s\n' '${fingerprint}' "\$work_dir/master-ca.crt" | sha256sum --check --status || { printf '%s\n' '主控证书指纹不匹配，安装已停止' >&2; exit 1; }; } && openssl x509 -in "\$work_dir/master-ca.crt" -noout >/dev/null && curl --disable --cacert "\$work_dir/master-ca.crt" --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --max-redirs 0 --silent --show-error --connect-timeout 10 --max-time 120 'https://${ip}:${port}/download/happyrelay-install.sh' -o "\$work_dir/installer.sh" && bash "\$work_dir/installer.sh" --ca-cert "\$work_dir/master-ca.crt" -t 'TOKEN' -u 'https://${ip}:${port}')
 EOF
 }

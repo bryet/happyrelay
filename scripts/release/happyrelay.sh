@@ -151,15 +151,15 @@ cmd_reset_pass() {
     local new_pass="${1:-}"
     if [ -z "$new_pass" ]; then
         if [ -t 0 ]; then
-            read -r -p "请输入新的管理员密码（直接回车则自动生成 18 位随机强密码）: " new_pass || true
+            read -r -p "请输入新的面板账号密码（直接回车则自动生成 18 位随机强密码）: " new_pass || true
         fi
     fi
     if [ -z "$new_pass" ]; then
         new_pass=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 18)
     fi
-    MIGRATE=1 "${BIN_DIR}/master" -config "$CONFIG_FILE" -admin-pass "$new_pass"
+    "${BIN_DIR}/master" -config "$CONFIG_FILE" -panel-pass "$new_pass" -bootstrap-only
     systemctl restart "$SERVICE_NAME"
-    echo -e "${GREEN}管理员密码已重置并重启生效！新密码: ${new_pass}${NC}"
+    echo -e "${GREEN}面板账号密码已重置并重启生效！新密码: ${new_pass}${NC}"
 }
 
 cmd_update() {
@@ -228,7 +228,7 @@ show_menu() {
     echo -e "  ${GREEN}4.${NC} 重启主控服务 (restart)"
     echo -e "  ${GREEN}5.${NC} 查看实时日志 (log)"
     echo -e "  ${GREEN}6.${NC} 一键在线升级 (update)"
-    echo -e "  ${GREEN}7.${NC} 重置管理员密码 (reset-pass)"
+    echo -e "  ${GREEN}7.${NC} 重置面板账号密码 (reset-pass)"
     echo -e "  ${GREEN}8.${NC} 备份 SQLite 数据库 (backup)"
     echo -e "  ${GREEN}9.${NC} HTTPS 证书管理 (cert: 域名/公网IP/自签/续签)"
     echo -e "  ${RED}10.${NC} 卸载 happyrelay 主控 (uninstall)"

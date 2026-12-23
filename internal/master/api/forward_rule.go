@@ -17,9 +17,6 @@ func HandleGetForwardRules(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
-	targetUID := int64(user.ID)
-	// 仅在明确是管理员代管路由 (/admin/user/:id/forward) 时，才切换为 targetUID
-
 	var filters map[string][]string
 	if raw := c.Query("filter"); raw != "" && json.Unmarshal([]byte(raw), &filters) != nil {
 		Fail(c, "筛选条件无效")
@@ -40,7 +37,6 @@ func HandleGetForwardRules(c *gin.Context) {
 	rules, total, err := service.DefaultForwardRuleService.ListRules(
 		c.Request.Context(),
 		user,
-		targetUID,
 		c.Query("folder_id"),
 		c.Query("id"),
 		filters,
@@ -68,10 +64,8 @@ func HandleCreateForwardRule(c *gin.Context) {
 		return
 	}
 
-	targetUID := int64(user.ID)
-
 	folderID, _ := strconv.ParseUint(c.Query("folder_id"), 10, strconv.IntSize)
-	rule, err := service.DefaultForwardRuleService.CreateRule(c.Request.Context(), user, targetUID, uint(folderID), req)
+	rule, err := service.DefaultForwardRuleService.CreateRule(c.Request.Context(), user, uint(folderID), req)
 	if err != nil {
 		Fail(c, err.Error())
 		return
@@ -120,10 +114,8 @@ func HandleDeleteForwardRule(c *gin.Context) {
 	_ = c.ShouldBindJSON(&req)
 
 	idStr := c.Param("rule_id")
-	ownerID, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	if c.FullPath() == "/api/v1/user/forward/:id" {
+	if idStr == "" {
 		idStr = c.Param("id")
-		ownerID = 0
 	}
 	if idStr != "" {
 		if id, err := strconv.Atoi(idStr); err == nil {
@@ -136,7 +128,7 @@ func HandleDeleteForwardRule(c *gin.Context) {
 		return
 	}
 
-	if err := service.DefaultForwardRuleService.DeleteRules(c.Request.Context(), user, ownerID, req.IDs); err != nil {
+	if err := service.DefaultForwardRuleService.DeleteRules(c.Request.Context(), user, req.IDs); err != nil {
 		Fail(c, "规则删除失败: "+err.Error())
 		return
 	}
@@ -167,9 +159,7 @@ func HandleForwardResetTraffic(c *gin.Context) {
 		return
 	}
 
-	targetUID := int64(user.ID)
-
-	if err := service.DefaultForwardRuleService.ResetTraffic(c.Request.Context(), user, targetUID, req.IDs); err != nil {
+	if err := service.DefaultForwardRuleService.ResetTraffic(c.Request.Context(), user, req.IDs); err != nil {
 		Fail(c, "清空流量失败: "+err.Error())
 		return
 	}
@@ -202,7 +192,7 @@ func HandleForwardDiagnose(c *gin.Context) {
 	Success(c, diagnoseData)
 }
 
-// HandleSearchForwardRules 跨用户/全站检索转发规则 (供 /#/admin/users 规则检索模态框调用)
+// HandleSearchForwardRules 检索当前面板账号的转发规则。
 func HandleSearchForwardRules(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
@@ -210,17 +200,7 @@ func HandleSearchForwardRules(c *gin.Context) {
 	var req service.SearchRuleRequest
 	_ = c.ShouldBindJSON(&req)
 
-	targetUID := int64(user.ID)
-	targetUIDStr := c.Param("id")
-	if targetUIDStr != "" && targetUIDStr != "0" {
-		if uid, err := strconv.ParseInt(targetUIDStr, 10, 64); err == nil && uid > 0 {
-			targetUID = uid
-		}
-	} else if !user.Admin {
-		targetUID = int64(user.ID)
-	}
-
-	dtoList, err := service.DefaultForwardRuleService.SearchRules(c.Request.Context(), user, targetUID, req)
+	dtoList, err := service.DefaultForwardRuleService.SearchRules(c.Request.Context(), user, req)
 	if err != nil {
 		FailStatus(c, http.StatusServiceUnavailable, -1, "规则查询暂不可用")
 		return

@@ -26,13 +26,10 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		_ = r.SetTrustedProxies(nil)
 		logrus.Warn("Invalid trusted proxies; using the direct peer address")
 	}
-	r.Use(middleware.SafeAccessLog(nil), middleware.SafeRecovery(nil), middleware.BrowserPolicy(cfg.AllowOrigins), middleware.ConfigBodyLimit(), retiredAPIs())
+	r.Use(middleware.SafeAccessLog(nil), middleware.SafeRecovery(nil), middleware.BrowserPolicy(cfg.AllowOrigins), middleware.ConfigBodyLimit())
 
 	loginSource := middleware.NewAuthRateLimit(30, 15)
 	loginAccount := middleware.NewAuthRateLimit(8, 15)
-	registerSource := middleware.NewAuthRateLimit(12, 8)
-	captchaGenerate := middleware.NewAuthRateLimit(20, 5)
-	captchaCheck := middleware.NewAuthRateLimit(24, 15)
 
 	// 挂载 REST API
 	v1 := r.Group("/api/v1")
@@ -40,43 +37,44 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		// 游客及公开配置
 		v1.GET("/guest/kv/:key", api.HandleGuestKV)
 		v1.POST("/auth/login", loginSource.BySource, api.HandleLogin(loginAccount))
-		v1.POST("/auth/register", registerSource.BySource, api.HandleRegister)
 		v1.POST("/auth/logout", api.HandleLogout)
-		v1.GET("/auth/captcha/get", captchaGenerate.BySource, api.HandleGetCaptcha)
-		v1.POST("/auth/captcha/get", captchaGenerate.BySource, api.HandleGetCaptcha)
-		v1.POST("/auth/captcha/check", captchaCheck.BySource, api.HandleCheckCaptcha)
 
 		// 系统与状态
 		v1.GET("/system/info", api.HandleSystemInfo)
-		v1.GET("/system/info/queue", middleware.AuthRequired(), middleware.AdminRequired(), api.HandleQueueInfo)
+		v1.GET("/system/info/queue", middleware.AuthRequired(), api.HandleQueueInfo)
 		v1.GET("/system/node/status", middleware.AuthRequired(), func(c *gin.Context) {
 			user := c.MustGet(middleware.ContextUserKey).(*model.User)
 			c.Header("Cache-Control", "no-store")
-			c.JSON(http.StatusOK, gin.H{"code": 0, "data": service.GlobalNodeManager.GetStatusList(user)})
+			rows, err := service.GlobalNodeManager.GetStatusList(c.Request.Context(), user)
+			if err != nil {
+				api.FailStatus(c, http.StatusServiceUnavailable, 503, err.Error())
+				return
+			}
+			api.Success(c, rows)
 		})
 
-		// 探针 WebSocket 实时通道 (tz.html 与 tz2.html)
+		// 控制台节点页面的实时状态通道。
 		v1.GET("/system/node/status_ws_pull", middleware.StatusWebSocketAuth(), api.HandleStatusWebSocket(true))
 		v1.GET("/system/node/status_ws", middleware.StatusWebSocketAuth(), api.HandleStatusWebSocket(false))
 
 		// 网页交互式终端 WebSocket 通道 (terminal.html)
-		v1.GET("/system/node/terminal_ws/:sessionId", middleware.WebSocketAuth(service.TerminalWebSocketProtocol), middleware.AdminRequired(), api.HandleNodeTerminalWS)
-		v1.POST("/system/node/terminal", middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware(), api.HandleNodeTerminalSession)
-		v1.POST("/system/node/terminal/:handle", middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware(), api.HandleNodeTerminalSession)
+		v1.GET("/system/node/terminal_ws/:sessionId", middleware.WebSocketAuth(service.TerminalWebSocketProtocol), api.HandleNodeTerminalWS)
+		v1.POST("/system/node/terminal", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleNodeTerminalSession)
+		v1.POST("/system/node/terminal/:handle", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleNodeTerminalSession)
 
-		// 探针看板控制与维护接口 (tz.html 与 tz2.html)
-		v1.PUT("/system/node/weight/:gid/:handle", middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware(), api.HandleSetNodeWeight)
-		v1.POST("/system/node/kick/:handle", middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware(), api.HandleKickNode)
-		v1.POST("/system/node/kick/offline", middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware(), api.HandleKickOfflineNodes)
-		v1.POST("/system/node/update", middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware(), api.HandleUpdateNodeClient)
-		v1.GET("/system/node/update/:id", middleware.AuthRequired(), middleware.AdminRequired(), api.HandleNodeUpdateStatus)
+		// 控制台节点维护接口。
+		v1.PUT("/system/node/weight/:gid/:handle", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleSetNodeWeight)
+		v1.POST("/system/node/kick/:handle", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleKickNode)
+		v1.POST("/system/node/kick/offline", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleKickOfflineNodes)
+		v1.POST("/system/node/kick/offline/:handle", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleKickOfflineNodes)
+		v1.POST("/system/node/update", middleware.AuthRequired(), api.AuditMiddleware(), api.HandleUpdateNodeClient)
+		v1.GET("/system/node/update/:id", middleware.AuthRequired(), api.HandleNodeUpdateStatus)
 
 		// 节点 WebSocket 控制信道与配置接口
 		v1.GET("/client/ws", func(c *gin.Context) {
 			service.GlobalNodeManager.HandleWebSocketConnection(c.Writer, c.Request, c.ClientIP())
 		})
 		v1.GET("/client/config_v2", api.HandleClientConfigV2)
-		v1.GET("/client/config", api.HandleClientConfigV2)
 
 		// 用户鉴权路由
 		userAuthed := v1.Group("/user")
@@ -109,38 +107,29 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 			userAuthed.DELETE("/forward/folder", api.HandleForwardFolderDelete)
 			userAuthed.POST("/forward/folder/bind", api.HandleForwardFolderBind)
 
-			// 设备组与单端隧道
-			userAuthed.GET("/devicegroup", api.HandleDeviceGroupList)
-			userAuthed.PUT("/devicegroup", api.HandleDeviceGroupCreate)
-			userAuthed.POST("/devicegroup/:id", api.HandleDeviceGroupUpdate)
-			userAuthed.DELETE("/devicegroup", api.HandleDeviceGroupDelete)
-			userAuthed.POST("/devicegroup/:id/reset_token", api.HandleDeviceGroupResetToken)
-			userAuthed.POST("/devicegroup/reset_traffic", api.HandleDeviceGroupResetTraffic)
-			userAuthed.POST("/devicegroup/reorder", api.HandleAdminReorder("devicegroup"))
-
 		}
 
-		// 管理员鉴权路由
-		adminAuthed := v1.Group("/admin")
-		adminAuthed.Use(middleware.AuthRequired(), middleware.AdminRequired(), api.AdminAuditMiddleware())
+		// 面板操作接口由登录会话统一鉴权。
+		panelAuthed := v1.Group("/panel")
+		panelAuthed.Use(middleware.AuthRequired(), api.AuditMiddleware())
 		{
-			adminAuthed.GET("/audit_logs", api.HandleAdminAuditLogs)
-			adminAuthed.GET("/backup/list", api.HandleAdminBackupList)
-			adminAuthed.POST("/backup/now", api.HandleAdminBackupNow)
+			panelAuthed.GET("/audit_logs", api.HandleAuditLogs)
+			panelAuthed.GET("/backup/list", api.HandlePanelBackupList)
+			panelAuthed.POST("/backup/now", api.HandlePanelBackupNow)
 
-			adminAuthed.GET("/devicegroup", api.HandleDeviceGroupList)
-			adminAuthed.GET("/devicegroup/:id/rule_status", api.HandleNodeRuleStatus)
-			adminAuthed.PUT("/devicegroup", api.HandleDeviceGroupCreate)
-			adminAuthed.POST("/devicegroup/:id", api.HandleDeviceGroupUpdate)
-			adminAuthed.DELETE("/devicegroup", api.HandleDeviceGroupDelete)
-			adminAuthed.POST("/devicegroup/:id/reset_token", api.HandleDeviceGroupResetToken)
-			adminAuthed.POST("/devicegroup/reset_traffic", api.HandleDeviceGroupResetTraffic)
-			adminAuthed.POST("/devicegroup/reorder", api.HandleAdminReorder("devicegroup"))
+			panelAuthed.GET("/devicegroup", api.HandleDeviceGroupList)
+			panelAuthed.GET("/devicegroup/:id/rule_status", api.HandleNodeRuleStatus)
+			panelAuthed.PUT("/devicegroup", api.HandleDeviceGroupCreate)
+			panelAuthed.POST("/devicegroup/:id", api.HandleDeviceGroupUpdate)
+			panelAuthed.DELETE("/devicegroup", api.HandleDeviceGroupDelete)
+			panelAuthed.POST("/devicegroup/:id/reset_token", api.HandleDeviceGroupResetToken)
+			panelAuthed.POST("/devicegroup/reset_traffic", api.HandleDeviceGroupResetTraffic)
+			panelAuthed.POST("/devicegroup/reorder", api.HandlePanelReorder("devicegroup"))
 
-			adminAuthed.GET("/devicegroup/folder", api.HandleDeviceGroupFolderList)
-			adminAuthed.PUT("/devicegroup/folder", api.HandleDeviceGroupFolderSave)
-			adminAuthed.DELETE("/devicegroup/folder", api.HandleDeviceGroupFolderDelete)
-			adminAuthed.POST("/devicegroup/folder/bind", api.HandleDeviceGroupFolderBind)
+			panelAuthed.GET("/devicegroup/folder", api.HandleDeviceGroupFolderList)
+			panelAuthed.PUT("/devicegroup/folder", api.HandleDeviceGroupFolderSave)
+			panelAuthed.DELETE("/devicegroup/folder", api.HandleDeviceGroupFolderDelete)
+			panelAuthed.POST("/devicegroup/folder/bind", api.HandleDeviceGroupFolderBind)
 		}
 	}
 
@@ -149,8 +138,6 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 	if _, err := os.Stat(htmlPath); err == nil {
 		r.Static("/assets", filepath.Join(htmlPath, "assets"))
 		r.Static("/download", filepath.Join(htmlPath, "download"))
-		r.StaticFile("/tz.html", filepath.Join(htmlPath, "tz.html"))
-		r.StaticFile("/tz2.html", filepath.Join(htmlPath, "tz2.html"))
 		r.StaticFile("/terminal.html", filepath.Join(htmlPath, "terminal.html"))
 		r.StaticFile("/favicon.ico", filepath.Join(htmlPath, "favicon.ico"))
 
@@ -171,7 +158,8 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 
 		// 默认入口与 SPA 回退
 		r.NoRoute(func(c *gin.Context) {
-			if c.Request.URL.Path == "/metrics" {
+			switch c.Request.URL.Path {
+			case "/metrics", "/tz.html", "/tz2.html":
 				c.Status(http.StatusNotFound)
 				return
 			}

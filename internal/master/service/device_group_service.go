@@ -15,8 +15,6 @@ import (
 var (
 	ErrDeviceGroupNotFound     = errors.New("节点不存在")
 	ErrDeviceGroupUnauthorized = errors.New("无权操作该设备组")
-	ErrSingleTunnelDisabled    = errors.New("当前站点未开放单端隧道功能")
-	ErrSingleTunnelQuota       = errors.New("单端隧道创建数量已达上限 (最多 50 个)")
 	ErrDeviceGroupNameEmpty    = errors.New("设备组名称不能为空")
 )
 
@@ -43,38 +41,29 @@ type DeviceGroupItem struct {
 // DeviceGroupListOption 设备组列表查询规约
 type DeviceGroupListOption struct {
 	CurrentUser *model.User
-	TargetUser  *model.User
-	IsUserQuery bool
 	FolderIDStr string
 }
 
 // DeviceGroupSaveRequest 设备组创建强类型请求体 (Station 5, Station 15)
 type DeviceGroupSaveRequest struct {
-	AccessMode     string      `json:"access_mode"`
-	AllowedUserIDs string      `json:"allowed_user_ids"`
-	Name           string      `json:"name"`
-	Type           string      `json:"type"`
-	ConnectHost    string      `json:"connect_host"`
-	PortRange      string      `json:"port_range"`
-	AllowedOut     string      `json:"allowed_out"`
-	AllowedIn      string      `json:"allowed_in"`
-	Note           string      `json:"note"`
-	DownSec        *int        `json:"down_sec"`
-	HideStatus     *int        `json:"hide_status"`
-	ShowOrder      *int        `json:"show_order"`
-	Token          string      `json:"token"`
-	Config         interface{} `json:"config"`
-	FolderID       uint        `json:"folder_id"`
+	Name        string      `json:"name"`
+	Type        string      `json:"type"`
+	ConnectHost string      `json:"connect_host"`
+	PortRange   string      `json:"port_range"`
+	AllowedOut  string      `json:"allowed_out"`
+	AllowedIn   string      `json:"allowed_in"`
+	Note        string      `json:"note"`
+	DownSec     *int        `json:"down_sec"`
+	HideStatus  *int        `json:"hide_status"`
+	ShowOrder   *int        `json:"show_order"`
+	Token       string      `json:"token"`
+	Config      interface{} `json:"config"`
+	FolderID    uint        `json:"folder_id"`
 }
 
 // ToModel 将请求体转换为数据库实体
 func (r *DeviceGroupSaveRequest) ToModel() model.DeviceGroup {
 	var group model.DeviceGroup
-	group.AccessMode = r.AccessMode
-	if group.AccessMode == "" {
-		group.AccessMode = "shared"
-	}
-	group.AllowedUserIDs = r.AllowedUserIDs
 	group.Name = strings.TrimSpace(r.Name)
 	group.Type = r.Type
 	group.ConnectHost = r.ConnectHost
@@ -109,30 +98,22 @@ func (r *DeviceGroupSaveRequest) ToModel() model.DeviceGroup {
 
 // DeviceGroupUpdateRequest 设备组更新强类型请求体 (Station 5, Station 15)
 type DeviceGroupUpdateRequest struct {
-	AccessMode     *string     `json:"access_mode"`
-	AllowedUserIDs *string     `json:"allowed_user_ids"`
-	Name           *string     `json:"name"`
-	Type           *string     `json:"type"`
-	ConnectHost    *string     `json:"connect_host"`
-	PortRange      *string     `json:"port_range"`
-	AllowedOut     *string     `json:"allowed_out"`
-	AllowedIn      *string     `json:"allowed_in"`
-	Note           *string     `json:"note"`
-	DownSec        *int        `json:"down_sec"`
-	HideStatus     *int        `json:"hide_status"`
-	ShowOrder      *int        `json:"show_order"`
-	Config         interface{} `json:"config"`
+	Name        *string     `json:"name"`
+	Type        *string     `json:"type"`
+	ConnectHost *string     `json:"connect_host"`
+	PortRange   *string     `json:"port_range"`
+	AllowedOut  *string     `json:"allowed_out"`
+	AllowedIn   *string     `json:"allowed_in"`
+	Note        *string     `json:"note"`
+	DownSec     *int        `json:"down_sec"`
+	HideStatus  *int        `json:"hide_status"`
+	ShowOrder   *int        `json:"show_order"`
+	Config      interface{} `json:"config"`
 }
 
 // ToUpdatesMap 将更新请求体转换为字段字典
 func (r *DeviceGroupUpdateRequest) ToUpdatesMap() map[string]interface{} {
 	updates := make(map[string]interface{})
-	if r.AccessMode != nil {
-		updates["access_mode"] = *r.AccessMode
-	}
-	if r.AllowedUserIDs != nil {
-		updates["allowed_user_ids"] = *r.AllowedUserIDs
-	}
 	if r.Name != nil {
 		updates["name"] = strings.TrimSpace(*r.Name)
 	}
@@ -184,7 +165,7 @@ type ClientDebugConfigDTO struct {
 // DeviceGroupService 设备组与网络节点领域服务接口 (Station 5, Station 15)
 type DeviceGroupService interface {
 	ListDeviceGroups(ctx context.Context, opt DeviceGroupListOption) ([]DeviceGroupItem, error)
-	CreateDeviceGroup(ctx context.Context, currentUser *model.User, group *model.DeviceGroup, folderID uint, isUserRoute bool) (*model.DeviceGroup, error)
+	CreateDeviceGroup(ctx context.Context, currentUser *model.User, group *model.DeviceGroup, folderID uint) (*model.DeviceGroup, error)
 	UpdateDeviceGroup(ctx context.Context, currentUser *model.User, id int, req DeviceGroupUpdateRequest) (*model.DeviceGroup, error)
 	DeleteDeviceGroups(ctx context.Context, currentUser *model.User, ids []uint) error
 	ResetToken(ctx context.Context, currentUser *model.User, id int) (string, error)
@@ -201,51 +182,27 @@ type deviceGroupService struct{}
 
 var DefaultDeviceGroupService DeviceGroupService = &deviceGroupService{}
 
-// CreateDeviceGroup 创建设备组/单端隧道节点
-func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser *model.User, group *model.DeviceGroup, folderID uint, isUserRoute bool) (*model.DeviceGroup, error) {
+// CreateDeviceGroup 创建入口或出口节点
+func (s *deviceGroupService) CreateDeviceGroup(ctx context.Context, currentUser *model.User, group *model.DeviceGroup, folderID uint) (*model.DeviceGroup, error) {
+	if currentUser == nil || currentUser.Banned {
+		return nil, ErrDeviceGroupUnauthorized
+	}
 	group.Name = strings.TrimSpace(group.Name)
 	if group.Name == "" {
 		return nil, ErrDeviceGroupNameEmpty
 	}
 	if group.Type != "" && group.NormalizedType() == "" {
-		return nil, errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
+		return nil, errors.New("节点类型仅支持隧道入口和隧道出口")
 	}
 
-	if isUserRoute && (currentUser != nil && !currentUser.Admin) {
-		if !currentUser.AllowDevice {
-			siteInfo, err := DefaultConfigService.GetSiteInfo(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if !siteInfo.AllowSingleTunnel {
-				return nil, ErrSingleTunnelDisabled
-			}
-		}
-		var userTunnelCount int64
-		model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).Where("uid = ?", currentUser.ID).Count(&userTunnelCount)
-		if userTunnelCount >= 50 {
-			return nil, ErrSingleTunnelQuota
-		}
-		// Keep administrative routing and telemetry settings at their defaults on self-service creation.
-		*group = model.DeviceGroup{
-			Name: group.Name, Type: model.DGTypeOutboundByUser, ConnectHost: group.ConnectHost,
-			Note: group.Note, DownSec: group.DownSec,
-			ShowOrder: group.ShowOrder, Config: group.Config,
-		}
+	if group.Type == "" {
+		group.Type = model.DGTypeInbound
 	}
-
-	if isUserRoute || group.Type == "" {
-		group.Type = model.DGTypeOutboundByUser
+	if group.UID != 0 && group.UID != int64(currentUser.ID) {
+		return nil, ErrDeviceGroupUnauthorized
 	}
-	if currentUser != nil && (group.UID == 0 || isUserRoute) {
+	if group.UID == 0 {
 		group.UID = int64(currentUser.ID)
-	}
-
-	if group.AccessMode == "" {
-		group.AccessMode = "shared"
-	}
-	if err := model.ValidateTechnicalACL(group.AccessMode, group.AllowedUserIDs); err != nil {
-		return nil, err
 	}
 	if err := group.ValidateConfiguration(); err != nil {
 		return nil, err
@@ -279,21 +236,11 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 	if err := model.DB.WithContext(ctx).First(&group, id).Error; err != nil {
 		return nil, ErrDeviceGroupNotFound
 	}
-
-	if currentUser != nil && !currentUser.Admin && group.UID != int64(currentUser.ID) {
+	if currentUser == nil || currentUser.Banned || group.UID != int64(currentUser.ID) {
 		return nil, ErrDeviceGroupUnauthorized
 	}
 
 	updates := req.ToUpdatesMap()
-	if currentUser != nil && !currentUser.Admin {
-		for field := range updates {
-			switch field {
-			case "name", "connect_host", "note", "down_sec", "show_order", "config":
-			default:
-				delete(updates, field)
-			}
-		}
-	}
 
 	if nameVal, exists := updates["name"]; exists {
 		nameStr := strings.TrimSpace(fmt.Sprintf("%v", nameVal))
@@ -308,7 +255,7 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 			tmp := model.DeviceGroup{Type: t}
 			norm := tmp.NormalizedType()
 			if norm == "" {
-				return nil, errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
+				return nil, errors.New("节点类型仅支持隧道入口和隧道出口")
 			}
 			updates["type"] = norm
 		}
@@ -328,17 +275,6 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 			return nil, errors.New("配置必须是 JSON 对象")
 		}
 		updates["config"] = text
-	}
-
-	mode, ids := group.AccessMode, group.AllowedUserIDs
-	if v, ok := updates["access_mode"].(string); ok {
-		mode = v
-	}
-	if v, ok := updates["allowed_user_ids"].(string); ok {
-		ids = v
-	}
-	if err := model.ValidateTechnicalACL(mode, ids); err != nil {
-		return nil, err
 	}
 	previousToken := group.Token
 	if err := model.UpdateDeviceGroupWithPlan(model.DB.WithContext(ctx), &group, updates); err != nil {
@@ -362,13 +298,16 @@ func (s *deviceGroupService) UpdateDeviceGroup(ctx context.Context, currentUser 
 
 // DeleteDeviceGroups 批量删除设备组
 func (s *deviceGroupService) DeleteDeviceGroups(ctx context.Context, currentUser *model.User, ids []uint) error {
+	if currentUser == nil || currentUser.Banned {
+		return ErrDeviceGroupUnauthorized
+	}
 	if len(ids) == 0 {
 		return nil
 	}
 	for _, id := range ids {
 		var group model.DeviceGroup
 		if err := model.DB.WithContext(ctx).First(&group, id).Error; err == nil {
-			if currentUser == nil || currentUser.Admin || group.UID == int64(currentUser.ID) {
+			if currentUser != nil && group.UID == int64(currentUser.ID) {
 				if err := model.DB.WithContext(ctx).Delete(&group).Error; err != nil {
 					return err
 				}
@@ -388,10 +327,9 @@ func (s *deviceGroupService) ResetToken(ctx context.Context, currentUser *model.
 	if err := model.DB.WithContext(ctx).First(&group, id).Error; err != nil {
 		return "", ErrDeviceGroupNotFound
 	}
-	if currentUser != nil && !currentUser.Admin && group.UID != int64(currentUser.ID) {
+	if currentUser == nil || currentUser.Banned || group.UID != int64(currentUser.ID) {
 		return "", ErrDeviceGroupUnauthorized
 	}
-
 	newToken := middleware.GenerateToken()
 	if err := model.DB.WithContext(ctx).Model(&group).Updates(map[string]interface{}{
 		"token":                newToken,
@@ -406,17 +344,18 @@ func (s *deviceGroupService) ResetToken(ctx context.Context, currentUser *model.
 
 // ResetTraffic 清空设备组累计流量
 func (s *deviceGroupService) ResetTraffic(ctx context.Context, currentUser *model.User, ids []uint) error {
+	if currentUser == nil || currentUser.Banned {
+		return ErrDeviceGroupUnauthorized
+	}
 	if len(ids) == 0 {
 		return errors.New("请选择要清空流量的设备组")
 	}
 	query := model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).Where("id IN ?", ids)
-	if currentUser != nil && !currentUser.Admin {
-		query = query.Where("uid = ?", currentUser.ID)
-	}
+	query = query.Where("uid = ?", currentUser.ID)
 	return query.Update("traffic_used", 0).Error
 }
 
-// ListDeviceGroups 规约查询设备组/单端隧道列表并执行用户组白名单及节点权限隔离
+// ListDeviceGroups 查询设备组列表
 func (s *deviceGroupService) ListDeviceGroups(ctx context.Context, opt DeviceGroupListOption) ([]DeviceGroupItem, error) {
 	var groups []model.DeviceGroup
 	folderIDStr := opt.FolderIDStr
@@ -439,28 +378,13 @@ func (s *deviceGroupService) ListDeviceGroups(ctx context.Context, opt DeviceGro
 	}
 
 	viewer := opt.CurrentUser
-	var deployableGroups []model.DeviceGroup
-	for _, g := range groups {
-		if opt.IsUserQuery && (opt.CurrentUser == nil || !opt.CurrentUser.Admin) {
-			if !canViewDevice(opt.CurrentUser, g) {
-				continue
-			}
-		} else if opt.TargetUser != nil {
-			if g.IsSingleTunnel() && g.UID != int64(opt.TargetUser.ID) && g.UID != 0 {
-				continue
-			}
-		}
-		if viewer != nil && (viewer.Admin || (g.IsSingleTunnel() && g.UID == int64(viewer.ID))) {
-			deployableGroups = append(deployableGroups, g)
-		}
-	}
-	var allowTargetsByGroup map[uint]string
-	if len(deployableGroups) > 0 {
-		allowTargetsByGroup = computeDeviceGroupAllowTargets(ctx, deployableGroups)
-	}
+	allowTargetsByGroup := computeDeviceGroupAllowTargets(ctx, groups)
 
 	res := make([]DeviceGroupItem, 0, len(groups))
 	for _, g := range groups {
+		if viewer == nil || viewer.Banned {
+			continue
+		}
 		if g.Config == "" {
 			g.Config = "{}"
 		}
@@ -468,20 +392,6 @@ func (s *deviceGroupService) ListDeviceGroups(ctx context.Context, opt DeviceGro
 		groupType := g.FullType()
 		displayProto := g.GetParsedConfig().Protocol
 		g.DisplayProtocol = displayProto
-
-		// 用户端查询时，仅展示属于该用户的单端出口或公共出口/入口
-		if opt.IsUserQuery && (opt.CurrentUser == nil || !opt.CurrentUser.Admin) {
-			if !canViewDevice(opt.CurrentUser, g) {
-				continue
-			}
-		} else if opt.TargetUser != nil {
-			// 管理员代理某用户查询时，过滤掉属于其他用户的私有单端出口
-			if g.IsSingleTunnel() {
-				if g.UID != int64(opt.TargetUser.ID) && g.UID != 0 {
-					continue
-				}
-			}
-		}
 
 		servers := make([]DeviceGroupServerItem, 0)
 		allNodes := GlobalNodeManager.GetNodesByToken(g.Token)
@@ -497,7 +407,7 @@ func (s *deviceGroupService) ListDeviceGroups(ctx context.Context, opt DeviceGro
 			servers = append(servers, DeviceGroupServerItem{
 				ID:      node.ID,
 				Name:    label,
-				Handle:  node.Handle(multi),
+				Handle:  node.Handle(),
 				Online:  true,
 				IP:      node.RemoteIP,
 				Version: node.Version,
@@ -505,14 +415,7 @@ func (s *deviceGroupService) ListDeviceGroups(ctx context.Context, opt DeviceGro
 		}
 
 		allowTargets := ""
-		if viewer == nil || (!viewer.Admin && !(g.IsSingleTunnel() && g.UID == int64(viewer.ID))) {
-			g.Token = ""
-			g.Config = publicDeviceGroupConfig(g.Config)
-			for index := range servers {
-				servers[index].IP = ""
-				servers[index].Version = ""
-			}
-		} else if allowTargetsByGroup != nil {
+		if allowTargetsByGroup != nil {
 			allowTargets = allowTargetsByGroup[g.ID]
 		}
 
@@ -527,26 +430,6 @@ func (s *deviceGroupService) ListDeviceGroups(ctx context.Context, opt DeviceGro
 	}
 
 	return res, nil
-}
-
-// The rule editor needs routing flags for shared groups. Private node
-// configuration can contain outbound proxy credentials.
-func publicDeviceGroupConfig(raw string) string {
-	var config map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &config); err != nil {
-		return "{}"
-	}
-	public := make(map[string]json.RawMessage)
-	for _, key := range []string{
-		"protocol", "direct_policy", "direct", "disable_udp", "tls_inbound_policy",
-		"blocked_protocol", "blocked_host", "blocked_path", "allowed_host", "disable_mux", "reverse_group",
-	} {
-		if value, ok := config[key]; ok {
-			public[key] = value
-		}
-	}
-	encoded, _ := json.Marshal(public)
-	return string(encoded)
 }
 
 // ListGroupFolders 获取设备组文件夹列表 (委托至 DeviceGroupFolderService)
@@ -616,17 +499,22 @@ func (s *deviceGroupService) GetClientDebugConfig(ctx context.Context, token str
 
 // UpdateGroupOrder 更新设备组拖拽显示次序
 func (s *deviceGroupService) UpdateGroupOrder(ctx context.Context, user *model.User, folderID int, id uint, order int) error {
+	if user == nil || user.Banned {
+		return ErrDeviceGroupUnauthorized
+	}
+	var group model.DeviceGroup
+	if err := model.DB.WithContext(ctx).First(&group, id).Error; err != nil {
+		return ErrDeviceGroupNotFound
+	}
+	if group.UID != int64(user.ID) {
+		return ErrDeviceGroupUnauthorized
+	}
 	if folderID > 0 {
-		if user != nil && !user.Admin {
-			return ErrDeviceGroupUnauthorized
-		}
 		return model.DB.WithContext(ctx).Model(&model.DeviceGroupFolderRel{}).
 			Where("folder_id = ? AND dg_id = ?", folderID, id).
 			Update("show_order", order).Error
 	}
 	db := model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).Where("id = ?", id)
-	if user != nil && !user.Admin {
-		db = db.Where("uid = ?", user.ID)
-	}
+	db = db.Where("uid = ?", user.ID)
 	return db.Update("show_order", order).Error
 }

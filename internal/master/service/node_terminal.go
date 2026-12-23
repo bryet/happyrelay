@@ -70,6 +70,9 @@ func sendMaintenance(node *ConnectedNode, kind protocol.MsgType, data any) bool 
 }
 
 func (m *NodeManager) CreateTerminal(ctx context.Context, handle string, userID, loginID uint) (string, error) {
+	if _, err := ownedNodeKey(ctx, userID, handle); err != nil {
+		return "", err
+	}
 	node, err := m.maintenanceNode(ctx, handle)
 	if err != nil {
 		return "", err
@@ -158,8 +161,8 @@ func (m *NodeManager) ServeTerminal(w http.ResponseWriter, r *http.Request, id s
 		return
 	}
 	defer send("close", nil)
-	logrus.WithFields(logrus.Fields{"admin_id": userID, "node_id": entry.node.ID}).Info("节点终端会话开始")
-	defer logrus.WithFields(logrus.Fields{"admin_id": userID, "node_id": entry.node.ID}).Info("节点终端会话结束")
+	logrus.WithFields(logrus.Fields{"actor_id": userID, "node_id": entry.node.ID}).Info("节点终端会话开始")
+	defer logrus.WithFields(logrus.Fields{"actor_id": userID, "node_id": entry.node.ID}).Info("节点终端会话结束")
 	ws.SetReadLimit(protocol.MaxTerminalFrame)
 	_ = ws.SetReadDeadline(time.Now().Add(45 * time.Second))
 	ws.SetPongHandler(func(string) error { return ws.SetReadDeadline(time.Now().Add(45 * time.Second)) })
@@ -189,7 +192,7 @@ func (m *NodeManager) ServeTerminal(w http.ResponseWriter, r *http.Request, id s
 			return
 		case <-authCheck.C:
 			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-			valid := terminalAdminSession(ctx, userID, session.ID)
+			valid := terminalSessionValid(ctx, userID, session.ID)
 			cancel()
 			if !valid {
 				return
@@ -211,10 +214,10 @@ func (m *NodeManager) ServeTerminal(w http.ResponseWriter, r *http.Request, id s
 	}
 }
 
-func terminalAdminSession(ctx context.Context, userID, loginID uint) bool {
+func terminalSessionValid(ctx context.Context, userID, loginID uint) bool {
 	var login model.UserSession
 	var user model.User
 	db := model.DB.WithContext(ctx)
 	return db.Select("id").Where("id = ? AND uid = ? AND token_expire > ?", loginID, userID, time.Now().Unix()).Take(&login).Error == nil &&
-		db.Select("id", "admin", "banned").First(&user, userID).Error == nil && user.Admin && !user.Banned
+		db.Select("id", "banned").First(&user, userID).Error == nil && !user.Banned
 }

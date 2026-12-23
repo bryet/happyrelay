@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io"
 	"strconv"
-	"strings"
 
 	"happyrelay/internal/master/middleware"
 	"happyrelay/internal/master/model"
@@ -20,23 +19,8 @@ func HandleDeviceGroupList(c *gin.Context) {
 	if exists && uVal != nil {
 		currentUser = uVal.(*model.User)
 	}
-
-	isUserRoute := strings.Contains(c.FullPath(), "/user/devicegroup") || strings.Contains(c.Request.URL.Path, "/user/devicegroup")
-	isUserQuery := isUserRoute || (currentUser != nil && !currentUser.Admin)
-	affectUIDStr := c.Query("uid")
-	var targetUser *model.User
-	if affectUIDStr != "" && currentUser != nil && currentUser.Admin {
-		if aUID, err := strconv.ParseInt(affectUIDStr, 10, 64); err == nil && aUID > 0 {
-			if u, err := service.DefaultUserService.GetUserInfo(c.Request.Context(), uint(aUID)); err == nil {
-				targetUser = u
-			}
-		}
-	}
-
 	opt := service.DeviceGroupListOption{
 		CurrentUser: currentUser,
-		TargetUser:  targetUser,
-		IsUserQuery: isUserQuery,
 		FolderIDStr: c.Query("folder_id"),
 	}
 
@@ -75,8 +59,7 @@ func HandleDeviceGroupCreate(c *gin.Context) {
 		folderID = uint(fid)
 	}
 
-	isUserRoute := strings.Contains(c.FullPath(), "/user/devicegroup") || strings.Contains(c.Request.URL.Path, "/user/devicegroup")
-	created, err := service.DefaultDeviceGroupService.CreateDeviceGroup(c.Request.Context(), currentUser, &group, folderID, isUserRoute)
+	created, err := service.DefaultDeviceGroupService.CreateDeviceGroup(c.Request.Context(), currentUser, &group, folderID)
 	if err != nil {
 		Fail(c, err.Error())
 		return

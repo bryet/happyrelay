@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/json"
 	"io"
-	"strconv"
 
 	"happyrelay/internal/master/middleware"
 	"happyrelay/internal/master/model"
@@ -21,16 +20,7 @@ func HandleForwardFolderList(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
-	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
-
-	folders, unclassifiedCount, err := service.DefaultForwardRuleService.ListRuleFolders(c.Request.Context(), targetUID)
+	folders, unclassifiedCount, err := service.DefaultForwardRuleService.ListRuleFolders(c.Request.Context(), user)
 	if err != nil {
 		Fail(c, err.Error())
 		return
@@ -47,22 +37,13 @@ func HandleForwardFolderSave(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
-	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
-
 	var req struct {
 		ID   uint   `json:"id"`
 		Name string `json:"name"`
 	}
 	_ = c.ShouldBindJSON(&req)
 
-	if err := service.DefaultForwardRuleService.SaveRuleFolder(c.Request.Context(), user, targetUID, req.ID, req.Name); err != nil {
+	if err := service.DefaultForwardRuleService.SaveRuleFolder(c.Request.Context(), user, req.ID, req.Name); err != nil {
 		Fail(c, err.Error())
 		return
 	}
@@ -75,21 +56,12 @@ func HandleForwardFolderDelete(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
-	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
-
 	var req struct {
 		IDs []uint `json:"ids"`
 	}
 	_ = c.ShouldBindJSON(&req)
 
-	if err := service.DefaultForwardRuleService.DeleteRuleFolders(c.Request.Context(), user, targetUID, req.IDs); err != nil {
+	if err := service.DefaultForwardRuleService.DeleteRuleFolders(c.Request.Context(), user, req.IDs); err != nil {
 		Fail(c, err.Error())
 		return
 	}
@@ -102,15 +74,6 @@ func HandleForwardFolderBind(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
-	targetUID := int64(user.ID)
-	if user.Admin {
-		if idStr := c.Param("id"); idStr != "" && idStr != "0" {
-			if uid, err := strconv.ParseInt(idStr, 10, 64); err == nil && uid > 0 {
-				targetUID = uid
-			}
-		}
-	}
-
 	var req struct {
 		FolderID uint   `json:"folder_id"`
 		ItemIDs  []uint `json:"item_ids"`
@@ -120,7 +83,7 @@ func HandleForwardFolderBind(c *gin.Context) {
 		return
 	}
 
-	if err := service.DefaultForwardRuleService.BindRulesToFolder(c.Request.Context(), user, targetUID, req.FolderID, req.ItemIDs); err != nil {
+	if err := service.DefaultForwardRuleService.BindRulesToFolder(c.Request.Context(), user, req.FolderID, req.ItemIDs); err != nil {
 		Fail(c, "分组未修改: "+err.Error())
 		return
 	}

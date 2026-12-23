@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"happyrelay/internal/master/config"
+	"happyrelay/internal/master/model"
 )
 
 type offlinePolicy struct {
@@ -74,23 +75,68 @@ func (s offlineSettings) durations(group uint, fallbackGrace time.Duration) (gra
 	return grace, retention
 }
 
-func (m *NodeManager) pruneOfflineNodes(now time.Time, settings offlineSettings, pendingOffline map[string]struct{}) {
+var ErrProbeChanged = errors.New("节点状态已变化，请刷新后重试")
+
+func (n *ConnectedNode) probeOnline(now time.Time, grace time.Duration) bool {
+	return n.Online && now.Sub(n.LastSeen) < grace
+}
+
+func (n *ConnectedNode) markSeenLocked(now time.Time) {
+	n.LastSeen = now
+	n.probeCleared = false
+}
+
+func (m *NodeManager) disconnectProbe(group model.DeviceGroup, handle string, settings offlineSettings) bool {
+	grace, _ := settings.durations(group.ID, controlTimeout(group.DownSec))
+	m.mu.Lock()
+	for _, n := range m.nodes {
+		if n.ID != group.ID || n.Token != group.Token || n.probeCleared || n.Handle() != handle || !n.probeOnline(time.Now(), grace) {
+			continue
+		}
+		n.Online = false
+		m.mu.Unlock()
+		if n.Conn != nil {
+			_ = n.Conn.Close()
+		}
+		m.ScheduleAllRulePlans()
+		return true
+	}
+	m.mu.Unlock()
+	return false
+}
+
+func (m *NodeManager) clearOfflineProbes(groups []model.DeviceGroup, handle string, settings offlineSettings) int {
+	visible := probeGroupsByID(groups)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now()
+	count := 0
+	for _, n := range m.nodes {
+		g := visible[n.ID]
+		if g == nil || n.Token != g.Token || n.probeCleared || (handle != "" && n.Handle() != handle) {
+			continue
+		}
+		grace, _ := settings.durations(g.ID, controlTimeout(g.DownSec))
+		if n.probeOnline(now, grace) {
+			continue
+		}
+		// 连接表还用于选择多实例出口地址，保留其原有生命周期。探针超时也可能早于控制通道超时。
+		n.probeCleared = true
+		count++
+	}
+	return count
+}
+
+func (m *NodeManager) pruneOfflineNodes(now time.Time, settings offlineSettings) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for key, node := range m.nodes {
+		if node.Online || node.LastSeen.IsZero() {
+			continue
+		}
 		grace, retention := settings.durations(node.ID, node.offlineGrace)
-		elapsed := now.Sub(node.LastSeen)
-		_, wasOffline := pendingOffline[key]
-		if elapsed >= grace && !node.LastSeen.IsZero() {
-			if !wasOffline {
-				pendingOffline[key] = struct{}{}
-			}
-			if !node.Online && elapsed-grace >= retention {
-				delete(m.nodes, key)
-				delete(pendingOffline, key)
-			}
-		} else if node.Online && wasOffline {
-			delete(pendingOffline, key)
+		if now.Sub(node.LastSeen)-grace >= retention {
+			delete(m.nodes, key)
 		}
 	}
 }
@@ -98,14 +144,13 @@ func (m *NodeManager) pruneOfflineNodes(now time.Time, settings offlineSettings,
 func watchOfflineNodes(ctx context.Context, nodes *NodeManager) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
-	pendingOffline := make(map[string]struct{})
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
 			settings := readOfflineSettings(ctx)
-			nodes.pruneOfflineNodes(now, settings, pendingOffline)
+			nodes.pruneOfflineNodes(now, settings)
 		}
 	}
 }

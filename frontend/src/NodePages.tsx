@@ -99,43 +99,29 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
   </Dialog>
 }
 
-export function Devices({ context, admin, user }: { context: Context; admin: boolean; user: Row }) {
+export function Devices({ context }: { context: Context }) {
   const [filterType, setFilterType] = useState<string>(managedNodeTypes[0].value)
   const [setup, setSetup] = useState<Row | null>(null)
   const [more, setMore] = useState<Row | null>(null)
   const [selection, setSelection] = useState<number[]>([])
-  const path = admin ? '/admin/devicegroup' : '/user/devicegroup'
+  const path = '/panel/devicegroup'
   const groups = useResource<Row[]>(path, context)
   const operations = useOperations(context)
-  const hasDevicePermission = admin || user.admin === true || user.allow_device === true
-  const site = useResource<string>(hasDevicePermission ? null : '/guest/kv/site_info', { ...context, token: '' })
-  let siteAllowsCreation = false
-  try { siteAllowsCreation = jsonObject(site.data).allow_single_tunnel === true } catch { /* Keep the server's fail-closed default. */ }
-  const canCreate = hasDevicePermission || siteAllowsCreation
-  const catalog = groups.data?.filter(row => !admin || isManagedNode(row.type))
-  const rows = catalog?.filter(row => admin ? nodeType(row.type) === filterType : row.type === 'DeviceGroupType_OutboundByUser' && row.uid === user.id)
+  const catalog = groups.data?.filter(row => isManagedNode(row.type))
+  const rows = catalog?.filter(row => nodeType(row.type) === filterType)
   const selected = selection.filter(id => rows?.some(row => row.id === id))
   const offlineThreshold: Field = { key: 'down_sec', label: '离线阈值（秒）', type: 'number', min: 0, step: 1, fallback: 30 }
-  const fields: Field[] = admin ? [
+  const fields: Field[] = [
     name,
     { key: 'connect_host', label: '连接地址' }, { key: 'port_range', label: '允许端口范围' },
     offlineThreshold,
-  ] : [name, { key: 'connect_host', label: '连接地址' }, offlineThreshold]
+  ]
   function edit(row?: Row) {
-    const protocol = string(row?.display_protocol)
-    const protocols = protocol && !tunnelProtocols.some(option => option.value === protocol) ? [...tunnelProtocols, { value: protocol, label: protocol }] : tunnelProtocols
-    operations.open({ title: row ? '编辑节点' : admin ? '添加节点' : '新建单端隧道', fields: [
-      ...fields,
-      ...(!admin ? [{ key: 'tunnel_protocol', label: '隧道协议', options: protocols }] : []), config,
-    ], initial: { ...row, ...(!admin ? { tunnel_protocol: protocol } : {}) },
-      extraFields: admin ? <DeviceRouteFields current={row} initialType={filterType} protocols={tunnelProtocols} /> : undefined,
-      readExtra: admin ? (form, values) => readDeviceRoute(form, values, row) : undefined,
-      run: async ({ tunnel_protocol, ...data }) => {
-        if (string(tunnel_protocol) && tunnel_protocol !== protocol) data.config = { ...jsonObject(data.config), protocol: tunnel_protocol }
-        const payload = {
-          ...data, ...(!admin ? { type: 'DeviceGroupType_OutboundByUser' } : {}),
-        }
-        await operations.mutate(row ? `${path}/${row.id}` : path, row ? 'POST' : 'PUT', payload)
+    operations.open({ title: row ? '编辑节点' : '添加节点', fields: [...fields, config], initial: row,
+      extraFields: <DeviceRouteFields current={row} initialType={filterType} protocols={tunnelProtocols} />,
+      readExtra: (form, values) => readDeviceRoute(form, values, row),
+      run: async data => {
+        await operations.mutate(row ? `${path}/${row.id}` : path, row ? 'POST' : 'PUT', data)
         groups.refresh()
       },
     })
@@ -153,9 +139,7 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
       setSelection(event.target.checked ? [...selected, id] : selected.filter(value => value !== id))
     }} />
   } })
-  if (admin) {
-    columns.push({ key: 'show_order', label: '全局排序' })
-  } else columns.push({ key: 'show_order', label: '排序' })
+  columns.push({ key: 'show_order', label: '全局排序' })
   function resetTraffic(ids: number[], description: string) {
     operations.open({ title: '重置节点流量', description, run: async () => {
       await operations.mutate(`${path}/reset_traffic`, 'POST', { ids })
@@ -163,26 +147,23 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
       groups.refresh()
     } })
   }
-  return <><PageTitle title={admin ? '节点管理' : '单端隧道'}>
-    {canCreate && <button className="button primary" disabled={admin && !catalog} onClick={() => edit()}><Plus size={17} />{admin ? '添加节点' : '新建单端隧道'}</button>}
+  return <><PageTitle title="节点管理">
+    <button className="button primary" disabled={!catalog} onClick={() => edit()}><Plus size={17} />添加节点</button>
   </PageTitle>
     {setup && <DeviceSetup key={string(setup.id)} row={setup} context={context} close={() => setSetup(null)} />}
-    {admin && <a className="button" href="#/admin/audit_logs">审计日志</a>}{operations.components}<LoadState {...groups} />
-    {site.error && <LoadState {...site} />}
+    <a className="button" href="#/audit_logs">审计日志</a>{operations.components}<LoadState {...groups} />
     {rows && <DataTable rows={rows} columns={columns} refresh={groups.refresh}
-      header={<>{admin && <div className="page-actions" role="group" aria-label="按节点类型筛选">
+      header={<><div className="page-actions" role="group" aria-label="按节点类型筛选">
         {managedNodeTypes.map(type => <button key={type.value} type="button" className={`button compact${filterType === type.value ? ' primary' : ''}`}
           aria-pressed={filterType === type.value} onClick={() => { setFilterType(type.value); setSelection([]) }}>{type.label}</button>)}
-      </div>}
+      </div>
         {selected.length > 0 && <>
           <button type="button" className="button compact" onClick={() => resetTraffic(selected, `将清零所选 ${selected.length} 个节点的累计流量。`)}>批量清零流量</button>
         </>}
       </>}
       actions={row => {
-        const owned = admin || row.uid === user.id
-        if (!owned) return null
         return <>
-          <IconAction label="编辑" icon={<Pencil size={16} />} disabled={admin && !catalog} onClick={() => edit(row)} />
+          <IconAction label="编辑" icon={<Pencil size={16} />} disabled={!catalog} onClick={() => edit(row)} />
           {string(row.token) &&
             <IconAction label="部署" icon={<Rocket size={16} />} onClick={() => setSetup(row)} />}
           <IconAction label="重置令牌" icon={<RotateCcw size={16} />} onClick={() => operations.open({ title: '重置节点令牌', description: '需要用新令牌重新配置该节点。',
@@ -209,16 +190,14 @@ export function Devices({ context, admin, user }: { context: Context; admin: boo
           setMore(null)
           resetTraffic([numeric(row.id)], `清零「${string(row.name)}」的累计流量。`)
         }}>清零流量</button>
-        {admin && <>
           <button type="button" className="button" onClick={() => {
             const row = more
             setMore(null)
             operations.open({ title: '查看下发状态', run: async () => {
-              const { data } = await request(`/admin/devicegroup/${row.id}/rule_status`, { token: context.token })
+              const { data } = await request(`/panel/devicegroup/${row.id}/rule_status`, { token: context.token })
               operations.setResult(<pre className="result-text">{JSON.stringify(data, null, 2)}</pre>)
             } })
           }}>下发状态</button>
-        </>}
         <button type="button" className="button" onClick={() => {
           const row = more
           setMore(null)
@@ -316,9 +295,10 @@ function NodeDetails({ row, close }: { row: Row; close: () => void }) {
   </Dialog>
 }
 
-export function Nodes({ context, admin, compact, userId }: { context: Context; admin: boolean; compact: boolean; userId: number }) {
+export function Nodes({ context, compact, userId }: { context: Context; compact: boolean; userId: number }) {
   const initial = useResource<Row[]>('/system/node/status', context)
-  const [live, setLive] = useState<Row[] | null>(null)
+  const [snapshot, setSnapshot] = useState<{ sequence: number; rows: Row[] } | null>(null)
+  const live = snapshot?.sequence === initial.sequence ? snapshot.rows : null
   const [streaming, setStreaming] = useState(false)
   const [details, setDetails] = useState<unknown>(null)
   const [selected, setSelected] = useState<string[]>([])
@@ -328,12 +308,13 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   const background = prefs.refresh?.background ?? 15000
   const pull = compact || prefs.refresh !== null
   const operations = useOperations(context)
+  // 手动刷新后重新订阅，旧连接中排队的快照不能覆盖清理后的 HTTP 结果。
   useEffect(() => {
     let disposed = false
     let timer = 0
     let reconnect = 0
     let socket: WebSocket
-    setLive(null)
+    setStreaming(false)
     const schedulePull = () => {
       window.clearTimeout(timer)
       if (!pull || socket?.readyState !== WebSocket.OPEN) return
@@ -348,13 +329,15 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
         ['happyrelay-status', `session.${context.token}`],
       )
       socket.onopen = () => {
+        if (disposed) return
         setStreaming(true)
         schedulePull()
       }
       socket.onmessage = event => {
+        if (disposed) return
         try {
-          const snapshot: unknown = JSON.parse(String(event.data))
-          if (Array.isArray(snapshot)) setLive(snapshot)
+          const rows: unknown = JSON.parse(String(event.data))
+          if (Array.isArray(rows)) setSnapshot({ sequence: initial.sequence, rows })
         } catch { /* Keep the last complete snapshot. */ }
       }
       socket.onclose = () => {
@@ -368,13 +351,14 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
       disposed = true; document.removeEventListener('visibilitychange', schedulePull)
       window.clearTimeout(timer); window.clearTimeout(reconnect); socket?.close()
     }
-  }, [context.token, pull, foreground, background])
+  }, [context.token, pull, foreground, background, initial.sequence])
+  useEffect(() => {
+    const groups = live ?? initial.data
+    if (group && groups && !groups.some(row => string(row.gid ?? row.id) === group)) setGroup('')
+  }, [group, live, initial.data])
   const rawRows = live ?? initial.data ?? []
   const rows: Row[] = rawRows.flatMap((groupRow): Row[] => {
     const servers = Array.isArray(groupRow.servers) && groupRow.servers.length ? groupRow.servers.map(object) : []
-    if (servers.length <= 1) {
-      return [{ ...groupRow, gid: groupRow.gid ?? groupRow.id, group_name: string(groupRow.name) }]
-    }
     return servers.map((server, idx) => ({
       ...groupRow,
       id: string(server.handle, `${groupRow.id}-${idx + 1}`),
@@ -408,6 +392,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   })
   const name = (row: Row) => (prefs.notesFirst ? prefs.notes[rowId(row)] : '') || string(row.name)
   const online = rows.filter(row => row.online).length
+  const offline = rows.length - online
   const updatable = rows.filter(row => serverOf(row).remote_update === true)
   const eligible = new Set(updatable.map(row => string(serverOf(row).handle)))
   const targets = selected.filter(handle => eligible.has(handle))
@@ -451,7 +436,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
     { key: 'gType', label: '类型', render: row => nodeTypeLabel(row.gType) },
     { key: 'online', label: '状态', render: row => <span className={`status-badge ${row.online ? 'success' : 'muted'}`}><i />{row.online ? '在线' : '离线'}</span> },
   ]
-  if (admin && !compact) columns.push(
+  if (!compact) columns.push(
     { key: 'region', label: '地区', render: row => nodeRegion(serverOf(row)) },
     { key: 'cpu', label: 'CPU', render: row => row.online ? `${numeric(object(serverOf(row).system_state).cpu).toFixed(1)}%` : '—' },
     { key: 'mem', label: '内存', render: row => row.online ? bytes(object(serverOf(row).system_state).mem_used) : '—' },
@@ -474,7 +459,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
       return <span className="digits">{connections(state.tcp_conn_count)} / {connections(state.udp_conn_count)}</span>
     } }, { key: 'last_seen', label: '最后在线', render: row => date(serverOf(row).last_seen) },
   )
-  if (admin) columns.unshift({ key: 'select', label: '选择', render: row => {
+  columns.unshift({ key: 'select', label: '选择', render: row => {
     const server = serverOf(row)
     const handle = string(server.handle)
     const checked = targets.includes(handle)
@@ -492,20 +477,24 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
           <IconAction label="上移" icon={<ArrowUp size={16} />} disabled={row === visibleRows[0]} onClick={() => move(row, -1)} />
           <IconAction label="下移" icon={<ArrowDown size={16} />} disabled={row === visibleRows.at(-1)} onClick={() => move(row, 1)} />
         </>}
-        {admin && <>
         <IconAction label="详情" icon={<Info size={16} />} onClick={() => setDetails(row.id)} />
         {server.remote_terminal === true && <IconAction label="终端" href={`#/terminal/${handle}`} icon={<TerminalSquare size={16} />} />}
         <IconAction label="更新" tooltip="更新节点" icon={<ArrowUpCircle size={16} />} disabled={server.remote_update !== true} onClick={() => updateNodes([string(server.handle)],
           '更新节点', `「${string(row.name)}」将安装主控发布的节点程序并重启。`)} />
-        {['DeviceGroupType_OutboundBySite', 'DeviceGroupType_OutboundByUser'].includes(string(row.gType)) && <IconAction label="权重" tooltip="调整权重" icon={<SlidersHorizontal size={16} />} onClick={() => operations.open({ title: '调整节点权重', initial: { value: server.weight },
+        {string(row.gType) === 'DeviceGroupType_OutboundBySite' && <IconAction label="权重" tooltip="调整权重" icon={<SlidersHorizontal size={16} />} onClick={() => operations.open({ title: '调整节点权重', initial: { value: server.weight },
           fields: [{ key: 'value', label: '权重', type: 'number', min: 0, max: 10, step: 1, required: true }],
           run: async data => { await operations.mutate(`/system/node/weight/${row.gid ?? row.id}/${handle}`, 'PUT', data); initial.refresh() },
         })} />}
-        <IconAction label={row.online ? '断开' : '删除离线'} tooltip={row.online ? '断开节点' : '删除离线节点'} icon={row.online ? <Unplug size={16} /> : <Trash2 size={16} />} danger
-          onClick={() => operations.open({ title: row.online ? '断开节点' : '删除离线节点', description: string(row.name),
-            run: async () => { await operations.mutate(`/system/node/kick/${handle}`, 'POST'); initial.refresh() },
+        <IconAction label={row.online ? '断开' : '清理离线记录'} tooltip={row.online ? '断开节点' : '清理离线记录'} icon={row.online ? <Unplug size={16} /> : <Trash2 size={16} />} danger disabled={!handle}
+          onClick={() => operations.open({ title: row.online ? '断开节点' : '清理离线记录',
+            description: <><p>{string(row.name)}</p><p>{row.online
+              ? '仅断开当前连接，节点可自动重连。'
+              : '仅清理这条离线探针记录，节点重新上线后会再次显示。'}</p></>,
+            run: async () => {
+              await operations.mutate(row.online ? `/system/node/kick/${handle}` : `/system/node/kick/offline/${handle}`, 'POST')
+              initial.refresh()
+            },
           })} />
-        </>}
       </>
   }
   const totals = (group: Row[]) => group.reduce(([down, up], row) => {
@@ -520,16 +509,17 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
   const groups = [...new Map(rows.map(row => [groupId(row), string(row.group_name ?? row.name)])).entries()]
   return <><PageTitle title="节点探针" description={streaming ? '实时更新已连接' : '使用最近一次节点快照'}>
     <a className="button" href={compact ? '#/nodes' : '#/nodes/compact'}>{compact ? '详细视图' : '紧凑视图'}</a>
-    {admin && <button className="button" disabled={!targets.length} onClick={() => updateNodes(targets, '批量更新节点',
-      `选中的 ${targets.length} 台节点将安装主控发布的节点程序并重启。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>}
-    {admin && <button className="button" disabled={!eligible.size} onClick={() => updateNodes([...eligible], '更新所有可升级节点',
-      `逐台提交 ${eligible.size} 个更新请求，结果按节点显示。`, true)}>更新全部可升级节点</button>}
-    {admin && <button className="button" onClick={() => operations.open({ title: '清理离线节点',
+    <button className="button" disabled={!targets.length} onClick={() => updateNodes(targets, '批量更新节点',
+      `选中的 ${targets.length} 台节点将安装主控发布的节点程序并重启。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>
+    <button className="button" disabled={!eligible.size} onClick={() => updateNodes([...eligible], '更新所有可升级节点',
+      `逐台提交 ${eligible.size} 个更新请求，结果按节点显示。`, true)}>更新全部可升级节点</button>
+    <button className="button" disabled={!offline} onClick={() => operations.open({ title: '清理离线节点',
+      description: '清理所有分组中仍处于离线状态的探针记录。节点配置、令牌、转发规则和流量统计都会保留。',
       run: async () => { await operations.mutate('/system/node/kick/offline', 'POST'); initial.refresh() },
-    })}>清理离线节点</button>}
+    })}>清理离线节点</button>
   </PageTitle>{operations.components}{!live && <LoadState {...initial} />}
-    {admin && detail && <NodeDetails row={detail} close={() => setDetails(null)} />}
-    <Metrics items={[[ '节点总数', rows.length ], [ '在线', online ], [ '离线', rows.length - online ]]} />
+    {detail && <NodeDetails row={detail} close={() => setDetails(null)} />}
+    <Metrics items={[[ '节点总数', rows.length ], [ '在线', online ], [ '离线', offline ]]} />
     <section className="panel-block section-stack">
       <div className="page-actions">
         <label className="field">节点<select value={group} onChange={event => setGroup(event.target.value)}><option value="">全部节点</option>
@@ -538,7 +528,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
         <label className="field">节点排序<select value={prefs.sort} onChange={event => {
           const sort = probeSorts.find(option => option.value === event.target.value)?.value ?? 'default'
           update({ sort })
-        }}>{probeSorts.filter(option => admin || ['default', 'manual', 'name'].includes(option.value)).map(option =>
+        }}>{probeSorts.map(option =>
           <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <button type="button" className="button" disabled={prefs.sort === 'manual'} onClick={() => update({ descend: !prefs.descend })}>{prefs.descend ? '降序' : '升序'}</button>
         <button type="button" className="button" onClick={() => update({ view: prefs.view === 'table' ? 'cards' : 'table' })}>{prefs.view === 'table' ? '卡片视图' : '表格视图'}</button>
@@ -554,12 +544,12 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
           run: async () => { reset(); setGroup('') },
         })}>重置探针偏好</button>
       </div></details>
-      {admin && <details><summary>节点流量汇总</summary><dl className="details">
+      <details><summary>节点流量汇总</summary><dl className="details">
         {groups.filter(([id]) => !group || id === group).map(([id, label]) => {
           const [down, up] = totals(rows.filter(row => groupId(row) === id))
           return <div className="detail-pair" key={id}><dt>{label}</dt><dd>{bytes(down)}/s 入站 · {bytes(up)}/s 出站</dd></div>
         })}
-      </dl></details>}
+      </dl></details>
     </section>
     {prefs.view === 'table' ? <DataTable rows={visibleRows} columns={columns} refresh={initial.refresh} actions={actions} />
       : <div className="section-stack"><div><button className="button compact" onClick={initial.refresh}>刷新节点</button></div>
@@ -569,7 +559,7 @@ export function Nodes({ context, admin, compact, userId }: { context: Context; a
             <dt>{column.label}</dt><dd>{column.render ? column.render(row) : string(row[column.key], '—')}</dd></div>)}</dl>
           <div className="row-actions">{actions(row)}</div>
         </section>)}</div>{!visibleRows.length && <p className="muted">暂无节点</p>}</div>}
-    {admin && <p className="muted probe-attribution"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP 地区数据来自 DB-IP</a></p>}
+    <p className="muted probe-attribution"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP 地区数据来自 DB-IP</a></p>
   </>
 }
 

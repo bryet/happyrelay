@@ -11,8 +11,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// CheckUserGroupPermission 校验用户组是否有权限使用指定设备组
-func CheckUserGroupPermission(user *model.User, dgID int64, nodeType string) error {
+// CheckDeviceGroupAvailability rejects missing, banned, or hidden panel resources.
+func CheckDeviceGroupAvailability(user *model.User, dgID int64, nodeType string) error {
 	if dgID <= 0 {
 		return nil
 	}
@@ -29,35 +29,10 @@ func checkDeviceGroupPermission(user *model.User, group model.DeviceGroup, posit
 	if user == nil || user.Banned {
 		return errors.New("missing or banned identity")
 	}
-	if user.Admin {
-		return nil
-	}
 	if group.HideStatus == 2 {
-		return errors.New("device is hidden")
+		return fmt.Errorf("%s节点 [%s] 当前不可使用", position, group.Name)
 	}
-	if group.AccessMode == "shared" {
-		return nil
-	}
-	if group.AccessMode != "restricted" {
-		return errors.New("invalid device ACL")
-	}
-	allowed := false
-	for _, raw := range strings.Split(group.AllowedUserIDs, ",") {
-		if strings.TrimSpace(raw) == "" {
-			continue
-		}
-		id, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
-		if err != nil || id == 0 {
-			return errors.New("invalid device ACL")
-		}
-		if id == uint64(user.ID) {
-			allowed = true
-		}
-	}
-	if allowed {
-		return nil
-	}
-	return fmt.Errorf("UID %d 无权使用%s节点 [%s]", user.ID, position, group.Name)
+	return nil
 }
 
 func loadForwardDeviceGroup(db *gorm.DB, user *model.User, owner, id int64, position string) (model.DeviceGroup, error) {
@@ -72,9 +47,6 @@ func loadForwardDeviceGroup(db *gorm.DB, user *model.User, owner, id int64, posi
 }
 
 func checkForwardDeviceAccess(user *model.User, owner int64, group model.DeviceGroup, position string) error {
-	if user != nil && !user.Admin && group.IsSingleTunnel() && group.UID != owner {
-		return fmt.Errorf("无权使用其他用户的单端%s节点", position)
-	}
 	return checkDeviceGroupPermission(user, group, position)
 }
 
@@ -128,15 +100,12 @@ func checkDeviceGroupPolicy(inDG, outDG model.DeviceGroup, dgInID, dgOutID int64
 		}
 	}
 	if outDG.ID != 0 && !outDG.IsOutbound() {
-		return fmt.Errorf("节点 [%s] 不是隧道出口或单端隧道", outDG.Name)
+		return fmt.Errorf("节点 [%s] 不是隧道出口", outDG.Name)
 	}
 
 	// 限制出口 (allowed_out)
 	if inDG.ID > 0 && inDG.AllowedOut != "" && dgOutID > 0 {
 		allowedOutStr := inDG.AllowedOut
-		if strings.Contains(allowedOutStr, "禁止单端") && outDG.IsSingleTunnel() {
-			return fmt.Errorf("入口节点 [%s] 已配置禁止连接单端出口节点", inDG.Name)
-		}
 		allowedList := strings.Split(allowedOutStr, ",")
 		isAllowed := false
 		hasNumericConstraints := false

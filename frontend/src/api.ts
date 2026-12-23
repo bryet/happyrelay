@@ -1,4 +1,4 @@
-export type Account = { id: number; username: string; admin: boolean; allow_device?: boolean; totp_enabled?: boolean }
+export type Account = { id: number; username: string; totp_enabled?: boolean }
 
 export type Rule = {
   id: number
@@ -23,6 +23,7 @@ export type DeviceGroup = {
   display_protocol?: string
   allowed_in?: string
   allowed_out?: string
+  hide_status?: number
 }
 
 export type Folder = { id: number; name: string }
@@ -155,8 +156,8 @@ export async function listRules(
 }
 
 export async function listGroups(token: string, signal: AbortSignal) {
-  const { data } = await request<DeviceGroup[]>('/user/devicegroup', { token, signal })
-  return data ?? []
+  const { data } = await request<DeviceGroup[]>('/panel/devicegroup', { token, signal })
+  return (data ?? []).filter(group => group.hide_status !== 2)
 }
 
 export const saveRule = (token: string, changes: RuleChange, rule?: Rule, folder?: string, scope = '/user/forward') => {

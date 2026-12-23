@@ -590,7 +590,7 @@ function buildPageHtml(page, parsed, langPages, langIdx) {
         footerRight: "Press <kbd>Ctrl K</kbd> to search docs anytime",
         tocTitle: "On This Page",
         searchDialogAria: "Search documentation",
-        searchPlaceholder: "Search keywords, e.g. --allow-targets, access_mode…",
+        searchPlaceholder: "Search keywords, e.g. --allow-targets, protocol…",
         searchEmpty: "Type 1 or more keywords to search across all User Guide chapters.",
         lightboxCloseAria: "Close image preview",
       }

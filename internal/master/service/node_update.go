@@ -54,6 +54,9 @@ func (m *NodeManager) QueueNodeUpdates(ctx context.Context, htmlPath string, own
 	releases := make(map[string]string, 2)
 	seen := make(map[string]bool, len(handles))
 	for _, handle := range handles {
+		if _, err := ownedNodeKey(ctx, owner, handle); err != nil {
+			return nil, err
+		}
 		node, err := m.maintenanceNode(ctx, handle)
 		if err != nil {
 			return nil, err
@@ -104,7 +107,7 @@ func (m *NodeManager) QueueNodeUpdates(ctx context.Context, htmlPath string, own
 		if !sendMaintenance(node, protocol.MsgTypeNodeUpdate, protocol.NodeUpdateRequest{ID: id, SHA256: job.SHA256}) {
 			job.State, job.Error = "failed", "节点控制通道不可用，未能下发"
 		}
-		logrus.WithFields(logrus.Fields{"admin_id": owner, "node_id": node.ID, "update_state": job.State, "release_sha256": job.SHA256}).Info("节点更新")
+		logrus.WithFields(logrus.Fields{"actor_id": owner, "node_id": node.ID, "update_state": job.State, "release_sha256": job.SHA256}).Info("节点更新")
 		results = append(results, job.NodeUpdateStatus)
 	}
 	return results, nil
@@ -149,7 +152,7 @@ func (m *NodeManager) observeUpdateRestart(node *ConnectedNode) {
 	for _, job := range m.updates {
 		if job.active() && job.node != nil && job.node.InstanceKey() == nodeKey && job.node.BootID != node.BootID && job.SHA256 == node.Maintenance.Build {
 			job.State, job.Error = "succeeded", ""
-			logrus.WithFields(logrus.Fields{"admin_id": job.owner, "node_id": node.ID, "release_sha256": job.SHA256}).Info("节点已重新上线并确认更新")
+			logrus.WithFields(logrus.Fields{"actor_id": job.owner, "node_id": node.ID, "release_sha256": job.SHA256}).Info("节点已重新上线并确认更新")
 		}
 	}
 }

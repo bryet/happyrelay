@@ -25,13 +25,17 @@ func hashPassword(password string) (string, error) {
 	return string(bytes), err
 }
 
-// BootstrapDefaultData 初始化数据库默认数据 (默认管理员、默认用户组、默认设备组、默认套餐、默认站点设置)
-func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
-	adminName := os.Getenv("ADMIN")
-	if adminName == "" {
-		adminName = "admin"
+// BootstrapDefaultData 初始化数据库默认数据和初始面板账号。
+func BootstrapDefaultData(db *gorm.DB, panelPassFlag string) error {
+	panelName := os.Getenv("PANEL_USER")
+	if panelName == "" {
+		panelName = "panel"
 	}
-	if err := bootstrapAdmin(db, adminName, adminPassFlag, os.Getenv("ADMIN_PASS")); err != nil {
+	if err := bootstrapPanelAccount(db, panelName, panelPassFlag, os.Getenv("PANEL_PASS")); err != nil {
+		return err
+	}
+	var panelAccount User
+	if err := db.Where("username = ?", panelName).First(&panelAccount).Error; err != nil {
 		return err
 	}
 
@@ -42,6 +46,7 @@ func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
 		db.Create(&DeviceGroup{
 			ID:          1,
 			Name:        "主控入口节点",
+			UID:         int64(panelAccount.ID),
 			ConnectHost: "127.0.0.1",
 			Type:        "in",
 			Token:       randomBootstrapToken(),
@@ -50,6 +55,7 @@ func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
 		db.Create(&DeviceGroup{
 			ID:          2,
 			Name:        "专线出口节点",
+			UID:         int64(panelAccount.ID),
 			ConnectHost: "127.0.0.1",
 			Type:        "out",
 			Token:       randomBootstrapToken(),
@@ -60,48 +66,60 @@ func BootstrapDefaultData(db *gorm.DB, adminPassFlag string) error {
 	return nil
 }
 
-func bootstrapAdmin(db *gorm.DB, username, resetPassword, initialPassword string) error {
-	var admin User
-	err := db.Where("username = ?", username).First(&admin).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return err
-	}
-	if err == nil {
-		if !admin.Admin || admin.Banned {
-			return errors.New("configured administrator is not an active administrator")
+func bootstrapPanelAccount(db *gorm.DB, username, resetPassword, initialPassword string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var accountCount int64
+		if err := tx.Model(&User{}).Count(&accountCount).Error; err != nil {
+			return err
 		}
-		if resetPassword == "" {
-			logrus.Infof("系统管理员: %s (如需重设密码可加参数: -admin-pass <新密码>)", username)
+		if accountCount > 1 {
+			return errors.New("happyrelay supports exactly one panel account")
+		}
+
+		var account User
+		err := tx.Where("username = ?", username).First(&account).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) && accountCount == 1 {
+			return errors.New("the existing panel account does not match PANEL_USER")
+		}
+		if err == nil {
+			if account.Banned {
+				return errors.New("configured panel account is inactive")
+			}
+			if resetPassword == "" {
+				logrus.Infof("面板账号: %s (如需重设密码可加参数: -panel-pass <新密码>)", username)
+				return nil
+			}
+			hashed, err := hashPassword(resetPassword)
+			if err != nil {
+				return err
+			}
+			if err := tx.Model(&account).Update("password", hashed).Error; err != nil {
+				return err
+			}
+			logrus.Infof("面板账号 [%s] 密码已重置", username)
 			return nil
 		}
-		hashed, err := hashPassword(resetPassword)
+		if resetPassword != "" {
+			initialPassword = resetPassword
+		}
+		if initialPassword == "" {
+			return errors.New("set PANEL_PASS or -panel-pass to create the initial panel account")
+		}
+		hashed, err := hashPassword(initialPassword)
 		if err != nil {
 			return err
 		}
-		if err := db.Model(&admin).Update("password", hashed).Error; err != nil {
+		account = User{
+			Username: username,
+			Password: hashed,
+		}
+		if err := tx.Create(&account).Error; err != nil {
 			return err
 		}
-		logrus.Infof("管理员 [%s] 密码已重置", username)
+		logrus.Infof("面板账号 [%s] 已创建", username)
 		return nil
-	}
-	if resetPassword != "" {
-		initialPassword = resetPassword
-	}
-	if initialPassword == "" {
-		return errors.New("set ADMIN_PASS or -admin-pass to create the initial administrator")
-	}
-	hashed, err := hashPassword(initialPassword)
-	if err != nil {
-		return err
-	}
-	admin = User{
-		Username: username,
-		Password: hashed,
-		Admin:    true,
-	}
-	if err := db.Create(&admin).Error; err != nil {
-		return err
-	}
-	logrus.Infof("管理员 [%s] 已创建", username)
-	return nil
+	})
 }

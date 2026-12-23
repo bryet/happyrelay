@@ -147,7 +147,7 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
                 <small className="muted">{entryEndpoint(outbound?.connect_host, Number(publicPort))}</small>}
             </label>
           </div>
-          {!inbounds.length && !ingress && <p className="muted field-help">暂无可用入口，请联系管理员添加节点。</p>}
+          {!inbounds.length && !ingress && <p className="muted field-help">暂无可用入口，请先添加节点。</p>}
           {inbound && permittedOutbounds.length < outbounds.length && <p className="muted field-help">出口列表已按出入口配对限制筛选。</p>}
           <label className="field">协议
             <span className="select-wrap"><select name="protocol" defaultValue={initial.protocol}>
@@ -174,6 +174,5 @@ function permittedPair(inbound: DeviceGroup | undefined, outbound: DeviceGroup) 
   const ids = (value = '') => value.split(',').map(item => item.trim()).filter(item => /^-?\d+$/.test(item)).map(Number)
   const exits = ids(inbound.allowed_out)
   const entries = ids(outbound.allowed_in)
-  if (inbound.allowed_out?.includes('禁止单端') && outbound.type === 'DeviceGroupType_OutboundByUser') return false
   return (!exits.length || exits.includes(outbound.id)) && (!entries.length || entries.includes(inbound.id))
 }

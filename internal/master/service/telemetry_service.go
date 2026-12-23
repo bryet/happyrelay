@@ -26,10 +26,10 @@ func ResolveNodeToken(handle string) string {
 type TelemetryService interface {
 	GetSystemInfo(ctx context.Context) map[string]interface{}
 	GetQueueInfo(ctx context.Context) (map[string]interface{}, error)
-	GetNodeRuleStatus(ctx context.Context, groupID uint) (*RuleSyncStatus, error)
-	SetNodeWeight(ctx context.Context, handle string, weight int) error
-	KickNode(ctx context.Context, handle string) error
-	KickOfflineNodes(ctx context.Context) error
+	GetNodeRuleStatus(ctx context.Context, owner uint, groupID uint) (*RuleSyncStatus, error)
+	SetNodeWeight(ctx context.Context, owner uint, handle string, weight int) error
+	KickNode(ctx context.Context, user *model.User, handle string) error
+	ClearOfflineProbes(ctx context.Context, user *model.User, handle string) (int, error)
 	ResolveNodeToken(ctx context.Context, handle string) (string, error)
 }
 
@@ -63,17 +63,11 @@ func parseNodeHandle(handle string) (uint, string, bool) {
 }
 
 func (s *telemetryService) GetSystemInfo(ctx context.Context) map[string]interface{} {
-	allowRegister := false
-	if siteInfo, err := DefaultConfigService.GetSiteInfo(ctx); err == nil {
-		allowRegister = siteInfo.AllowRegister
-	}
-
 	return map[string]interface{}{
 		"version":          "20261022-open",
 		"release_version":  BuildVersion,
 		"name":             "happyrelay",
 		"auth_required":    true,
-		"allow_register":   allowRegister,
 		"enable_functions": []string{"forward", "tunnel", "probe", "quic", "terminal", "redis"},
 	}
 }
@@ -97,13 +91,39 @@ func (s *telemetryService) GetQueueInfo(ctx context.Context) (map[string]interfa
 }
 
 // GetNodeRuleStatus 获取节点转发规则同步与健康遥测状态
-func (s *telemetryService) GetNodeRuleStatus(ctx context.Context, groupID uint) (*RuleSyncStatus, error) {
+func (s *telemetryService) GetNodeRuleStatus(ctx context.Context, owner uint, groupID uint) (*RuleSyncStatus, error) {
+	var group model.DeviceGroup
+	if err := model.DB.WithContext(ctx).First(&group, groupID).Error; err != nil {
+		return nil, errors.New("节点不存在")
+	}
+	if owner == 0 || group.UID != int64(owner) {
+		return nil, errors.New("无权操作该节点")
+	}
 	status, ok := GlobalNodeManager.GetRuleSyncStatus(groupID)
 	if !ok {
 		return nil, errors.New("节点未连接")
 	}
 	status.MasterTraffic = MasterTrafficDiagnostics()
 	return &status, nil
+}
+
+func ownedNodeKey(ctx context.Context, owner uint, handle string) (string, error) {
+	if owner == 0 {
+		return "", errors.New("missing node owner")
+	}
+	key, err := DefaultTelemetryService.ResolveNodeToken(ctx, handle)
+	if err != nil {
+		return "", err
+	}
+	token, _, _ := strings.Cut(key, "#")
+	var group model.DeviceGroup
+	if err := model.DB.WithContext(ctx).Where("token = ?", token).First(&group).Error; err != nil {
+		return "", errors.New("节点不存在")
+	}
+	if group.UID != int64(owner) {
+		return "", errors.New("无权操作该节点")
+	}
+	return key, nil
 }
 
 // ResolveNodeToken 将对外暴露的 handle (如 "node-1" 或 "node-1-<instanceID>") 解析为节点接入键 (Token 或 Token#InstanceID)
@@ -126,8 +146,8 @@ func (s *telemetryService) ResolveNodeToken(ctx context.Context, handle string) 
 }
 
 // SetNodeWeight 调整节点权重
-func (s *telemetryService) SetNodeWeight(ctx context.Context, handle string, weight int) error {
-	key, err := s.ResolveNodeToken(ctx, handle)
+func (s *telemetryService) SetNodeWeight(ctx context.Context, owner uint, handle string, weight int) error {
+	key, err := ownedNodeKey(ctx, owner, handle)
 	if err != nil {
 		return err
 	}
@@ -140,58 +160,35 @@ func (s *telemetryService) SetNodeWeight(ctx context.Context, handle string, wei
 	return nil
 }
 
-// KickNode 断开/清理指定节点
-func (s *telemetryService) KickNode(ctx context.Context, rawHandle string) error {
-	key, err := s.ResolveNodeToken(ctx, rawHandle)
+// KickNode 仅断开指定实例的控制连接，保留节点配置和离线记录。
+func (s *telemetryService) KickNode(ctx context.Context, user *model.User, handle string) error {
+	id, _, ok := parseNodeHandle(handle)
+	if !ok || id == 0 {
+		return ErrProbeChanged
+	}
+	groups, err := loadProbeGroups(ctx, user, id)
 	if err != nil {
 		return err
 	}
-	kicked := GlobalNodeManager.KickNode(key)
-
-	// 若设备组已无在线节点，或前端发起了删除离线机器操作，在数据库层面将其从探针隐藏或清理
-	if id, instID, ok := parseNodeHandle(rawHandle); ok {
-		var group model.DeviceGroup
-		if model.DB.WithContext(ctx).First(&group, id).Error == nil {
-			// 多节点场景下仅踢掉其中某台在线实例时，若组内仍有其他在线实例则不隐藏设备组
-			if instID != "" && kicked && GlobalNodeManager.IsNodeOnline(group.Token) {
-				return nil
-			}
-			if !kicked || !GlobalNodeManager.IsNodeOnline(group.Token) {
-				var ruleCount int64
-				model.DB.WithContext(ctx).Model(&model.ForwardRule{}).
-					Where("device_group_in = ? OR device_group_out = ?", group.ID, group.ID).
-					Count(&ruleCount)
-				if ruleCount == 0 && (group.Type == "single" || group.UID > 0) {
-					model.DB.WithContext(ctx).Delete(&group)
-				} else {
-					model.DB.WithContext(ctx).Model(&group).Update("hide_status", 1)
-				}
-			}
-		}
+	if len(groups) != 1 || !GlobalNodeManager.disconnectProbe(groups[0], handle, readOfflineSettings(ctx)) {
+		return ErrProbeChanged
 	}
 	return nil
 }
 
-// KickOfflineNodes 批量清理所有离线节点
-func (s *telemetryService) KickOfflineNodes(ctx context.Context) error {
-	GlobalNodeManager.KickOfflineNodes()
-
-	// 遍历所有未隐藏的设备组，若离线且无规则引用，从探针隐藏或清理
-	var dgs []model.DeviceGroup
-	if model.DB.WithContext(ctx).Where("hide_status = 0").Find(&dgs).Error == nil {
-		for _, dg := range dgs {
-			if !GlobalNodeManager.IsNodeOnline(dg.Token) {
-				var ruleCount int64
-				model.DB.WithContext(ctx).Model(&model.ForwardRule{}).
-					Where("device_group_in = ? OR device_group_out = ?", dg.ID, dg.ID).
-					Count(&ruleCount)
-				if ruleCount == 0 && (dg.Type == "single" || dg.UID > 0) {
-					model.DB.WithContext(ctx).Delete(&dg)
-				} else {
-					model.DB.WithContext(ctx).Model(&dg).Update("hide_status", 1)
-				}
-			}
+// ClearOfflineProbes 空 handle 表示清理探针页面全部离线实例。
+func (s *telemetryService) ClearOfflineProbes(ctx context.Context, user *model.User, handle string) (int, error) {
+	var groupID uint
+	if handle != "" {
+		id, _, ok := parseNodeHandle(handle)
+		if !ok || id == 0 {
+			return 0, ErrProbeChanged
 		}
+		groupID = id
 	}
-	return nil
+	groups, err := loadProbeGroups(ctx, user, groupID)
+	if err != nil {
+		return 0, err
+	}
+	return GlobalNodeManager.clearOfflineProbes(groups, handle, readOfflineSettings(ctx)), nil
 }

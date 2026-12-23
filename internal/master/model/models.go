@@ -37,8 +37,6 @@ type User struct {
 	IPLimit            int64     `gorm:"column:ip_limit" json:"ip_limit"`
 	ConnectionLimit    int64     `gorm:"column:connection_limit" json:"connection_limit"`
 	Banned             bool      `gorm:"column:banned" json:"banned"`
-	Admin              bool      `gorm:"column:admin" json:"admin"`
-	AllowDevice        bool      `gorm:"column:allow_device" json:"allow_device"`
 	TOTPSecret         string    `gorm:"column:totp_secret;not null;default:''" json:"-"`
 	TOTPEnabled        bool      `gorm:"column:totp_enabled;not null;default:false" json:"totp_enabled"`
 	TOTPRecoveryHashes string    `gorm:"column:totp_recovery_hashes;not null;default:''" json:"-"`
@@ -80,13 +78,11 @@ func (ForwardRule) TableName() string { return "forward_rules" }
 
 // DeviceGroup 节点设备组
 type DeviceGroup struct {
-	AccessMode         string    `gorm:"column:access_mode;not null;default:shared" json:"access_mode"`
-	AllowedUserIDs     string    `gorm:"column:allowed_user_ids;not null;default:''" json:"allowed_user_ids"`
 	ID                 uint      `gorm:"primaryKey;autoIncrement" json:"id"`
 	CreatedAt          time.Time `gorm:"column:created_at" json:"created_at"`
 	UpdatedAt          time.Time `gorm:"column:updated_at" json:"updated_at"`
 	Name               string    `gorm:"column:name" json:"name"`
-	Type               string    `gorm:"column:type" json:"type"` // "in", "out", "tunnel"
+	Type               string    `gorm:"column:type" json:"type"` // "in" or "out"
 	Token              string    `gorm:"column:token" json:"token"`
 	UID                int64     `gorm:"column:uid" json:"uid"`
 	TrafficUsed        int64     `gorm:"column:traffic_used;not null;default:0" json:"traffic_used"`
@@ -153,12 +149,12 @@ type DeviceGroupFolderRel struct {
 
 func (DeviceGroupFolderRel) TableName() string { return "device_group_folder_rels" }
 
-// AuditLog 管理员高危操作审计日志
+// AuditLog 面板操作审计日志
 type AuditLog struct {
 	ID            uint      `gorm:"primaryKey;autoIncrement" json:"id"`
 	CreatedAt     time.Time `gorm:"column:created_at;index" json:"created_at"`
-	AdminID       uint      `gorm:"column:admin_id;index" json:"admin_id"`
-	AdminUsername string    `gorm:"column:admin_username;index" json:"admin_username"`
+	ActorID       uint      `gorm:"column:actor_id;index" json:"actor_id"`
+	ActorUsername string    `gorm:"column:actor_username;index" json:"actor_username"`
 	Action        string    `gorm:"column:action;index" json:"action"`
 	TargetType    string    `gorm:"column:target_type" json:"target_type"`
 	TargetID      string    `gorm:"column:target_id" json:"target_id"`

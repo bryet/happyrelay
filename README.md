@@ -26,7 +26,6 @@ Go 版本以 [go.mod](go.mod) 为准。前端 Node.js 版本以 [frontend/packag
 mkdir -p build
 CGO_ENABLED=0 go build -trimpath -o build/master ./cmd/master
 CGO_ENABLED=0 go build -trimpath -o build/node ./cmd/node
-CGO_ENABLED=0 go build -trimpath -o build/maintenance ./cmd/maintenance
 npm --prefix frontend ci
 npm --prefix frontend run build
 node docs/manual/build_site.mjs
@@ -35,17 +34,18 @@ cp -a frontend/dist/. public/console/
 cp -a docs/manual/site/. public/docs/
 ```
 
-创建主控配置可参考 [config.example.yml](config.example.yml)。管理员首次初始化、HTTPS、systemd 与节点接入步骤见手动部署指南。
+创建主控配置可参考 [config.example.yml](config.example.yml)。初始面板账号设置、HTTPS、systemd 与节点接入步骤见手动部署指南。
 
-`deps/smux`、`deps/quic-go` 是 `go.mod` 指定的本地依赖源码，构建时必须保留。`internal/master/geoip/country.mmdb.gz` 是内嵌地区数据库；`public/` 中的探针、终端及其静态资源也是主控运行资源。
+`deps/smux`、`deps/quic-go` 是 `go.mod` 指定的本地依赖源码，构建时必须保留。`internal/master/geoip/country.mmdb.gz` 是内嵌地区数据库；`public/` 中的终端和控制台静态资源也是主控运行资源。
 
 ## 使用
 
 - 控制台：`/console/`；使用手册：`/docs/`。
-- 节点管理提供隧道入口、隧道出口；单端隧道使用左侧独立页面。
+- 节点管理统一提供隧道入口和隧道出口。
+- 项目面向个人自用，仅支持一个登录账号，不提供注册或多账号功能，也不区分管理员和普通用户。
 - 规则弹窗第一行是隧道入口和监听端口，第二行是隧道出口和连接端口。
 - 连接端口可指定 NAT 公网映射；出口继续共用原隧道监听，默认 `28888` 或节点既有配置。
-- 回环目标指向执行目标拨号的节点本机；规则与 UID 授权、私网策略和资源预算仍生效。
+- 回环目标指向执行目标拨号的节点本机；出入口配对策略、目标校验和资源限制仍生效。
 - 节点保持持久 journal 和流量确认水位，升级时保留数据、配置和持久状态。
 
 ## 文档

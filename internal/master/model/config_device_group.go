@@ -10,11 +10,9 @@ import (
 const (
 	DGTypeInbound        = "in"
 	DGTypeOutboundBySite = "out"
-	DGTypeOutboundByUser = "tunnel"
 
 	DGTypeFullInbound        = "DeviceGroupType_Inbound"
 	DGTypeFullOutboundBySite = "DeviceGroupType_OutboundBySite"
-	DGTypeFullOutboundByUser = "DeviceGroupType_OutboundByUser"
 )
 
 // DeviceGroupConfig 设备组标准化扩展配置
@@ -39,19 +37,14 @@ func (dg *DeviceGroup) FullType() string {
 		return DGTypeFullInbound
 	case "out", "outbound", "outbound_by_site", DGTypeFullOutboundBySite:
 		return DGTypeFullOutboundBySite
-	case "tunnel", "user", "outbound_by_user", DGTypeFullOutboundByUser:
-		return DGTypeFullOutboundByUser
 	case "":
-		if dg.UID > 0 {
-			return DGTypeFullOutboundByUser
-		}
 		return DGTypeFullInbound
 	default:
 		return ""
 	}
 }
 
-// NormalizedType 获取节点标准类型字符串 ("in", "out", "tunnel")，不支持的类型返回空字符串。
+// NormalizedType 获取节点标准类型字符串 ("in" 或 "out")，不支持的类型返回空字符串。
 func (dg *DeviceGroup) NormalizedType() string {
 	if dg == nil {
 		return DGTypeInbound
@@ -61,12 +54,7 @@ func (dg *DeviceGroup) NormalizedType() string {
 		return DGTypeInbound
 	case "out", "outbound", "outbound_by_site", DGTypeFullOutboundBySite:
 		return DGTypeOutboundBySite
-	case "tunnel", "user", "outbound_by_user", DGTypeFullOutboundByUser:
-		return DGTypeOutboundByUser
 	case "":
-		if dg.UID > 0 {
-			return DGTypeOutboundByUser
-		}
 		return DGTypeInbound
 	default:
 		return ""
@@ -78,24 +66,15 @@ func (dg *DeviceGroup) IsInbound() bool {
 	return dg != nil && dg.NormalizedType() == DGTypeInbound
 }
 
-// IsOutbound 判断是否为隧道出口或单端隧道节点
+// IsOutbound 判断是否为隧道出口节点
 func (dg *DeviceGroup) IsOutbound() bool {
-	if dg == nil {
-		return false
-	}
-	t := dg.NormalizedType()
-	return t == DGTypeOutboundBySite || t == DGTypeOutboundByUser
-}
-
-// IsSingleTunnel 判断是否为用户单端隧道出口
-func (dg *DeviceGroup) IsSingleTunnel() bool {
-	return dg != nil && dg.NormalizedType() == DGTypeOutboundByUser
+	return dg != nil && dg.NormalizedType() == DGTypeOutboundBySite
 }
 
 // ValidateConfiguration rejects unsupported node types and retired configuration fields.
 func (dg *DeviceGroup) ValidateConfiguration() error {
 	if dg == nil || dg.NormalizedType() == "" {
-		return errors.New("节点类型仅支持隧道入口、隧道出口和单端隧道")
+		return errors.New("节点类型仅支持隧道入口和隧道出口")
 	}
 	if strings.TrimSpace(dg.Config) == "" {
 		return nil
@@ -117,7 +96,7 @@ func (dg *DeviceGroup) GetParsedConfig() *DeviceGroupConfig {
 	}
 	cfg := ParseDeviceGroupConfig(dg.Config)
 	if cfg.Protocol == "" {
-		if dg.IsSingleTunnel() || dg.NormalizedType() == DGTypeOutboundBySite {
+		if dg.NormalizedType() == DGTypeOutboundBySite {
 			cfg.Protocol = "tls_simple"
 		}
 	}

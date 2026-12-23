@@ -47,15 +47,12 @@ type BatchChangeRequest struct {
 	JsonSettings  string `json:"json_settings"`
 }
 
-// SearchRules 跨用户/管理端多维检索规则 (Station 6)
-func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, targetUID int64, req SearchRuleRequest) ([]RuleDTO, error) {
-	query := model.DB.WithContext(ctx).Model(&model.ForwardRule{})
-
-	if targetUID > 0 {
-		query = query.Where("uid = ?", targetUID)
-	} else if user != nil {
-		query = query.Where("uid = ?", user.ID)
+// SearchRules 搜索当前面板账号的转发规则。
+func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, req SearchRuleRequest) ([]RuleDTO, error) {
+	if user == nil || user.Banned {
+		return nil, ErrRuleUnauthorized
 	}
+	query := model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", user.ID)
 
 	if req.Name != "" {
 		query = query.Where("name LIKE ?", "%"+req.Name+"%")
@@ -75,15 +72,6 @@ func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, 
 		return nil, err
 	}
 
-	userMap := make(map[int64]string)
-	var users []model.User
-	if err := model.DB.WithContext(ctx).Select("id, username").Find(&users).Error; err != nil {
-		return nil, err
-	}
-	for _, u := range users {
-		userMap[int64(u.ID)] = fmt.Sprintf("%s (#%d)", u.Username, u.ID)
-	}
-
 	dtoList := make([]RuleDTO, 0, len(rules))
 	failed := GlobalNodeManager.FailedForwardRuleIDs()
 	for _, r := range rules {
@@ -93,13 +81,8 @@ func (s *forwardRuleService) SearchRules(ctx context.Context, user *model.User, 
 		if _, ok := failed[r.ID]; ok || r.Status == "failed" {
 			r.Status = "ForwardRuleStatus_Failed"
 		}
-		uName := userMap[r.UID]
-		if uName == "" {
-			uName = fmt.Sprintf("UID #%d", r.UID)
-		}
 		dtoList = append(dtoList, RuleDTO{
 			ForwardRule:      r,
-			DisplayUsername:  uName,
 			DisplayName:      fmt.Sprintf("%s (#%d)", r.Name, r.ID),
 			DisplayTraffic:   fmt.Sprintf("%.2f GiB", float64(r.TrafficUsed)/(1024*1024*1024)),
 			DisplayUpdatedAt: r.UpdatedAt.Format("2006-01-02 15:04:05"),
@@ -119,27 +102,26 @@ func matchesRuleDestination(rule model.ForwardRule, dest string) bool {
 }
 
 // BatchCreateRules 批量导入创建转发规则 (Station 6)
-func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.User, targetUID int64, folderID uint, req BatchCreateRequest) (int, int, error) {
+func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.User, folderID uint, req BatchCreateRequest) (int, int, error) {
+	if user == nil || user.Banned {
+		return 0, 0, ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	if req.DeviceGroupIn <= 0 {
 		return 0, 0, errors.New("请先选择入口设备组")
 	}
 
 	db := model.DB.WithContext(ctx)
-	if err := validateForwardDeviceGroups(db, user, targetUID, req.DeviceGroupIn, req.DeviceGroupOut); err != nil {
+	if err := validateForwardDeviceGroups(db, user, ownerUID, req.DeviceGroupIn, req.DeviceGroupOut); err != nil {
 		return 0, 0, err
 	}
 
-	var targetUser model.User
-	if user != nil && int64(user.ID) == targetUID {
-		targetUser = *user
-	} else {
-		_ = model.DB.WithContext(ctx).First(&targetUser, targetUID).Error
-	}
+	account := *user
 	var currentRuleCount int64
-	if targetUser.MaxRules > 0 {
-		model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", targetUID).Count(&currentRuleCount)
-		if currentRuleCount >= targetUser.MaxRules {
-			return 0, 0, fmt.Errorf("已达到最大规则数限制 (%d/%d)，无法继续导入", currentRuleCount, targetUser.MaxRules)
+	if account.MaxRules > 0 {
+		model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", ownerUID).Count(&currentRuleCount)
+		if currentRuleCount >= account.MaxRules {
+			return 0, 0, fmt.Errorf("已达到最大规则数限制 (%d/%d)，无法继续导入", currentRuleCount, account.MaxRules)
 		}
 	}
 
@@ -147,7 +129,7 @@ func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.U
 	_ = model.DB.WithContext(ctx).First(&inDG, req.DeviceGroupIn).Error
 	intervals := ParsePortRanges(inDG.PortRange)
 
-	if err := CheckForwardFolder(model.DB.WithContext(ctx), targetUID, folderID); err != nil {
+	if err := CheckForwardFolder(model.DB.WithContext(ctx), ownerUID, folderID); err != nil {
 		return 0, 0, err
 	}
 	common := req.Config
@@ -178,7 +160,7 @@ func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.U
 			continue
 		}
 		if rule.DeviceGroupOut != req.DeviceGroupOut {
-			if err := validateForwardDeviceGroups(db, user, targetUID, req.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
+			if err := validateForwardDeviceGroups(db, user, ownerUID, req.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
 				rejectedCount++
 				continue
 			}
@@ -199,12 +181,12 @@ func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.U
 			}
 		}
 
-		if targetUser.MaxRules > 0 && (currentRuleCount+int64(createdCount)) >= targetUser.MaxRules {
+		if account.MaxRules > 0 && (currentRuleCount+int64(createdCount)) >= account.MaxRules {
 			rejectedCount++
 			continue
 		}
 
-		rule.UID = targetUID
+		rule.UID = ownerUID
 		rule.ListenPort = listenPort
 		rule.DeviceGroupIn = req.DeviceGroupIn
 		if err := saveAndPushForwardRule(ctx, &rule, folderID); err != nil {
@@ -257,7 +239,11 @@ func parseBatchRule(line string, commonConfig map[string]interface{}, defaultOut
 }
 
 // BatchUpdateRules 批量更新规则属性 (Station 6)
-func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.User, targetUID int64, items []BatchUpdateItem) error {
+func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.User, items []BatchUpdateItem) error {
+	if user == nil || user.Banned {
+		return ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	if len(items) > 128 {
 		return errors.New("批量修改最多128项")
 	}
@@ -328,14 +314,9 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 	}
 
 	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if user != nil {
-			targetUID = int64(user.ID)
-		}
 		for _, up := range prepared {
 			q := tx.Model(&model.ForwardRule{}).Where("id IN ?", up.IDs)
-			if targetUID > 0 {
-				q = q.Where("uid = ?", targetUID)
-			}
+			q = q.Where("uid = ?", ownerUID)
 			if up.Column == "config_patch" {
 				if err := mergeForwardRuleTuning(tx, q, up.Value.(map[string]interface{})); err != nil {
 					return err
@@ -347,26 +328,12 @@ func (s *forwardRuleService) BatchUpdateRules(ctx context.Context, user *model.U
 		if len(routeIDs) > 0 {
 			var rules []model.ForwardRule
 			q := tx.Select("id", "uid", "listen_port", "device_group_in", "device_group_out").Where("id IN ?", routeIDs)
-			if targetUID > 0 {
-				q = q.Where("uid = ?", targetUID)
-			}
+			q = q.Where("uid = ?", ownerUID)
 			if err := q.Find(&rules).Error; err != nil {
 				return err
 			}
-			owners := make(map[int64]model.User)
 			for _, rule := range rules {
-				actor := user
-				if targetUID == 0 && user != nil && user.Admin {
-					owner, ok := owners[rule.UID]
-					if !ok {
-						if err := tx.Where("id = ?", rule.UID).First(&owner).Error; err != nil {
-							return fmt.Errorf("无法读取规则 #%d 的用户: %w", rule.ID, err)
-						}
-						owners[rule.UID] = owner
-					}
-					actor = &owner
-				}
-				if err := validateForwardDeviceGroups(tx, actor, rule.UID, rule.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
+				if err := validateForwardDeviceGroups(tx, user, rule.UID, rule.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
 					return fmt.Errorf("规则 #%d: %w", rule.ID, err)
 				}
 				if changedEntrances[rule.ID] {
@@ -456,13 +423,17 @@ func validateMovedForwardPort(tx *gorm.DB, rule model.ForwardRule) error {
 }
 
 // BatchChangeRules 批量端口匹配修改规则 (Station 6)
-func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.User, targetUID int64, req BatchChangeRequest) (int, int, error) {
+func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.User, req BatchChangeRequest) (int, int, error) {
+	if user == nil || user.Banned {
+		return 0, 0, ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	if req.DeviceGroupIn <= 0 {
 		return 0, 0, errors.New("请先选择入口设备组")
 	}
 
 	db := model.DB.WithContext(ctx)
-	if _, err := loadForwardDeviceGroup(db, user, targetUID, req.DeviceGroupIn, "入口"); err != nil {
+	if _, err := loadForwardDeviceGroup(db, user, ownerUID, req.DeviceGroupIn, "入口"); err != nil {
 		return 0, 0, err
 	}
 
@@ -516,7 +487,7 @@ func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.U
 		}
 
 		var rule model.ForwardRule
-		err := model.DB.WithContext(ctx).Where("device_group_in = ? AND listen_port = ? AND uid = ?", req.DeviceGroupIn, matchedPort, targetUID).First(&rule).Error
+		err := model.DB.WithContext(ctx).Where("device_group_in = ? AND listen_port = ? AND uid = ?", req.DeviceGroupIn, matchedPort, ownerUID).First(&rule).Error
 		if err != nil {
 			continue
 		}
@@ -548,7 +519,7 @@ func (s *forwardRuleService) BatchChangeRules(ctx context.Context, user *model.U
 			rejectedCount++
 			continue
 		}
-		if err := validateForwardDeviceGroups(db, user, targetUID, rule.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
+		if err := validateForwardDeviceGroups(db, user, ownerUID, rule.DeviceGroupIn, rule.DeviceGroupOut); err != nil {
 			rejectedCount++
 			continue
 		}

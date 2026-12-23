@@ -54,6 +54,7 @@ type ConnectedNode struct {
 	ConnectedAt                 time.Time `json:"connected_at"`
 	LastSeen                    time.Time `json:"last_seen"`
 	offlineGrace                time.Duration
+	probeCleared                bool                       // 只对当前离线记录生效，重连或心跳后自动恢复。
 	Metrics                     protocol.SystemMetrics     `json:"metrics"`
 	Conn                        *websocket.Conn            `json:"-"`
 	SendChan                    chan []byte                `json:"-"`
@@ -116,11 +117,12 @@ func (n *ConnectedNode) InstanceKey() string {
 	return n.Token
 }
 
-func (n *ConnectedNode) Handle(multi bool) string {
+// Handle 始终标识同一个物理实例，不随组内其他实例上下线而改变。
+func (n *ConnectedNode) Handle() string {
 	if n == nil {
 		return ""
 	}
-	if multi && n.InstanceID != "" {
+	if n.InstanceID != "" {
 		return fmt.Sprintf("node-%d-%s", n.ID, n.InstanceID)
 	}
 	return fmt.Sprintf("node-%d", n.ID)
@@ -449,8 +451,8 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 	_ = conn.SetReadDeadline(time.Now().Add(timeout))
 	conn.SetPongHandler(func(string) error {
 		m.mu.Lock()
-		if m.isRegisteredLocked(node) {
-			node.LastSeen = time.Now()
+		if node.Online && m.isRegisteredLocked(node) {
+			node.markSeenLocked(time.Now())
 		}
 		m.mu.Unlock()
 		return conn.SetReadDeadline(time.Now().Add(timeout))
@@ -479,13 +481,13 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 			if err := json.Unmarshal(hbBytes, &hb); err == nil {
 				valid := validDiagnostics(hb.Diagnostics, node.BootID)
 				m.mu.Lock()
-				if m.isRegisteredLocked(node) {
+				if node.Online && m.isRegisteredLocked(node) {
 					node.Metrics = hb.Metrics
 					if valid {
 						node.Diagnostics = hb.Diagnostics
 						node.DiagnosticsReceivedAtMS = time.Now().UnixMilli()
 					}
-					node.LastSeen = time.Now()
+					node.markSeenLocked(time.Now())
 				}
 				m.mu.Unlock()
 				m.observeUpdateRestart(node)
@@ -803,81 +805,35 @@ func (m *NodeManager) GetNodeWeight(key string) int {
 	return 1
 }
 
-// KickNode 断开/移除指定节点实例（支持 bare Token 或 Token#InstanceID）
-func (m *NodeManager) KickNode(key string) bool {
-	m.mu.Lock()
-	node := m.findNodeByKeyLocked(key)
-	if node == nil {
-		m.mu.Unlock()
-		return false
+// GetStatusList 获取面板可见节点的状态列表，支持一组多个物理节点实例。
+func (m *NodeManager) GetStatusList(ctx context.Context, user *model.User) ([]interface{}, error) {
+	dgs, err := loadProbeGroups(ctx, user, 0)
+	if err != nil {
+		return nil, err
 	}
-	node.Online = false
-	delete(m.nodes, m.nodeKeyLocked(node))
-	m.mu.Unlock()
-	if node.Conn != nil {
-		_ = node.Conn.Close()
-	}
-	m.ScheduleAllRulePlans()
-	return true
-}
-
-// IsNodeOnline 判断指定 Token 的设备组当前是否至少有一个在线物理节点实例
-func (m *NodeManager) IsNodeOnline(token string) bool {
+	offline := readOfflineSettings(ctx)
+	visible := probeGroupsByID(dgs)
+	byGroup := make(map[uint][]*ConnectedNode, len(dgs))
+	// 单次快照不能混用批量清理前后的实例。
 	m.mu.RLock()
-	defer m.mu.RUnlock()
-	downThreshold := 30 * time.Second
-	for _, node := range m.nodesByTokenLocked(token) {
-		if node.Online && time.Since(node.LastSeen) < downThreshold {
-			return true
-		}
-	}
-	return false
-}
-
-// KickOfflineNodes 清理所有已离线的节点
-func (m *NodeManager) KickOfflineNodes() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	count := 0
-	for token, node := range m.nodes {
-		if !node.Online || time.Since(node.LastSeen) > 30*time.Second {
-			if node.Conn != nil {
-				_ = node.Conn.Close()
-			}
-			delete(m.nodes, token)
-			count++
-		}
-	}
-	return count
-}
-
-// GetStatusList 获取所有节点的状态列表 (供设备运维与 tz.html / tz2.html 探针展示，支持 1:N 多物理节点实例)
-func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
-	var dgs []model.DeviceGroup
-	if err := model.DB.Find(&dgs).Error; err != nil {
-		return []interface{}{}
-	}
-	offline := readOfflineSettings(context.Background())
 	now := time.Now()
+	for _, node := range m.nodes {
+		group := visible[node.ID]
+		if group != nil && node.Token == group.Token && !node.probeCleared {
+			byGroup[node.ID] = append(byGroup[node.ID], cloneConnectedNodeLocked(node))
+		}
+	}
+	m.mu.RUnlock()
 	result := make([]interface{}, 0, len(dgs))
-	buildAdminServer := func(dg model.DeviceGroup, node *ConnectedNode, handle, displayName string, online bool) map[string]interface{} {
-		var metrics protocol.SystemMetrics
-		var probeIP netip.Addr
-		var lastSeen, lastSync int64
-		var version, hostname string
-		var maintenance protocol.NodeMaintenance
-		weight := m.GetNodeWeight(dg.Token)
-		if node != nil {
-			metrics, lastSeen, version, maintenance = node.Metrics, node.LastSeen.Unix(), node.Version, node.Maintenance
-			hostname = node.Hostname
-			if !node.lastRuleSync.IsZero() {
-				lastSync = node.lastRuleSync.Unix()
-			}
-			probeIP = node.probeIP
-			if !probeIP.IsValid() {
-				probeIP = parseProbeIP(node.RemoteIP)
-			}
-			weight = m.GetNodeWeightForNode(node)
+	buildNodeServer := func(dg model.DeviceGroup, node *ConnectedNode, displayName string, online bool) map[string]interface{} {
+		metrics, lastSeen := node.Metrics, node.LastSeen.Unix()
+		var lastSync int64
+		if !node.lastRuleSync.IsZero() {
+			lastSync = node.lastRuleSync.Unix()
+		}
+		probeIP := node.probeIP
+		if !probeIP.IsValid() {
+			probeIP = parseProbeIP(node.RemoteIP)
 		}
 		addressSource := "control"
 		if !probeIP.IsValid() {
@@ -926,18 +882,14 @@ func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
 		if host.ProcessCount == nil {
 			unavailable = append(unavailable, "process_count")
 		}
-		instanceID := ""
-		if node != nil {
-			instanceID = node.InstanceID
-		}
 		return map[string]interface{}{
-			"handle":             handle,
-			"instance_id":        instanceID,
+			"handle":             node.Handle(),
+			"instance_id":        node.InstanceID,
 			"name":               displayName,
 			"online":             online,
 			"is_online":          online,
-			"remote_terminal":    online && maintenance.Terminal,
-			"remote_update":      online && maintenance.Update,
+			"remote_terminal":    online && node.Maintenance.Terminal,
+			"remote_update":      online && node.Maintenance.Update,
 			"last_seen":          lastSeen,
 			"last_pull":          now.Unix(),
 			"last_sync":          lastSync,
@@ -949,9 +901,9 @@ func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
 			"ip6_scope":          scope6,
 			"ip_source":          addressSource,
 			"configured_address": configuredAddress,
-			"weight":             weight,
+			"weight":             m.GetNodeWeightForNode(node),
 			"system_info": map[string]interface{}{
-				"hostname":         hostname,
+				"hostname":         node.Hostname,
 				"boot_time":        bootTime,
 				"mem_total":        metrics.MemTotal,
 				"disk_total":       host.DiskTotal,
@@ -959,7 +911,7 @@ func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
 				"platform":         host.Platform,
 				"platform_version": host.PlatformVersion,
 				"arch":             host.Arch,
-				"version":          version,
+				"version":          node.Version,
 				"cpu":              append([]string{}, host.CPUModels...),
 			},
 			"system_state": map[string]interface{}{
@@ -984,103 +936,59 @@ func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
 	}
 
 	for _, dg := range dgs {
-		// 在探针中隐藏：hide_status 为 1 (仅隐藏探针) 或 2 (全部隐藏) 时，探针接口中过滤该节点
-		if !canViewDevice(user, dg) || (!user.Admin && dg.HideStatus == 1) {
+		// 清理或过期后不再为设备组生成离线占位行。
+		snapshots := byGroup[dg.ID]
+		if len(snapshots) == 0 {
 			continue
 		}
-
+		sortConnectedNodes(snapshots)
 		downThreshold, _ := offline.durations(dg.ID, controlTimeout(dg.DownSec))
 		nodeName := strings.TrimSpace(dg.Name)
 		if nodeName == "" {
 			nodeName = fmt.Sprintf("未命名节点 (#%d)", dg.ID)
 		}
 
-		m.mu.RLock()
-		rawNodes := m.nodesByTokenLocked(dg.Token)
-		snapshots := make([]*ConnectedNode, 0, len(rawNodes))
-		for _, n := range rawNodes {
-			snapshots = append(snapshots, cloneConnectedNodeLocked(n))
-		}
-		m.mu.RUnlock()
-
 		multi := len(snapshots) > 1
 		onlineCount := 0
-		if !user.Admin {
-			servers := make([]map[string]interface{}, 0, max(1, len(snapshots)))
-			if len(snapshots) == 0 {
-				servers = append(servers, map[string]interface{}{
-					"handle": fmt.Sprintf("node-%d", dg.ID),
-					"name":   nodeName,
-					"online": false,
-				})
-			} else {
-				for idx, n := range snapshots {
-					isOn := n.Online && now.Sub(n.LastSeen) < downThreshold
-					if isOn {
-						onlineCount++
-					}
-					label := nodeName
-					if multi {
-						label = fmt.Sprintf("%s #%d", nodeName, idx+1)
-					}
-					servers = append(servers, map[string]interface{}{
-						"handle": n.Handle(multi),
-						"name":   label,
-						"online": isOn,
-					})
+		servers := make([]map[string]interface{}, 0, len(snapshots))
+		labelCounts := make(map[string]int, len(snapshots))
+		baseLabels := make([]string, len(snapshots))
+		for i, n := range snapshots {
+			lbl := strings.TrimSpace(n.Hostname)
+			if lbl == "" {
+				ip := n.probeIP
+				if !ip.IsValid() {
+					ip = parseProbeIP(n.RemoteIP)
+				}
+				if ip.IsValid() {
+					lbl = ip.String()
+				} else if n.InstanceID != "" {
+					lbl = n.InstanceID
+				} else {
+					lbl = fmt.Sprintf("#%d", i+1)
 				}
 			}
-			result = append(result, map[string]interface{}{
-				"id": dg.ID, "gid": dg.ID, "name": nodeName, "type": dg.Type,
-				"gType": dg.FullType(), "online": onlineCount > 0, "display_num": onlineCount,
-				"servers": servers,
-			})
-			continue
+			baseLabels[i] = lbl
+			labelCounts[lbl]++
 		}
-
-		servers := make([]map[string]interface{}, 0, max(1, len(snapshots)))
-		if len(snapshots) == 0 {
-			servers = append(servers, buildAdminServer(dg, nil, fmt.Sprintf("node-%d", dg.ID), nodeName, false))
-		} else {
-			labelCounts := make(map[string]int, len(snapshots))
-			baseLabels := make([]string, len(snapshots))
-			for i, n := range snapshots {
-				lbl := strings.TrimSpace(n.Hostname)
-				if lbl == "" {
-					ip := n.probeIP
-					if !ip.IsValid() {
-						ip = parseProbeIP(n.RemoteIP)
-					}
-					if ip.IsValid() {
-						lbl = ip.String()
-					} else if n.InstanceID != "" {
-						lbl = n.InstanceID
-					} else {
-						lbl = fmt.Sprintf("#%d", i+1)
-					}
-				}
-				baseLabels[i] = lbl
-				labelCounts[lbl]++
+		for i, n := range snapshots {
+			isOn := n.probeOnline(now, downThreshold)
+			if isOn {
+				onlineCount++
 			}
-			for i, n := range snapshots {
-				isOn := n.Online && now.Sub(n.LastSeen) < downThreshold
-				if isOn {
-					onlineCount++
-				}
-				displayName := nodeName
-				if multi {
-					lbl := baseLabels[i]
-					if labelCounts[lbl] > 1 && n.InstanceID != "" {
-						shortID := n.InstanceID
-						if len(shortID) > 6 {
-							shortID = shortID[:6]
-						}
-						lbl = fmt.Sprintf("%s · %s", lbl, shortID)
+			displayName := nodeName
+			if multi {
+				lbl := baseLabels[i]
+				if labelCounts[lbl] > 1 && n.InstanceID != "" {
+					shortID := n.InstanceID
+					if len(shortID) > 6 {
+						shortID = shortID[:6]
 					}
-					displayName = fmt.Sprintf("%s (%s)", nodeName, lbl)
+					lbl = fmt.Sprintf("%s · %s", lbl, shortID)
 				}
-				servers = append(servers, buildAdminServer(dg, n, n.Handle(multi), displayName, isOn))
+				displayName = fmt.Sprintf("%s (%s)", nodeName, lbl)
 			}
+			servers = append(servers, buildNodeServer(dg, n, displayName, isOn))
 		}
 
 		result = append(result, map[string]interface{}{
@@ -1096,5 +1004,5 @@ func (m *NodeManager) GetStatusList(user *model.User) []interface{} {
 		})
 	}
 
-	return result
+	return result, nil
 }

@@ -10,16 +10,16 @@ import (
 )
 
 type AuditLogQuery struct {
-	Admin   string
+	Actor   string
 	Action  string
 	Keyword string
 	Page    int
 	Size    int
 }
 
-// RecordAuditLog 写入一条管理员高危操作审计记录
-func RecordAuditLog(ctx context.Context, adminID uint, adminUsername, action, targetType, targetID, detail, ip string) {
-	if model.DB == nil || adminID == 0 || action == "" {
+// RecordAuditLog 写入一条面板操作审计记录。
+func RecordAuditLog(ctx context.Context, actorID uint, actorUsername, action, targetType, targetID, detail, ip string) {
+	if model.DB == nil || actorID == 0 || action == "" {
 		return
 	}
 	if len(detail) > 1024 {
@@ -27,8 +27,8 @@ func RecordAuditLog(ctx context.Context, adminID uint, adminUsername, action, ta
 	}
 	row := model.AuditLog{
 		CreatedAt:     time.Now(),
-		AdminID:       adminID,
-		AdminUsername: adminUsername,
+		ActorID:       actorID,
+		ActorUsername: actorUsername,
 		Action:        action,
 		TargetType:    targetType,
 		TargetID:      targetID,
@@ -51,15 +51,15 @@ func ListAuditLogs(ctx context.Context, q AuditLogQuery) ([]model.AuditLog, int6
 	}
 
 	tx := model.DB.WithContext(ctx).Model(&model.AuditLog{})
-	if s := strings.TrimSpace(q.Admin); s != "" {
-		tx = tx.Where("admin_username LIKE ?", "%"+s+"%")
+	if s := strings.TrimSpace(q.Actor); s != "" {
+		tx = tx.Where("actor_username LIKE ?", "%"+s+"%")
 	}
 	if s := strings.TrimSpace(q.Action); s != "" {
 		tx = tx.Where("action LIKE ?", "%"+s+"%")
 	}
 	if s := strings.TrimSpace(q.Keyword); s != "" {
 		like := "%" + s + "%"
-		tx = tx.Where("admin_username LIKE ? OR action LIKE ? OR target_type LIKE ? OR target_id LIKE ? OR detail LIKE ? OR ip LIKE ?",
+		tx = tx.Where("actor_username LIKE ? OR action LIKE ? OR target_type LIKE ? OR target_id LIKE ? OR detail LIKE ? OR ip LIKE ?",
 			like, like, like, like, like, like)
 	}
 

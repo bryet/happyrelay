@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HandleAdminReorder 实体排序 (支持 plan、usergroup、devicegroup 等实体的拖拽显示次序更新)
-func HandleAdminReorder(modelName string) gin.HandlerFunc {
+// HandlePanelReorder 更新面板资源的显示顺序。
+func HandlePanelReorder(modelName string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		uVal, exists := c.Get(middleware.ContextUserKey)
 		var currentUser *model.User
@@ -29,7 +29,10 @@ func HandleAdminReorder(modelName string) gin.HandlerFunc {
 					switch modelName {
 					case "devicegroup":
 						folderID, _ := strconv.Atoi(c.Query("folder_id"))
-						_ = service.DefaultDeviceGroupService.UpdateGroupOrder(c.Request.Context(), currentUser, folderID, id, req.ShowOrder[i])
+						if err := service.DefaultDeviceGroupService.UpdateGroupOrder(c.Request.Context(), currentUser, folderID, id, req.ShowOrder[i]); err != nil {
+							Fail(c, err.Error())
+							return
+						}
 					}
 				}
 			}

@@ -42,9 +42,6 @@ redis:
 operations:
   site_info:
     title: happyrelay
-    allow_register: false
-    allow_single_tunnel: true
-    register_captcha_policy: 0
     ui_style: obsidian
   site_notice: "欢迎使用 happyrelay"
   device-offline-notify-config:

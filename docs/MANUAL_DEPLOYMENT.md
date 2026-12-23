@@ -26,13 +26,15 @@ nano /opt/happyrelay/master/config.yml
 
 由本机 Nginx 反代时，保留默认的 `listen: "127.0.0.1:18888"`、空的 `tls-cert` 和 `tls-key`，并保留 `trusted-proxies` 中的 `127.0.0.1`。
 
-首次启动时设置管理员密码：
+首次启动时设置面板账号密码：
 
 ```bash
 cd /opt/happyrelay/master
 chmod 0600 config.yml
-./start-master.sh -admin-pass '替换为管理员密码'
+PANEL_USER='panel' PANEL_PASS='替换为面板密码' ./start-master.sh -bootstrap-only
 ```
+
+主控只支持这一个账号。启动时检测到多个账号，或 `PANEL_USER` 与已创建账号不一致时会停止启动，不会创建第二个账号。
 
 看到主控启动成功后按 Ctrl+C 停止前台进程，再启用压缩包内的 systemd 服务：
 
@@ -58,7 +60,7 @@ tar -xzf happyrelay-node-linux-amd64.tar.gz -C /opt
 nano /opt/happyrelay/node/config/node.env
 ```
 
-工作流已创建 `/opt/happyrelay/node` 的目录结构。填写主控地址和该节点令牌。HTTPS 主控地址使用 `https://域名`，节点会通过 WSS 建立加密控制连接。也可使用 `http://公网IP:18888`，此时控制连接为明文 WS，节点令牌和控制消息可能被网络旁路观察或篡改。隧道入口设 `NODE_OUTBOUND="0"`。隧道出口和单端隧道设 `NODE_OUTBOUND="1"`。默认端口为 `28888`，默认协议为 `quic`。
+工作流已创建 `/opt/happyrelay/node` 的目录结构。填写主控地址和该节点令牌。HTTPS 主控地址使用 `https://域名`，节点会通过 WSS 建立加密控制连接。也可使用 `http://公网IP:18888`，此时控制连接为明文 WS，主控端口必须允许节点访问。隧道入口设 `NODE_OUTBOUND="0"`，隧道出口设 `NODE_OUTBOUND="1"`。默认端口为 `28888`，默认协议为 `quic`。
 
 ```bash
 NODE_TOKEN="替换为节点令牌"

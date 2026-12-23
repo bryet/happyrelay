@@ -73,7 +73,6 @@ jobs:
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w -X happyrelay/internal/master/service.BuildVersion=${REL_VERSION}" -o "dist/bin/master_linux_${arch}" ./cmd/master
             CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w" -o "dist/bin/node_linux_${arch}" ./cmd/node
-            CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags="-s -w" -o "dist/bin/maintenance_linux_${arch}" ./cmd/maintenance
           done
 
       - name: Package self-contained release bundles
@@ -105,7 +104,6 @@ jobs:
             mkdir -p "$master_root/public/console" "$master_root/public/docs" "$master_root/public/download" "$master_root/public/config" "$master_root/data" "$master_root/logs" "$master_root/backups"
 
             install -m 0755 "dist/bin/master_linux_${arch}" "$master_root/master"
-            install -m 0755 "dist/bin/maintenance_linux_${arch}" "$master_root/maintenance"
             install -m 0755 scripts/release/start-master.sh "$master_root/start-master.sh"
             install -m 0644 scripts/release/happyrelay-master.service "$master_root/happyrelay-master.service"
             printf '%s\n' "$REL_VERSION" > "$master_root/VERSION"

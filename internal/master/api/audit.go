@@ -44,12 +44,12 @@ func inferAuditResource(path string) string {
 	case strings.Contains(path, "/user"):
 		return "user"
 	default:
-		return "admin"
+		return "panel"
 	}
 }
 
-// AdminAuditMiddleware 自动记录管理员所有成功的写操作（POST/PUT/DELETE/PATCH）
-func AdminAuditMiddleware() gin.HandlerFunc {
+// AuditMiddleware 记录面板成功的写操作。
+func AuditMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		method := c.Request.Method
 		if method != http.MethodPost && method != http.MethodPut && method != http.MethodDelete && method != http.MethodPatch {
@@ -77,8 +77,8 @@ func AdminAuditMiddleware() gin.HandlerFunc {
 		if !exists {
 			return
 		}
-		admin, ok := uVal.(*model.User)
-		if !ok || !admin.Admin {
+		operator, ok := uVal.(*model.User)
+		if !ok {
 			return
 		}
 		route := c.FullPath()
@@ -88,16 +88,16 @@ func AdminAuditMiddleware() gin.HandlerFunc {
 		action := method + " " + strings.TrimPrefix(route, "/api/v1")
 		targetType, targetID := inferAuditTarget(c)
 		detail := service.SanitizeAuditPayload(rawBody)
-		service.RecordAuditLog(c.Request.Context(), admin.ID, admin.Username, action, targetType, targetID, detail, c.ClientIP())
+		service.RecordAuditLog(c.Request.Context(), operator.ID, operator.Username, action, targetType, targetID, detail, c.ClientIP())
 	}
 }
 
-// HandleAdminAuditLogs 分页查询管理员操作审计日志
-func HandleAdminAuditLogs(c *gin.Context) {
+// HandleAuditLogs 分页查询面板操作审计日志。
+func HandleAuditLogs(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	size, _ := strconv.Atoi(c.DefaultQuery("size", "20"))
 	rows, total, err := service.ListAuditLogs(c.Request.Context(), service.AuditLogQuery{
-		Admin:   c.Query("admin"),
+		Actor:   c.Query("actor"),
 		Action:  c.Query("action"),
 		Keyword: c.Query("keyword"),
 		Page:    page,

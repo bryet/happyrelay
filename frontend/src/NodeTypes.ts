@@ -1,10 +1,9 @@
 export const nodeTypes = [
   { value: 'DeviceGroupType_Inbound', label: '隧道入口' },
   { value: 'DeviceGroupType_OutboundBySite', label: '隧道出口' },
-  { value: 'DeviceGroupType_OutboundByUser', label: '单端隧道' },
 ] as const
 
-export const managedNodeTypes = [nodeTypes[0], nodeTypes[1]] as const
+export const managedNodeTypes = nodeTypes
 
 export const isManagedNode = (value: unknown) => managedNodeTypes.some(type => type.value === nodeType(value))
 
@@ -14,8 +13,6 @@ export function nodeType(value: unknown): string {
       return 'DeviceGroupType_Inbound'
     case 'out': case 'outbound': case 'outbound_by_site': case 'DeviceGroupType_OutboundBySite':
       return 'DeviceGroupType_OutboundBySite'
-    case 'tunnel': case 'user': case 'outbound_by_user': case 'DeviceGroupType_OutboundByUser':
-      return 'DeviceGroupType_OutboundByUser'
     default:
       return ''
   }

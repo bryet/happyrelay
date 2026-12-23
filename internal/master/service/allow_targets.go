@@ -60,12 +60,6 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 	if len(rules) == 0 {
 		return nil
 	}
-	var adminIDs []uint
-	if err := model.DB.WithContext(ctx).Model(&model.User{}).
-		Where("admin = ?", true).
-		Pluck("id", &adminIDs).Error; err != nil {
-		return nil
-	}
 
 	needed := make(map[uint]struct{}, len(targetGroups))
 	for _, g := range targetGroups {
@@ -74,10 +68,6 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 	groupByID := make(map[uint]allowTargetGroupMeta, len(allGroups))
 	for _, g := range allGroups {
 		groupByID[g.ID] = g
-	}
-	adminUIDs := make(map[int64]bool, len(adminIDs))
-	for _, id := range adminIDs {
-		adminUIDs[int64(id)] = true
 	}
 	resolveTerminals := func(dgID uint) []uint {
 		dg, ok := groupByID[dgID]
@@ -134,7 +124,7 @@ func computeDeviceGroupAllowTargets(ctx context.Context, targetGroups []model.De
 			if !modelDG.IsInbound() && !modelDG.IsOutbound() {
 				continue
 			}
-			allowPrivate := adminUIDs[r.UID] || (modelDG.IsSingleTunnel() && r.UID > 0 && r.UID == dg.UID)
+			allowPrivate := true
 
 			set := targetSets[id]
 			for _, rawTarget := range ruleCfg.Targets {

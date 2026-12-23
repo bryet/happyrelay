@@ -4,7 +4,11 @@
 > 调研基线：`9aee390`（执行时重新记录实际 Git SHA）\
 > 参考截图：`/root/cs/QQ_2026-12-18_12-04-11.png`\
 > 截图 SHA-256：`00f3374dd10b7e428a3ff06e228299958419e7ae0a0884959560a2813fd9af81`\
-> 当前状态：**happyrelay 当前基线为 `e52a86e`（`main`，2026-12-20），本次核对前工作区干净。源码精简和 Markdown 范围调整已提交，Markdown 保留根目录 README、本计划和手动部署指南。第 14 至 31 节按时间记录改造过程，其中部分内容描述的是中间版本。第 32 节记录 HyperRelay 与当前 happyrelay 源码对照，并作为当前文件差异和部署包行为的核对依据。本次只更新文档，没有重新执行应用测试、构建或部署。**
+> 当前状态：**已完成本轮个人自用面板调整。单端隧道功能已从前端入口、节点类型和后端创建逻辑移除。注册接口与注册页面已移除。所有有效登录会话统一使用面板操作权限，旧 `/admin` 路径仅作为兼容路由分组保留。旧数据库中的单端隧道节点会在启动时迁移为普通出口节点。**
+
+## 当前变更记录
+
+本次变更涉及前端路由、节点类型、节点管理页面、认证中间件、设备组服务、访问策略、数据库启动迁移、API 文档和手动部署文档。前端删除单端隧道菜单和自助创建表单，节点管理页面只保留入口与出口。后端删除注册路由和注册服务，所有有效会话获得同一套面板操作权限，节点目标策略也不再按管理员角色区分。旧的管理员路由前缀继续存在，作用是兼容控制台和客户端调用，不再执行管理员角色判定。旧数据库中的 `single`、`tunnel`、`user` 和 `outbound_by_user` 节点会在启动迁移为普通出口节点，保留节点 ID、令牌和转发规则。数据库中的旧角色字段保留用于兼容历史数据，运行时权限统一。
 
 ## 1. 目标与执行边界
 
@@ -20,7 +24,7 @@
 ### 1.1 本计划采用的明确假设
 
 - **页面范围以红框为准**：网络拨测、管理概览、用户管理、用户组、系统设置、推送设置，即使包含非商业功能，也删除整个原页面及其专属入口。
-- **保留最小多用户身份体系**：保留登录、基础注册能力、管理员/普通用户角色、封禁状态、会话和资源所有权；个人资料页面按后续要求仅保留修改密码，通过右上角头像菜单进入。
+- **保留单一登录入口**：保留登录、封禁状态、会话和密码修改。注册入口、管理员/普通用户的界面差异和权限差异已移除，旧用户表字段只用于历史数据兼容。
 - **非商业运维能力不随设置页面一起误删**：2FA、审计、数据库备份及节点离线清理保留。配置改由受控部署配置管理，不另建一套替代“系统设置/推送设置”页面。
 - **移除付费权益来源，保留技术防护**：套餐期限、流量扣额度及等级门槛删除；规则数、限速、IP/连接数限制只允许作为直接技术策略存在，不依赖套餐、价格、余额或用户组等级。
 - 截图未展示但代码存在的紧凑探针、节点终端和审计日志属于辅助运维功能，保留；不恢复任何红框页面的隐藏子页面。
@@ -5003,8 +5007,8 @@ Rust benchmark 脚本、报告和 README 清理，Rust 源码及 Cargo 构建文
 | 范围 | HyperRelay 原版行为 | happyrelay 当前行为 | 主要文件 |
 | --- | --- | --- | --- |
 | 商业页面与接口 | 提供套餐、商城、订单、支付、充值、返佣、兑换码、用户组和管理统计页面及 API | 这些页面、路由、服务和数据模型已退役。遗留 API 由 `router/retired.go` 返回 HTTP 410。登录、密码修改、2FA、节点运维和原始流量统计保留 | `frontend/src/routes.tsx`、`UserPages.tsx`、`AdminPages.tsx`、`internal/master/router/router.go`、`internal/master/router/retired.go`、`internal/master/model/models.go`、`internal/master/service/user_service.go` |
-| 用户与节点访问控制 | 节点组访问可引用会员组 ID，用户模型含套餐、余额、到期和流量额度字段 | `User` 仅保留身份、封禁和直接技术限制字段。节点组 ACL 由 `access_mode` 与 `allowed_user_ids` 表示，受限且 UID 列表为空时拒绝普通用户 | `internal/master/model/models.go`、`internal/master/model/technical_acl.go`、`internal/master/service/policy.go`、`internal/master/service/device_visibility.go`、`internal/master/service/device_group_service.go` |
-| 旧库处理 | 商业模型随常规启动迁移，启动流程带默认商业数据 | `cmd/maintenance` 提供显式检查、归档、应用和验证命令。启动遇到旧商业表或字段且未完成迁移标记时停止。归档文件单独计算摘要供本地归档校验 | `internal/master/model/db.go`、`internal/master/migration/commercial.go`、`cmd/maintenance/main.go`、`internal/master/model/bootstrap.go` |
+| 用户与节点访问控制 | 节点组访问可引用会员组 ID，用户模型含套餐、余额、到期和流量额度字段 | 主控只支持一个登录账号，初始化拒绝已有多个账号或更换账号名创建第二个账号。节点访问不使用账号 UID 白名单，UID 仅作为当前账号数据关联字段 | `internal/master/model/bootstrap.go`、`internal/master/model/models.go`、`internal/master/service/policy.go`、`internal/master/service/device_visibility.go` |
+| 旧库处理 | 商业模型随常规启动迁移，启动流程带默认商业数据 | 不提供旧商业库迁移、旧角色或多账号 ACL 兼容入口。启动只创建当前版本结构并初始化唯一面板账号 | `internal/master/model/db.go`、`internal/master/model/bootstrap.go`、`internal/master/router/router.go` |
 | 流量处理 | 设备倍率、套餐额度和计费状态参与用量处理 | 删除商业计费及其额度停用路径，保留收据去重、重试、原始字节统计和节点计量。规则、设备组的技术资源限制仍可直接生效 | `internal/master/service/traffic_apply.go`、`traffic_inbox.go`、`traffic_aggregator.go`、`traffic_admission.go`、`internal/node/agent/traffic_journal.go` |
 | 节点路由 | 节点组数据含链式出口和备用出口配置，计划编译包含跳板及备用出口分支 | 删除链式出口与备用出口字段和路由分支。只按规则选定出口编译路由。选定出口不可用时规则失败或暂停，多实例加权选路保留 | `internal/master/model/models.go`、`internal/master/service/plan_compile.go`、`internal/master/service/plan_snapshot.go`、`internal/master/service/outbound_policy.go`、`internal/node/agent/weighted_tunnel.go` |
 | 节点管理界面 | 初始化默认创建入口、出口和单端隧道三条节点记录，页面含备用节点、组访问和文件夹操作 | 初始化默认节点改为入口和出口两条记录，默认单端隧道节点移除。单端隧道独立页面和功能保留。管理页类型限于隧道入口和隧道出口，移除备用节点和部分表单字段。规则保留公网连接端口覆盖与回环目标支持 | `internal/master/model/bootstrap.go`、`frontend/src/NodePages.tsx`、`frontend/src/NodeTypes.ts`、`frontend/src/DeviceRouteFields.tsx`、`frontend/src/RuleEditor.tsx`、`frontend/src/ruleConfig.ts`、`internal/master/service/forward_rule_service.go` |
@@ -5096,3 +5100,13 @@ HyperRelay 中有、happyrelay 当前树中已删除的生产功能文件包括�
 第 17 至 20 节按当时的改造阶段记录了发布分发、证书引导和手动部署方案。它们属于历史过程描述，内有签名文件、发布 SHA-256 清单、ELF 检查、主控部署后下载 Release 节点文件和手工安装步骤等中间版本信息。当前 happyrelay 已按本节描述改为自包含压缩包和简化部署指南。引用当前行为时请以第 32 节、`docs/MANUAL_DEPLOYMENT.md`、当前安装脚本及发布工作流为准。
 
 本次只改动 `docs/COMMERCIAL_FEATURE_REMOVAL_PLAN.md`。未更改 HyperRelay 或 happyrelay 业务源码，未执行测试、构建、安装、服务重启或数据库操作。
+
+### 32.6 单账号实现更新
+
+截至 2026-12-23，项目按个人自用的单账号模式收敛。主控初始化事务会检查账号数量，已有多个账号时拒绝启动；已有账号名与 `PANEL_USER` 不一致时也会停止，不会新增第二个账号。认证路由不提供注册入口。
+
+节点配置不再包含 `access_mode` 或 `allowed_user_ids`，也不执行跨账号节点 ACL。规则和节点记录中的 UID 继续用于当前面板账号的数据关联、节点协议与流量统计。设备文件夹属于单账号面板的组织数据，不额外划分账号归属。
+
+转发规则、批量操作和规则文件夹的控制台服务不再接收目标账号 UID 参数，统一从当前登录会话确定唯一账号。UID 仅用于内部数据关联，不提供跨账号切换入口。
+
+没有为旧商业数据库、多个旧账号或旧 ACL 字段添加迁移和兼容代码。启动保留 GORM 对当前版本表结构的创建流程。历史章节里的 UID ACL、管理员角色迁移与维护工具是改造过程记录，不代表当前实现。

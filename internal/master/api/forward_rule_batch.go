@@ -26,8 +26,7 @@ func handleBatchUpdateForwardRules(c *gin.Context) {
 		return
 	}
 
-	targetUID := int64(user.ID)
-	if err := service.DefaultForwardRuleService.BatchUpdateRules(c.Request.Context(), user, targetUID, items); err != nil {
+	if err := service.DefaultForwardRuleService.BatchUpdateRules(c.Request.Context(), user, items); err != nil {
 		Fail(c, err.Error())
 		return
 	}
@@ -39,8 +38,6 @@ func handleBatchUpdateForwardRules(c *gin.Context) {
 func HandleBatchCreateForwardRules(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
-
-	targetUID := int64(user.ID)
 
 	var req service.BatchCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -55,7 +52,7 @@ func HandleBatchCreateForwardRules(c *gin.Context) {
 		}
 	}
 
-	createdCount, rejectedCount, err := service.DefaultForwardRuleService.BatchCreateRules(c.Request.Context(), user, targetUID, folderID, req)
+	createdCount, rejectedCount, err := service.DefaultForwardRuleService.BatchCreateRules(c.Request.Context(), user, folderID, req)
 	if err != nil {
 		Fail(c, err.Error())
 		return
@@ -69,15 +66,13 @@ func HandleBatchChangeForwardRules(c *gin.Context) {
 	uVal, _ := c.Get(middleware.ContextUserKey)
 	user := uVal.(*model.User)
 
-	targetUID := int64(user.ID)
-
 	var req service.BatchChangeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		Fail(c, "参数错误: "+err.Error())
 		return
 	}
 
-	updatedCount, rejectedCount, err := service.DefaultForwardRuleService.BatchChangeRules(c.Request.Context(), user, targetUID, req)
+	updatedCount, rejectedCount, err := service.DefaultForwardRuleService.BatchChangeRules(c.Request.Context(), user, req)
 	if err != nil {
 		Fail(c, err.Error())
 		return

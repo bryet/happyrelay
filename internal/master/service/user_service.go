@@ -9,38 +9,25 @@ import (
 
 	"happyrelay/internal/master/middleware"
 	"happyrelay/internal/master/model"
-	"happyrelay/pkg/cache"
 
 	"gorm.io/gorm"
 )
 
 var (
-	ErrUserNotFound         = errors.New("用户不存在")
-	ErrAuthUnavailable      = errors.New("认证服务暂不可用，请稍后重试")
-	ErrInvalidCredentials   = errors.New("用户不存在或密码错误")
-	ErrUserBanned           = errors.New("账号已被封禁")
-	ErrTargetUserNotFound   = errors.New("目标用户不存在")
-	ErrRegistrationDisabled = errors.New("系统已关闭注册")
-	ErrCaptchaRequired      = errors.New("请先完成人机验证")
-	ErrCaptchaInvalid       = errors.New("验证码无效或已失效，请重新验证")
-	ErrUsernameTaken        = errors.New("用户名已存在")
-	ErrPasswordHashFailed   = errors.New("密码处理失败")
-	ErrOldPasswordIncorrect = errors.New("原密码不正确")
-	ErrLimitsOutOfRange     = errors.New("限制必须为非负数字且不得超出支持范围")
-	ErrUnauthorized         = errors.New("无权操作")
+	ErrUserNotFound          = errors.New("用户不存在")
+	ErrAuthUnavailable       = errors.New("认证服务暂不可用，请稍后重试")
+	ErrMultiplePanelAccounts = errors.New("主控只允许一个面板账号")
+	ErrInvalidCredentials    = errors.New("用户不存在或密码错误")
+	ErrUserBanned            = errors.New("账号已被封禁")
+	ErrOldPasswordIncorrect  = errors.New("原密码不正确")
+	ErrLimitsOutOfRange      = errors.New("限制必须为非负数字且不得超出支持范围")
+	ErrUnauthorized          = errors.New("无权操作")
 )
-
-type RegisterRequest struct {
-	Username   string `json:"username"`
-	Password   string `json:"password"`
-	CaptchaKey string `json:"captcha_key"`
-}
 
 // UserService 用户领域服务接口 (Station 1, Station 2, Station 10, Station 17)
 type UserService interface {
 	Login(context.Context, string, string) (*model.User, string, error)
 	LoginWithTOTP(context.Context, string, string, string) (*model.User, string, error)
-	Register(context.Context, *RegisterRequest) (*model.User, string, error)
 	Logout(context.Context, string) error
 	GetUserInfo(context.Context, uint) (*model.User, error)
 	ChangePassword(context.Context, uint, string, string, string) (string, error)
@@ -58,6 +45,13 @@ func (s *userService) Login(ctx context.Context, username, password string) (*mo
 
 // LoginWithTOTP 登录业务（支持两步验证 TOTP 与备用恢复码）
 func (s *userService) LoginWithTOTP(ctx context.Context, username, password, totpCode string) (*model.User, string, error) {
+	var accountCount int64
+	if err := model.DB.WithContext(ctx).Model(&model.User{}).Count(&accountCount).Error; err != nil {
+		return nil, "", ErrAuthUnavailable
+	}
+	if accountCount != 1 {
+		return nil, "", ErrMultiplePanelAccounts
+	}
 	var user model.User
 	err := model.DB.WithContext(ctx).Where("username = ?", username).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -91,77 +85,11 @@ func (s *userService) LoginWithTOTP(ctx context.Context, username, password, tot
 
 func createUserSession(db *gorm.DB, user *model.User) (string, error) {
 	token := middleware.GenerateToken()
-	lifetime := 7 * 24 * time.Hour
-	if user.Admin {
-		lifetime = 12 * time.Hour
-	}
+	lifetime := 12 * time.Hour
 	err := db.Create(&model.UserSession{
 		UID: int64(user.ID), Token: token, TokenExpire: time.Now().Add(lifetime).Unix(),
 	}).Error
 	return token, err
-}
-
-// Register 用户注册
-func (s *userService) Register(ctx context.Context, req *RegisterRequest) (*model.User, string, error) {
-	policy, err := DefaultConfigService.GetSiteInfo(ctx)
-	if err != nil {
-		return nil, "", ErrAuthUnavailable
-	}
-	if !policy.AllowRegister {
-		return nil, "", ErrRegistrationDisabled
-	}
-	var count int64
-	if err := model.DB.WithContext(ctx).Model(&model.User{}).Where("username = ?", req.Username).Count(&count).Error; err != nil {
-		return nil, "", ErrAuthUnavailable
-	}
-	if count > 0 {
-		return nil, "", ErrUsernameTaken
-	}
-
-	if policy.RegisterCaptchaPolicy == 1 {
-		if req.CaptchaKey == "" {
-			return nil, "", ErrCaptchaRequired
-		}
-		if cache.GlobalCache == nil {
-			return nil, "", ErrAuthUnavailable
-		}
-		verified, err := cache.GlobalCache.Take(ctx, "captcha_verified:"+req.CaptchaKey)
-		if err != nil && !errors.Is(err, cache.ErrNil) {
-			return nil, "", ErrAuthUnavailable
-		}
-		if verified != "1" {
-			return nil, "", ErrCaptchaInvalid
-		}
-	}
-
-	hashedPassword, err := middleware.HashPassword(req.Password)
-	if err != nil {
-		return nil, "", ErrPasswordHashFailed
-	}
-
-	newUser := model.User{
-		Username: req.Username,
-		Password: hashedPassword,
-		Admin:    false,
-	}
-	var token string
-	err = model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&newUser).Error; err != nil {
-			return err
-		}
-		var err error
-		token, err = createUserSession(tx, &newUser)
-		return err
-	})
-	if err != nil {
-		var exists int64
-		if lookupErr := model.DB.WithContext(ctx).Model(&model.User{}).Where("username = ?", req.Username).Count(&exists).Error; lookupErr == nil && exists > 0 {
-			return nil, "", ErrUsernameTaken
-		}
-		return nil, "", ErrAuthUnavailable
-	}
-
-	return &newUser, token, nil
 }
 
 // Logout 登出

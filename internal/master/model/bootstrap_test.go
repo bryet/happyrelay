@@ -2,9 +2,9 @@ package model
 
 import "testing"
 
-func TestBootstrapDefaultDataCreatesOnlyTwoSharedDeviceGroups(t *testing.T) {
-	t.Setenv("ADMIN", "bootstrap-test-admin")
-	t.Setenv("ADMIN_PASS", "bootstrap-test-password")
+func TestBootstrapDefaultDataCreatesPanelAccountAndTwoDeviceGroups(t *testing.T) {
+	t.Setenv("PANEL_USER", "bootstrap-test-panel")
+	t.Setenv("PANEL_PASS", "bootstrap-test-password")
 
 	db, err := InitDB(":memory:", false)
 	if err != nil {
@@ -18,9 +18,26 @@ func TestBootstrapDefaultDataCreatesOnlyTwoSharedDeviceGroups(t *testing.T) {
 	if err := db.AutoMigrate(&User{}, &DeviceGroup{}); err != nil {
 		t.Fatalf("migrate bootstrap tables: %v", err)
 	}
+	for _, column := range []string{"admin", "allow_device"} {
+		if db.Migrator().HasColumn(&User{}, column) {
+			t.Errorf("fresh users schema contains removed role column %q", column)
+		}
+	}
+	for _, column := range []string{"access_mode", "allowed_user_ids"} {
+		if db.Migrator().HasColumn(&DeviceGroup{}, column) {
+			t.Errorf("single-account schema contains multi-account ACL column %q", column)
+		}
+	}
 
 	if err := BootstrapDefaultData(db, ""); err != nil {
 		t.Fatalf("bootstrap defaults: %v", err)
+	}
+	var accounts []User
+	if err := db.Find(&accounts).Error; err != nil {
+		t.Fatalf("load panel account: %v", err)
+	}
+	if len(accounts) != 1 || accounts[0].Username != "bootstrap-test-panel" {
+		t.Fatalf("got panel accounts %#v, want exactly the configured panel account", accounts)
 	}
 
 	var groups []DeviceGroup
@@ -35,5 +52,27 @@ func TestBootstrapDefaultDataCreatesOnlyTwoSharedDeviceGroups(t *testing.T) {
 	}
 	if groups[1].Name != "专线出口节点" || groups[1].NormalizedType() != DGTypeOutboundBySite {
 		t.Errorf("unexpected second default device group: %#v", groups[1])
+	}
+	if groups[0].UID != int64(accounts[0].ID) || groups[1].UID != int64(accounts[0].ID) {
+		t.Errorf("default device groups must belong to panel account %d, got owners %d and %d", accounts[0].ID, groups[0].UID, groups[1].UID)
+	}
+
+	t.Setenv("PANEL_USER", "second-panel-account")
+	if err := BootstrapDefaultData(db, ""); err == nil {
+		t.Fatal("bootstrap created a second panel account")
+	}
+	var accountCount int64
+	if err := db.Model(&User{}).Count(&accountCount).Error; err != nil {
+		t.Fatalf("count accounts after rejected bootstrap: %v", err)
+	}
+	if accountCount != 1 {
+		t.Fatalf("bootstrap left %d accounts, want exactly one", accountCount)
+	}
+
+	if err := db.Create(&User{Username: "second-panel-account", Password: "unused"}).Error; err != nil {
+		t.Fatalf("insert an invalid extra account for startup check: %v", err)
+	}
+	if err := BootstrapDefaultData(db, ""); err == nil {
+		t.Fatal("bootstrap accepted a database with multiple panel accounts")
 	}
 }

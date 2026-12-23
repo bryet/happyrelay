@@ -54,9 +54,13 @@ func InsertForwardRule(db *gorm.DB, rule *model.ForwardRule, folderID uint) erro
 }
 
 // ListRuleFolders 获取指定用户的规则文件夹列表及未分类计数 (Station 6)
-func (s *forwardRuleService) ListRuleFolders(ctx context.Context, targetUID int64) ([]RuleFolderItem, int64, error) {
+func (s *forwardRuleService) ListRuleFolders(ctx context.Context, user *model.User) ([]RuleFolderItem, int64, error) {
+	if user == nil || user.Banned {
+		return nil, 0, ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	var folders []model.ForwardRuleFolder
-	if err := model.DB.WithContext(ctx).Where("uid = ?", targetUID).Order("id ASC").Find(&folders).Error; err != nil {
+	if err := model.DB.WithContext(ctx).Where("uid = ?", ownerUID).Order("id ASC").Find(&folders).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -65,7 +69,7 @@ func (s *forwardRuleService) ListRuleFolders(ctx context.Context, targetUID int6
 		var cnt int64
 		model.DB.WithContext(ctx).Table("forward_rule_folder_rels").
 			Joins("JOIN forward_rules ON forward_rules.id = forward_rule_folder_rels.rule_id").
-			Where("forward_rule_folder_rels.folder_id = ? AND forward_rules.uid = ?", f.ID, targetUID).
+			Where("forward_rule_folder_rels.folder_id = ? AND forward_rules.uid = ?", f.ID, ownerUID).
 			Count(&cnt)
 
 		folderItems = append(folderItems, RuleFolderItem{
@@ -79,12 +83,12 @@ func (s *forwardRuleService) ListRuleFolders(ctx context.Context, targetUID int6
 	}
 
 	var totalRules int64
-	model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", targetUID).Count(&totalRules)
+	model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", ownerUID).Count(&totalRules)
 
 	var boundCount int64
 	model.DB.WithContext(ctx).Table("forward_rule_folder_rels").
 		Joins("JOIN forward_rules ON forward_rules.id = forward_rule_folder_rels.rule_id").
-		Where("forward_rules.uid = ?", targetUID).
+		Where("forward_rules.uid = ?", ownerUID).
 		Distinct("forward_rule_folder_rels.rule_id").
 		Count(&boundCount)
 
@@ -97,7 +101,11 @@ func (s *forwardRuleService) ListRuleFolders(ctx context.Context, targetUID int6
 }
 
 // SaveRuleFolder 创建或保存规则分组文件夹 (Station 6)
-func (s *forwardRuleService) SaveRuleFolder(ctx context.Context, user *model.User, targetUID int64, id uint, name string) error {
+func (s *forwardRuleService) SaveRuleFolder(ctx context.Context, user *model.User, id uint, name string) error {
+	if user == nil || user.Banned {
+		return ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return errors.New("分组名称不能为空")
@@ -106,14 +114,14 @@ func (s *forwardRuleService) SaveRuleFolder(ctx context.Context, user *model.Use
 	if id > 0 {
 		var existing model.ForwardRuleFolder
 		if err := model.DB.WithContext(ctx).First(&existing, id).Error; err == nil {
-			if user != nil && (user.Admin || existing.UID == targetUID) {
+			if existing.UID == ownerUID {
 				existing.Name = name
 				return model.DB.WithContext(ctx).Save(&existing).Error
 			}
 		}
 	} else {
 		folder := model.ForwardRuleFolder{
-			UID:  targetUID,
+			UID:  ownerUID,
 			Name: name,
 		}
 		return model.DB.WithContext(ctx).Create(&folder).Error
@@ -122,7 +130,11 @@ func (s *forwardRuleService) SaveRuleFolder(ctx context.Context, user *model.Use
 }
 
 // DeleteRuleFolders 批量删除规则文件夹 (Station 6)
-func (s *forwardRuleService) DeleteRuleFolders(ctx context.Context, user *model.User, targetUID int64, ids []uint) error {
+func (s *forwardRuleService) DeleteRuleFolders(ctx context.Context, user *model.User, ids []uint) error {
+	if user == nil || user.Banned {
+		return ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	if len(ids) == 0 {
 		return errors.New("请先选择要删除的分组")
 	}
@@ -130,7 +142,7 @@ func (s *forwardRuleService) DeleteRuleFolders(ctx context.Context, user *model.
 	for _, id := range ids {
 		var folder model.ForwardRuleFolder
 		if err := model.DB.WithContext(ctx).First(&folder, id).Error; err == nil {
-			if user != nil && (user.Admin || folder.UID == targetUID) {
+			if folder.UID == ownerUID {
 				model.DB.WithContext(ctx).Delete(&folder)
 				model.DB.WithContext(ctx).Where("folder_id = ?", id).Delete(&model.ForwardRuleFolderRel{})
 			}
@@ -140,16 +152,18 @@ func (s *forwardRuleService) DeleteRuleFolders(ctx context.Context, user *model.
 }
 
 // BindRulesToFolder 绑定规则至文件夹 (Station 6)
-func (s *forwardRuleService) BindRulesToFolder(ctx context.Context, user *model.User, targetUID int64, folderID uint, itemIDs []uint) error {
+func (s *forwardRuleService) BindRulesToFolder(ctx context.Context, user *model.User, folderID uint, itemIDs []uint) error {
+	if user == nil || user.Banned {
+		return ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	return model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := CheckForwardFolder(tx, targetUID, folderID); err != nil {
+		if err := CheckForwardFolder(tx, ownerUID, folderID); err != nil {
 			return err
 		}
 		var validRules []model.ForwardRule
 		query := tx.Where("id IN ?", itemIDs)
-		if user != nil && (!user.Admin || folderID != 0) {
-			query = query.Where("uid = ?", targetUID)
-		}
+		query = query.Where("uid = ?", ownerUID)
 		if err := query.Find(&validRules).Error; err != nil {
 			return err
 		}

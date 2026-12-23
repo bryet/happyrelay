@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"net/http"
@@ -35,13 +34,8 @@ func HashPassword(password string) (string, error) {
 	return string(bytes), err
 }
 
-// VerifyPassword keeps support for legacy plaintext credentials. A bcrypt
-// credential must pass bcrypt verification even if its encoding is malformed.
 func VerifyPassword(password, stored string) bool {
-	if strings.HasPrefix(stored, "$2") {
-		return bcrypt.CompareHashAndPassword([]byte(stored), []byte(password)) == nil
-	}
-	return stored != "" && subtle.ConstantTimeCompare([]byte(password), []byte(stored)) == 1
+	return strings.HasPrefix(stored, "$2") && bcrypt.CompareHashAndPassword([]byte(stored), []byte(password)) == nil
 }
 
 // GenerateToken 生成随机安全会话 Token
@@ -137,23 +131,4 @@ func authStorageError(c *gin.Context, err error) bool {
 	c.Header("Retry-After", "1")
 	c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"code": 503, "msg": "鉴权存储暂不可用，请稍后重试"})
 	return true
-}
-
-// AdminRequired 管理员权限中间件
-func AdminRequired() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		uVal, exists := c.Get(ContextUserKey)
-		if !exists {
-			c.JSON(http.StatusOK, gin.H{"code": 401, "msg": "未登录", "logout": true})
-			c.Abort()
-			return
-		}
-		user := uVal.(*model.User)
-		if !user.Admin {
-			c.JSON(http.StatusOK, gin.H{"code": 403, "msg": "需要管理员权限"})
-			c.Abort()
-			return
-		}
-		c.Next()
-	}
 }

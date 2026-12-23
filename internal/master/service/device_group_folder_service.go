@@ -19,7 +19,7 @@ type DeviceGroupFolderItem struct {
 	ItemCount int64     `json:"item_count"`
 }
 
-// DeviceGroupFolderService 设备组文件夹领域服务接口 (Station 5 / Station 15)
+// DeviceGroupFolderService 设备组文件夹领域服务接口
 type DeviceGroupFolderService interface {
 	ListGroupFolders(ctx context.Context) ([]DeviceGroupFolderItem, int64, error)
 	SaveGroupFolder(ctx context.Context, id uint, name string) error
@@ -39,29 +39,32 @@ func (s *deviceGroupFolderService) ListGroupFolders(ctx context.Context) ([]Devi
 	}
 
 	folderItems := make([]DeviceGroupFolderItem, 0, len(folders))
-	for _, f := range folders {
-		var cnt int64
-		model.DB.WithContext(ctx).Model(&model.DeviceGroupFolderRel{}).Where("folder_id = ?", f.ID).Count(&cnt)
+	for _, folder := range folders {
+		var count int64
+		if err := model.DB.WithContext(ctx).Model(&model.DeviceGroupFolderRel{}).Where("folder_id = ?", folder.ID).Count(&count).Error; err != nil {
+			return nil, 0, err
+		}
 		folderItems = append(folderItems, DeviceGroupFolderItem{
-			ID:        f.ID,
-			CreatedAt: f.CreatedAt,
-			UpdatedAt: f.UpdatedAt,
-			Name:      f.Name,
-			ItemCount: cnt,
+			ID:        folder.ID,
+			CreatedAt: folder.CreatedAt,
+			UpdatedAt: folder.UpdatedAt,
+			Name:      folder.Name,
+			ItemCount: count,
 		})
 	}
 
 	var totalGroups int64
-	model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).Count(&totalGroups)
-
+	if err := model.DB.WithContext(ctx).Model(&model.DeviceGroup{}).Count(&totalGroups).Error; err != nil {
+		return nil, 0, err
+	}
 	var boundCount int64
-	model.DB.WithContext(ctx).Model(&model.DeviceGroupFolderRel{}).Distinct("dg_id").Count(&boundCount)
-
+	if err := model.DB.WithContext(ctx).Model(&model.DeviceGroupFolderRel{}).Distinct("dg_id").Count(&boundCount).Error; err != nil {
+		return nil, 0, err
+	}
 	unclassifiedCount := totalGroups - boundCount
 	if unclassifiedCount < 0 {
 		unclassifiedCount = 0
 	}
-
 	return folderItems, unclassifiedCount, nil
 }
 
@@ -95,20 +98,15 @@ func (s *deviceGroupFolderService) BindGroupsToFolder(ctx context.Context, folde
 		return nil
 	}
 	return model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 先解除选中设备的旧文件夹关联
 		if err := tx.Where("dg_id IN ?", itemIDs).Delete(&model.DeviceGroupFolderRel{}).Error; err != nil {
 			return err
 		}
-
-		// 如果 folder_id > 0，绑定至指定新文件夹
-		if folderID > 0 {
-			for _, id := range itemIDs {
-				if err := tx.Create(&model.DeviceGroupFolderRel{
-					FolderID: folderID,
-					DGID:     id,
-				}).Error; err != nil {
-					return err
-				}
+		if folderID == 0 {
+			return nil
+		}
+		for _, id := range itemIDs {
+			if err := tx.Create(&model.DeviceGroupFolderRel{FolderID: folderID, DGID: id}).Error; err != nil {
+				return err
 			}
 		}
 		return nil

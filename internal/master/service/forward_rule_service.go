@@ -131,7 +131,6 @@ func ValidateForwardTargets(config *model.ForwardRuleConfig) error {
 // RuleDTO 规则出参展示实体
 type RuleDTO struct {
 	model.ForwardRule
-	DisplayUsername  string `json:"display_username,omitempty"`
 	DisplayName      string `json:"display_name"`
 	DisplayTraffic   string `json:"display_traffic"`
 	DisplayUpdatedAt string `json:"display_updated_at"`
@@ -213,71 +212,40 @@ func (r *ForwardRuleSaveRequest) ToMap() map[string]interface{} {
 
 // ForwardRuleService 转发规则领域服务接口 (Station 6)
 type ForwardRuleService interface {
-	ListRules(ctx context.Context, user *model.User, targetUID int64, folderIDStr, idQuery string, filters map[string][]string, orderCol, descend string, page, size int) ([]RuleDTO, int64, error)
-	SearchRules(ctx context.Context, user *model.User, targetUID int64, req SearchRuleRequest) ([]RuleDTO, error)
-	CheckRuleQuota(ctx context.Context, targetUID int64, additionalCount int) error
-	ValidateSingleTunnelAccess(ctx context.Context, user *model.User, targetUID int64, inGID, outGID int64) error
-	CreateRule(ctx context.Context, user *model.User, targetUID int64, folderID uint, req ForwardRuleSaveRequest) (*model.ForwardRule, error)
+	ListRules(ctx context.Context, user *model.User, folderIDStr, idQuery string, filters map[string][]string, orderCol, descend string, page, size int) ([]RuleDTO, int64, error)
+	SearchRules(ctx context.Context, user *model.User, req SearchRuleRequest) ([]RuleDTO, error)
+	CreateRule(ctx context.Context, user *model.User, folderID uint, req ForwardRuleSaveRequest) (*model.ForwardRule, error)
 	UpdateRule(ctx context.Context, user *model.User, ruleID int, req ForwardRuleSaveRequest) (*model.ForwardRule, error)
-	DeleteRules(ctx context.Context, user *model.User, ownerID uint64, ruleIDs []int) error
-	ResetTraffic(ctx context.Context, user *model.User, targetUID int64, ruleIDs []uint) error
+	DeleteRules(ctx context.Context, user *model.User, ruleIDs []int) error
+	ResetTraffic(ctx context.Context, user *model.User, ruleIDs []uint) error
 	DiagnoseRule(ctx context.Context, user *model.User, ruleID uint64) (map[string]interface{}, error)
-	BatchCreateRules(ctx context.Context, user *model.User, targetUID int64, folderID uint, req BatchCreateRequest) (int, int, error)
-	BatchUpdateRules(ctx context.Context, user *model.User, targetUID int64, items []BatchUpdateItem) error
-	BatchChangeRules(ctx context.Context, user *model.User, targetUID int64, req BatchChangeRequest) (int, int, error)
-	ListRuleFolders(ctx context.Context, targetUID int64) ([]RuleFolderItem, int64, error)
-	SaveRuleFolder(ctx context.Context, user *model.User, targetUID int64, id uint, name string) error
-	DeleteRuleFolders(ctx context.Context, user *model.User, targetUID int64, ids []uint) error
-	BindRulesToFolder(ctx context.Context, user *model.User, targetUID int64, folderID uint, itemIDs []uint) error
+	BatchCreateRules(ctx context.Context, user *model.User, folderID uint, req BatchCreateRequest) (int, int, error)
+	BatchUpdateRules(ctx context.Context, user *model.User, items []BatchUpdateItem) error
+	BatchChangeRules(ctx context.Context, user *model.User, req BatchChangeRequest) (int, int, error)
+	ListRuleFolders(ctx context.Context, user *model.User) ([]RuleFolderItem, int64, error)
+	SaveRuleFolder(ctx context.Context, user *model.User, id uint, name string) error
+	DeleteRuleFolders(ctx context.Context, user *model.User, ids []uint) error
+	BindRulesToFolder(ctx context.Context, user *model.User, folderID uint, itemIDs []uint) error
 }
 
 type forwardRuleService struct{}
 
 var DefaultForwardRuleService ForwardRuleService = &forwardRuleService{}
 
-// CheckRuleQuota 校验用户创建转发规则数量是否超过技术限制
-func (s *forwardRuleService) CheckRuleQuota(ctx context.Context, targetUID int64, additionalCount int) error {
-	return checkRuleQuotaTx(model.DB.WithContext(ctx), targetUID, additionalCount)
-}
-
-func checkRuleQuotaTx(tx *gorm.DB, targetUID int64, additionalCount int) error {
-	var targetUser model.User
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&targetUser, targetUID).Error; err != nil {
+func checkRuleQuotaTx(tx *gorm.DB, ownerUID int64, additionalCount int) error {
+	var account model.User
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&account, ownerUID).Error; err != nil {
 		return errors.New("用户不存在")
 	}
-	if targetUser.MaxRules <= 0 {
+	if account.MaxRules <= 0 {
 		return nil
 	}
 	var currentCount int64
-	if err := tx.Model(&model.ForwardRule{}).Where("uid = ?", targetUID).Count(&currentCount).Error; err != nil {
+	if err := tx.Model(&model.ForwardRule{}).Where("uid = ?", ownerUID).Count(&currentCount).Error; err != nil {
 		return err
 	}
-	if currentCount+int64(additionalCount) > targetUser.MaxRules {
-		return fmt.Errorf("已达到最大规则数限制 (%d/%d)，请删除无用规则或调整技术策略", currentCount, targetUser.MaxRules)
-	}
-	return nil
-}
-
-// ValidateSingleTunnelAccess 多租户隔离防护：普通用户严禁跨租户使用他人单端私有节点
-func (s *forwardRuleService) ValidateSingleTunnelAccess(ctx context.Context, user *model.User, targetUID int64, inGID, outGID int64) error {
-	if user == nil || user.Admin {
-		return nil
-	}
-	if inGID > 0 {
-		var inDG model.DeviceGroup
-		if err := model.DB.WithContext(ctx).First(&inDG, inGID).Error; err == nil {
-			if inDG.IsSingleTunnel() && inDG.UID != targetUID {
-				return errors.New("无权使用其他用户的单端入口节点")
-			}
-		}
-	}
-	if outGID > 0 {
-		var outDG model.DeviceGroup
-		if err := model.DB.WithContext(ctx).First(&outDG, outGID).Error; err == nil {
-			if outDG.IsSingleTunnel() && outDG.UID != targetUID {
-				return errors.New("无权使用其他用户的单端出口节点")
-			}
-		}
+	if currentCount+int64(additionalCount) > account.MaxRules {
+		return fmt.Errorf("已达到最大规则数限制 (%d/%d)，请删除无用规则或调整技术策略", currentCount, account.MaxRules)
 	}
 	return nil
 }
@@ -304,8 +272,12 @@ func saveAndPushForwardRule(ctx context.Context, rule *model.ForwardRule, folder
 	return nil
 }
 
-// CreateRule 创建转发规则 (执行配额校验、单端隔离、端口分配与节点配置下发)
-func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, targetUID int64, folderID uint, req ForwardRuleSaveRequest) (*model.ForwardRule, error) {
+// CreateRule 创建转发规则并执行配额、节点策略、端口和下发校验。
+func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, folderID uint, req ForwardRuleSaveRequest) (*model.ForwardRule, error) {
+	if user == nil || user.Banned {
+		return nil, ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
 	name := req.Name
 	listenPort := req.ListenPort
 	deviceGroupIn := req.DeviceGroupIn
@@ -317,25 +289,20 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, t
 		return nil, errors.New("出口设备组无效")
 	}
 
-	// 1. 安全隔离校验：普通用户绝对不能跨租户借用其他用户的单端节点
-	if err := s.ValidateSingleTunnelAccess(ctx, user, targetUID, deviceGroupIn, deviceGroupOut); err != nil {
+	// 1. 配额校验
+	if err := checkRuleQuotaTx(model.DB.WithContext(ctx), ownerUID, 1); err != nil {
 		return nil, err
 	}
 
-	// 2. 配额校验
-	if err := s.CheckRuleQuota(ctx, targetUID, 1); err != nil {
+	// 2. 节点访问策略校验
+	if err := CheckDeviceGroupAvailability(user, deviceGroupIn, "入口"); err != nil {
+		return nil, err
+	}
+	if err := CheckDeviceGroupAvailability(user, deviceGroupOut, "出口"); err != nil {
 		return nil, err
 	}
 
-	// 3. 直接 UID 技术 ACL 校验
-	if err := CheckUserGroupPermission(user, deviceGroupIn, "入口"); err != nil {
-		return nil, err
-	}
-	if err := CheckUserGroupPermission(user, deviceGroupOut, "出口"); err != nil {
-		return nil, err
-	}
-
-	// 4. 校验设备组策略
+	// 3. 校验设备组配对策略
 	if err := ValidateDeviceGroupPolicy(user, deviceGroupIn, deviceGroupOut); err != nil {
 		return nil, err
 	}
@@ -356,7 +323,7 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, t
 	}
 	var rule model.ForwardRule
 	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := checkRuleQuotaTx(tx, targetUID, 1); err != nil {
+		if err := checkRuleQuotaTx(tx, ownerUID, 1); err != nil {
 			return err
 		}
 		var inDG model.DeviceGroup
@@ -390,7 +357,7 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, t
 		}
 		rule = model.ForwardRule{
 			Name:           ruleName,
-			UID:            targetUID,
+			UID:            ownerUID,
 			Paused:         paused,
 			ListenPort:     chosenPort,
 			DeviceGroupIn:  deviceGroupIn,
@@ -429,7 +396,7 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 		return nil, ErrRuleNotFound
 	}
 
-	if user != nil && rule.UID != int64(user.ID) {
+	if user == nil || user.Banned || rule.UID != int64(user.ID) {
 		return nil, ErrRuleUnauthorized
 	}
 
@@ -451,10 +418,7 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 	newDGI := rule.DeviceGroupIn
 	if req.DeviceGroupIn > 0 {
 		newDGI = req.DeviceGroupIn
-		if err := s.ValidateSingleTunnelAccess(ctx, user, rule.UID, newDGI, 0); err != nil {
-			return nil, err
-		}
-		if err := CheckUserGroupPermission(user, newDGI, "入口"); err != nil {
+		if err := CheckDeviceGroupAvailability(user, newDGI, "入口"); err != nil {
 			return nil, err
 		}
 	}
@@ -465,10 +429,7 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 		if newDGO < 0 {
 			return nil, errors.New("出口设备组无效")
 		}
-		if err := s.ValidateSingleTunnelAccess(ctx, user, rule.UID, 0, newDGO); err != nil {
-			return nil, err
-		}
-		if err := CheckUserGroupPermission(user, newDGO, "出口"); err != nil {
+		if err := CheckDeviceGroupAvailability(user, newDGO, "出口"); err != nil {
 			return nil, err
 		}
 	}
@@ -532,7 +493,10 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 }
 
 // DeleteRules 批量删除转发规则
-func (s *forwardRuleService) DeleteRules(ctx context.Context, user *model.User, ownerID uint64, ruleIDs []int) error {
+func (s *forwardRuleService) DeleteRules(ctx context.Context, user *model.User, ruleIDs []int) error {
+	if user == nil || user.Banned {
+		return ErrRuleUnauthorized
+	}
 	if len(ruleIDs) == 0 {
 		return errors.New("请先选择要删除的规则")
 	}
@@ -540,11 +504,7 @@ func (s *forwardRuleService) DeleteRules(ctx context.Context, user *model.User, 
 	var removed []model.ForwardRule
 	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		query := tx.Model(&model.ForwardRule{}).Where("id IN ?", ruleIDs)
-		if user != nil {
-			query = query.Where("uid = ?", user.ID)
-		} else if ownerID != 0 {
-			query = query.Where("uid = ?", ownerID)
-		}
+		query = query.Where("uid = ?", user.ID)
 		if err := query.Select("id", "device_group_in", "device_group_out").Find(&removed).Error; err != nil || len(removed) == 0 {
 			return err
 		}
@@ -582,15 +542,16 @@ func (s *forwardRuleService) DeleteRules(ctx context.Context, user *model.User, 
 }
 
 // ResetTraffic 清空/重置规则流量统计
-func (s *forwardRuleService) ResetTraffic(ctx context.Context, user *model.User, targetUID int64, ruleIDs []uint) error {
+func (s *forwardRuleService) ResetTraffic(ctx context.Context, user *model.User, ruleIDs []uint) error {
+	if user == nil || user.Banned {
+		return ErrRuleUnauthorized
+	}
 	if len(ruleIDs) == 0 {
 		return errors.New("请先选择需要清空流量的规则")
 	}
 
 	query := model.DB.WithContext(ctx).Model(&model.ForwardRule{})
-	if user != nil && (!user.Admin || targetUID > 0) {
-		query = query.Where("uid = ?", targetUID)
-	}
+	query = query.Where("uid = ?", user.ID)
 	query = query.Where("id IN ?", ruleIDs)
 
 	return query.Update("traffic_used", 0).Error
@@ -603,14 +564,14 @@ func (s *forwardRuleService) DiagnoseRule(ctx context.Context, user *model.User,
 		return nil, ErrRuleNotFound
 	}
 
-	if user != nil && rule.UID != int64(user.ID) {
+	if user == nil || user.Banned || rule.UID != int64(user.ID) {
 		return nil, ErrRuleUnauthorized
 	}
 	site, err := DefaultConfigService.GetSiteInfo(ctx)
 	if err != nil {
 		return nil, err
 	}
-	hideIP := site.DiagnoseHideIP == 2 || (site.DiagnoseHideIP == 1 && (user == nil || !user.Admin))
+	hideIP := site.DiagnoseHideIP > 0
 	address := func(raw string) string {
 		if !hideIP {
 			return raw
@@ -714,11 +675,11 @@ func (s *forwardRuleService) DiagnoseRule(ctx context.Context, user *model.User,
 			for _, target := range ruleCfg.Targets {
 				directResults = append(directResults, map[string]interface{}{
 					"name":   address(target),
-					"result": "单端直接转发终点",
+					"result": "直接转发目标",
 				})
 			}
 			outboundsData = append(outboundsData, map[string]interface{}{
-				"gn":     "单端直连 (Direct)",
+				"gn":     "直接转发 (Direct)",
 				"gid":    0,
 				"result": directResults,
 			})
@@ -804,8 +765,12 @@ func diagnoseForwardRuleState(rule model.ForwardRule) string {
 }
 
 // ListRules 获取转发规则列表 (带状态关联、排序、分页与标签统计)
-func (s *forwardRuleService) ListRules(ctx context.Context, user *model.User, targetUID int64, folderIDStr, idQuery string, filters map[string][]string, orderCol, descend string, page, size int) ([]RuleDTO, int64, error) {
-	query := model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", targetUID)
+func (s *forwardRuleService) ListRules(ctx context.Context, user *model.User, folderIDStr, idQuery string, filters map[string][]string, orderCol, descend string, page, size int) ([]RuleDTO, int64, error) {
+	if user == nil || user.Banned {
+		return nil, 0, ErrRuleUnauthorized
+	}
+	ownerUID := int64(user.ID)
+	query := model.DB.WithContext(ctx).Model(&model.ForwardRule{}).Where("uid = ?", ownerUID)
 
 	// 分组过滤: folder_id
 	if folderIDStr != "" {

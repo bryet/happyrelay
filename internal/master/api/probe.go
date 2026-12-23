@@ -1,6 +1,8 @@
 package api
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,7 +23,8 @@ func HandleNodeRuleStatus(c *gin.Context) {
 		return
 	}
 
-	status, err := service.DefaultTelemetryService.GetNodeRuleStatus(c.Request.Context(), uint(id))
+	user := c.MustGet(middleware.ContextUserKey).(*model.User)
+	status, err := service.DefaultTelemetryService.GetNodeRuleStatus(c.Request.Context(), user.ID, uint(id))
 	if err != nil {
 		FailStatus(c, http.StatusNotFound, 404, err.Error())
 		return
@@ -31,7 +34,7 @@ func HandleNodeRuleStatus(c *gin.Context) {
 }
 
 // HandleNodeTerminalSession 针对指定节点分配终端会话
-// 对应 tz.html 和 tz2.html 中的 openTerminal 动作: POST /api/v1/system/node/terminal/:handle
+// HandleNodeTerminalSession 针对指定节点分配终端会话。
 func HandleNodeTerminalSession(c *gin.Context) {
 	handle := c.Param("handle")
 	if handle == "" {
@@ -60,8 +63,9 @@ func HandleNodeTerminalWS(c *gin.Context) {
 }
 
 // HandleSetNodeWeight 调整节点权重
-// 对应 tz.html 与 tz2.html 中的 setWeight: PUT /api/v1/system/node/weight/:gid/:handle
+// HandleSetNodeWeight 调整节点权重。
 func HandleSetNodeWeight(c *gin.Context) {
+	user := c.MustGet(middleware.ContextUserKey).(*model.User)
 	handle := c.Param("handle")
 
 	var req struct {
@@ -83,7 +87,7 @@ func HandleSetNodeWeight(c *gin.Context) {
 		}
 	}
 
-	if err := service.DefaultTelemetryService.SetNodeWeight(c.Request.Context(), handle, weight); err != nil {
+	if err := service.DefaultTelemetryService.SetNodeWeight(c.Request.Context(), user.ID, handle, weight); err != nil {
 		FailStatus(c, http.StatusNotFound, 404, err.Error())
 		return
 	}
@@ -91,31 +95,37 @@ func HandleSetNodeWeight(c *gin.Context) {
 	SuccessMsg(c, "设置权重成功。")
 }
 
-// HandleKickNode 断开/删除指定节点
-// 对应 tz.html 与 tz2.html 中的 kick: POST /api/v1/system/node/kick/:handle
+// HandleKickNode 只断开在线实例，不删除节点或探针记录。
 func HandleKickNode(c *gin.Context) {
-	rawHandle := c.Param("handle")
-	if err := service.DefaultTelemetryService.KickNode(c.Request.Context(), rawHandle); err != nil {
-		FailStatus(c, http.StatusNotFound, 404, err.Error())
+	user := c.MustGet(middleware.ContextUserKey).(*model.User)
+	if err := service.DefaultTelemetryService.KickNode(c.Request.Context(), user, c.Param("handle")); err != nil {
+		failProbeAction(c, err)
 		return
 	}
-
-	SuccessMsg(c, "已断开/删除指定节点")
+	SuccessMsg(c, "已断开节点连接")
 }
 
-// HandleKickOfflineNodes 批量清理所有离线节点
-// 对应 tz.html 中的 kickOfflineServer: POST /api/v1/system/node/kick/offline
+// HandleKickOfflineNodes 在提交时重新判断单个或全部实例是否离线。
 func HandleKickOfflineNodes(c *gin.Context) {
-	if err := service.DefaultTelemetryService.KickOfflineNodes(c.Request.Context()); err != nil {
-		Fail(c, err.Error())
+	user := c.MustGet(middleware.ContextUserKey).(*model.User)
+	count, err := service.DefaultTelemetryService.ClearOfflineProbes(c.Request.Context(), user, c.Param("handle"))
+	if err != nil {
+		failProbeAction(c, err)
 		return
 	}
+	SuccessMsg(c, fmt.Sprintf("已清理 %d 条离线探针记录", count), gin.H{"count": count})
+}
 
-	SuccessMsg(c, "已清理所有离线节点")
+func failProbeAction(c *gin.Context, err error) {
+	if errors.Is(err, service.ErrProbeChanged) {
+		FailStatus(c, http.StatusConflict, 409, err.Error())
+		return
+	}
+	FailStatus(c, http.StatusServiceUnavailable, 503, err.Error())
 }
 
 // HandleUpdateNodeClient 下发节点端更新指令
-// 对应 tz.html 与 tz2.html 中的 updateNodeClient / rr: POST /api/v1/system/node/update
+// HandleUpdateNodeClient 下发节点端更新指令。
 func HandleUpdateNodeClient(c *gin.Context) {
 	var req struct {
 		Target []string `json:"target"`

@@ -416,7 +416,6 @@ svg { flex-shrink: 0; }
 .login-description { margin-top: 10px; }
 .login-form { display: grid; gap: 18px; margin-top: 31px; }
 .login-submit { min-height: 45px; margin-top: 4px; justify-content: space-between; padding: 0 16px; }
-.legacy-login { margin-top: 25px; }
 .password-field { position: relative; }
 .password-field input { width: 100%; padding-right: 45px; }
 .password-field .icon-button { position: absolute; top: 3px; right: 3px; height: 36px; width: 36px; }
@@ -694,12 +693,6 @@ select:disabled { opacity: .65; }
 .option-list label { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 .form-fields .field:has(input[type="checkbox"]) { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 8px; min-height: 42px; padding: 6px 10px; }
 .form-fields input[type="checkbox"], .rule-selection input { min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); flex-shrink: 0; }
-.register-card { padding-block: 6px; }
-.captcha-field { display: grid; gap: 8px; }
-.captcha-prompt { max-width: 100%; justify-self: start; }
-.captcha-image { position: relative; width: fit-content; max-width: 100%; }
-.captcha-image img { display: block; max-width: 100%; cursor: crosshair; }
-.captcha-image span { display: grid; place-items: center; position: absolute; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: var(--on-primary); pointer-events: none; }
 .rules-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 0 14px 12px; gap: 9px; }
 .rule-selection { display: flex; align-items: flex-start; gap: 9px; }
 .rule-selection input { margin-top: 2px; }

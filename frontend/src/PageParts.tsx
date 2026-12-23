@@ -111,7 +111,7 @@ export function useResource<T>(path: string | null, { token, onExpired }: Contex
     })
     return () => requestScope.abort()
   }, [path, token, key, onExpired])
-  return { ...(result?.key === key ? result : {}), loading: !!path && result?.key !== key, refresh: () => setSequence(value => value + 1) }
+  return { ...(result?.key === key ? result : {}), sequence, loading: !!path && result?.key !== key, refresh: () => setSequence(value => value + 1) }
 }
 
 export function PageTitle({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
@@ -242,6 +242,7 @@ export function useOperations(context: Context) {
   const [notice, setNotice] = useState('')
   const [result, setResult] = useState<ReactNode>(null)
   const mutate = async (path: string, method: Method, body?: unknown) => {
+    setNotice('')
     const reply = await request<unknown>(path, { token: context.token, method, body })
     setNotice(reply.msg && reply.msg !== 'ok' ? reply.msg : '操作成功')
     return reply.data

@@ -72,11 +72,15 @@ func (m *NodeManager) HandleStatusWebSocket(w http.ResponseWriter, r *http.Reque
 		var current model.UserSession
 		db := model.DB.WithContext(r.Context())
 		if db.Select("id").Where("id = ? AND uid = ? AND token_expire > ?", session.ID, userID, time.Now().Unix()).Take(&current).Error != nil ||
-			db.Select("id", "admin", "group_id", "banned").First(&user, userID).Error != nil || user.Banned {
+			db.Select("id", "banned").First(&user, userID).Error != nil || user.Banned {
+			return false
+		}
+		rows, err := m.GetStatusList(r.Context(), &user)
+		if err != nil {
 			return false
 		}
 		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		return conn.WriteJSON(m.GetStatusList(&user)) == nil
+		return conn.WriteJSON(rows) == nil
 	}
 	if !pull && !send() {
 		return

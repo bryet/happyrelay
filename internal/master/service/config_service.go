@@ -19,9 +19,6 @@ var (
 // SiteInfoConfig 站点基础配置
 type SiteInfoConfig struct {
 	Title                     string `json:"title"`
-	AllowRegister             bool   `json:"allow_register"`
-	AllowSingleTunnel         bool   `json:"allow_single_tunnel"`
-	RegisterCaptchaPolicy     int    `json:"register_captcha_policy"`
 	DiagnoseHideIP            int    `json:"diagnose_hide_ip"`
 	ThemePolicy               int    `json:"theme_policy"`
 	TransparentThemeBgDesktop string `json:"transparent_theme_bg_desktop"`
@@ -33,9 +30,6 @@ func validateSiteInfoConfiguration(raw string) error {
 	var cfg SiteInfoConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return errors.New("站点配置必须是有效的 JSON 对象")
-	}
-	if cfg.RegisterCaptchaPolicy < 0 || cfg.RegisterCaptchaPolicy > 1 {
-		return errors.New("invalid captcha policy")
 	}
 	switch strings.TrimSpace(cfg.UIStyle) {
 	case "", "obsidian", "infra", "emerald", "swiss":
@@ -63,9 +57,6 @@ func (s *configService) DefaultValue(key string) string {
 	case "site_info":
 		defaultInfo := map[string]interface{}{
 			"title":                        "happyrelay",
-			"allow_register":               false,
-			"allow_single_tunnel":          true,
-			"register_captcha_policy":      0,
 			"diagnose_hide_ip":             0,
 			"theme_policy":                 0,
 			"transparent_theme_bg_desktop": "",

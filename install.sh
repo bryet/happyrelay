@@ -21,8 +21,8 @@ DOMAIN="${HAPPYRELAY_DOMAIN:-}"
 # only when the caller explicitly selects a TLS mode or passes --domain.
 TLS_MODE="${HAPPYRELAY_TLS_MODE:-http}"
 TLS_IP="${HAPPYRELAY_TLS_IP:-}"
-ADMIN_USER="${HAPPYRELAY_ADMIN:-admin}"
-ADMIN_PASS="${HAPPYRELAY_ADMIN_PASS:-}"
+PANEL_USER="${HAPPYRELAY_PANEL_USER:-panel}"
+PANEL_PASS="${HAPPYRELAY_PANEL_PASS:-}"
 LOCAL_TARBALL="${HAPPYRELAY_TARBALL:-}"
 GH_PROXY="${GH_PROXY:-}"
 NON_INTERACTIVE=0
@@ -53,8 +53,8 @@ happyrelay Master 一键安装 / 升级脚本
   --domain <domain>     显式启用 Caddy HTTPS 反向代理（等价 --tls-mode domain）
   --tls-mode <mode>     显式选择 HTTPS 模式: domain | ip-acme | self-signed | http
   --tls-ip <ip>         配合 ip-acme / self-signed 指定主控 IP（默认自动探测）
-  --admin <username>    首次安装管理员用户名（默认 admin）
-  --admin-pass <pass>   首次安装管理员密码（默认自动生成 18 位随机强密码）
+  --panel-user <name>   首次安装面板账号名称（默认 panel）
+  --panel-pass <pass>   首次安装面板账号密码（默认自动生成 18 位随机强密码）
   --tarball <path>      使用本地主控发布包（含两种架构节点压缩包，无需另行下载）
                         未指定时自动使用 /root/happyrelay-linux-<arch>.tar.gz（如存在）
   -y, --yes             非交互模式，直接采用参数或默认值
@@ -73,8 +73,8 @@ while [ $# -gt 0 ]; do
         --domain) DOMAIN="${2:-}"; TLS_MODE="domain"; shift 2 ;;
         --tls-mode) TLS_MODE="${2:-}"; shift 2 ;;
         --tls-ip) TLS_IP="${2:-}"; shift 2 ;;
-        --admin) ADMIN_USER="${2:-}"; shift 2 ;;
-        --admin-pass) ADMIN_PASS="${2:-}"; shift 2 ;;
+        --panel-user) PANEL_USER="${2:-}"; shift 2 ;;
+        --panel-pass) PANEL_PASS="${2:-}"; shift 2 ;;
         --tarball) LOCAL_TARBALL="${2:-}"; shift 2 ;;
         -y|--yes) NON_INTERACTIVE=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -297,9 +297,9 @@ main() {
             read -r -p "1) 主控监听端口 [默认 ${DEFAULT_PORT}]: " input_port < /dev/tty || true
             PORT="${input_port:-$DEFAULT_PORT}"
         fi
-        if [ -z "$ADMIN_PASS" ]; then
-            read -r -p "2) 管理员初始密码（留空则自动生成 18 位强随机密码）: " input_pass < /dev/tty || true
-            ADMIN_PASS="${input_pass:-}"
+        if [ -z "$PANEL_PASS" ]; then
+            read -r -p "2) 面板初始密码（留空则自动生成 18 位强随机密码）: " input_pass < /dev/tty || true
+            PANEL_PASS="${input_pass:-}"
         fi
     fi
 
@@ -358,7 +358,6 @@ main() {
     # 1. Atomically install master binary & version marker
     install -m 0755 "${stage}/master" "${BIN_DIR}/master.new"
     mv -f "${BIN_DIR}/master.new" "${BIN_DIR}/master"
-    if [ -f "${stage}/maintenance" ]; then install -m 0755 "${stage}/maintenance" "${BIN_DIR}/maintenance"; fi
     if [ -f "${stage}/VERSION" ]; then
         install -m 0644 "${stage}/VERSION" "${APP_DIR}/VERSION"
     elif [ -n "$VERSION" ]; then
@@ -366,7 +365,7 @@ main() {
     fi
 
     # 2. Sync public assets, console, docs, and download scripts
-    for f in favicon.ico index.html terminal.html tz.html tz2.html; do
+    for f in favicon.ico index.html terminal.html; do
         if [ -f "${stage}/public/${f}" ]; then
             install -m 0644 "${stage}/public/${f}" "${APP_DIR}/public/${f}"
         fi
@@ -417,17 +416,17 @@ tls-key: ""
 EOF
         chmod 0600 "${CONFIG_DIR}/config.yml"
 
-        if [ -z "$ADMIN_PASS" ]; then
-            ADMIN_PASS=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 18)
+        if [ -z "$PANEL_PASS" ]; then
+            PANEL_PASS=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 18)
             generated_pass=1
         fi
-        admin_name=${ADMIN_USER//\\/\\\\}
-        admin_name=${admin_name//\"/\\\"}
-        admin_password=${ADMIN_PASS//\\/\\\\}
-        admin_password=${admin_password//\"/\\\"}
-        printf 'ADMIN="%s"\nADMIN_PASS="%s"\n' "$admin_name" "$admin_password" > "${CONFIG_DIR}/admin.env"
-        chmod 0600 "${CONFIG_DIR}/admin.env"
-        MIGRATE=1 ADMIN="$ADMIN_USER" ADMIN_PASS="$ADMIN_PASS" "${BIN_DIR}/master" -config "${CONFIG_DIR}/config.yml"
+        panel_name=${PANEL_USER//\\/\\\\}
+        panel_name=${panel_name//\"/\\\"}
+        panel_password=${PANEL_PASS//\\/\\\\}
+        panel_password=${panel_password//\"/\\\"}
+        printf 'PANEL_USER="%s"\nPANEL_PASS="%s"\n' "$panel_name" "$panel_password" > "${CONFIG_DIR}/panel.env"
+        chmod 0600 "${CONFIG_DIR}/panel.env"
+        PANEL_USER="$PANEL_USER" PANEL_PASS="$PANEL_PASS" "${BIN_DIR}/master" -config "${CONFIG_DIR}/config.yml" -bootstrap-only
         chmod 0600 "${APP_DIR}/data/data.db"
     fi
 
@@ -441,7 +440,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=${APP_DIR}
-EnvironmentFile=-${CONFIG_DIR}/admin.env
+EnvironmentFile=-${CONFIG_DIR}/panel.env
 LimitNOFILE=1048576
 ExecStart=${BIN_DIR}/master -config ${CONFIG_DIR}/config.yml
 Restart=always
@@ -553,8 +552,8 @@ EOF
         else
             echo -e "  HTTPS 模式  : ${effective_tls}"
         fi
-        echo -e "  管理员账号  : ${YELLOW}${ADMIN_USER}${NC}"
-        echo -e "  管理员密码  : ${YELLOW}${ADMIN_PASS}${NC}$([ "$generated_pass" = "1" ] && echo " (自动生成，请妥善保存)")"
+        echo -e "  面板账号    : ${YELLOW}${PANEL_USER}${NC}"
+        echo -e "  面板密码    : ${YELLOW}${PANEL_PASS}${NC}$([ "$generated_pass" = "1" ] && echo " (自动生成，请妥善保存)")"
         if [ "$effective_tls" = "http" ]; then
             echo -e "  ${YELLOW}提示: 当前为纯 HTTP，节点可直接连接，但控制令牌与消息不加密；建议使用 HTTPS 反代或运行 happyrelay cert。${NC}"
         elif [ "$effective_tls" = "self-signed" ]; then

@@ -47,10 +47,10 @@ func loadPlanSnapshot(db *gorm.DB) (*planSnapshot, error) {
 				return tx.Select("id,name,uid,paused,listen_port,device_group_in,device_group_out,config").Order("id ASC").Limit(maxPlanRules + 1).Find(&rules).Error
 			},
 			func() error {
-				return tx.Select("id,type,uid,token,connect_host,config,down_sec,access_mode,allowed_user_ids,allowed_in,allowed_out,port_range").Order("id ASC").Limit(maxPlanGroups + 1).Find(&groups).Error
+				return tx.Select("id,type,uid,token,connect_host,config,down_sec,allowed_in,allowed_out,port_range").Order("id ASC").Limit(maxPlanGroups + 1).Find(&groups).Error
 			},
 			func() error {
-				return tx.Select("id,admin,speed_limit,ip_limit,connection_limit,banned").Order("id ASC").Limit(maxPlanUsers + 1).Find(&users).Error
+				return tx.Select("id,speed_limit,ip_limit,connection_limit,banned").Order("id ASC").Limit(maxPlanUsers + 1).Find(&users).Error
 			},
 		} {
 			if err := load(); err != nil {
