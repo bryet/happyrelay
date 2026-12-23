@@ -71,7 +71,7 @@ export function BackupPage({ context }: { context: Context }) {
         <p>{t('将当前数据下载为带有备份时间的 JSON 文件。')}</p>
         <p className="muted">{t('文件含节点令牌和连接配置，请妥善保管。')}</p>
         <button className="button primary" type="button" disabled={!!pending} onClick={() => run('download')}>
-          <Download size={17} />{t(pending === 'download' ? '正在备份…' : '下载备份')}
+          <Download size={17} />{t(pending === 'download' ? '正在备份…' : '开始备份')}
         </button>
       </section>
       <section className="panel-block backup-card">

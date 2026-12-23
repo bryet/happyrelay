@@ -18,7 +18,7 @@ export const ZH_TO_EN: Record<string, string> = {
   '文件含节点令牌和连接配置，请妥善保管。': 'Keep the file safe. It contains node tokens and connection settings.',
   '选择已下载的 JSON 备份文件，核对内容后确认恢复。': 'Choose a JSON backup and review its contents before confirming.',
   '保留当前面板账号、登录状态、审计日志和服务器配置。': 'Your panel account, sessions, audit logs and server configuration stay unchanged.',
-  '下载备份': 'Download Backup',
+  '开始备份': 'Start Backup',
   '导入备份': 'Import Backup',
   '正在备份…': 'Backing up…',
   '正在读取…': 'Reading…',
