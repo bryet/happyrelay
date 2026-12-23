@@ -58,15 +58,15 @@ func TestBootstrapDefaultDataCreatesPanelAccountAndTwoDeviceGroups(t *testing.T)
 	}
 
 	t.Setenv("PANEL_USER", "second-panel-account")
-	if err := BootstrapDefaultData(db, ""); err == nil {
-		t.Fatal("bootstrap created a second panel account")
+	if err := BootstrapDefaultData(db, ""); err != nil {
+		t.Fatalf("restart with different initial username: %v", err)
 	}
-	var accountCount int64
-	if err := db.Model(&User{}).Count(&accountCount).Error; err != nil {
-		t.Fatalf("count accounts after rejected bootstrap: %v", err)
+	var restarted []User
+	if err := db.Find(&restarted).Error; err != nil {
+		t.Fatal(err)
 	}
-	if accountCount != 1 {
-		t.Fatalf("bootstrap left %d accounts, want exactly one", accountCount)
+	if len(restarted) != 1 || restarted[0].ID != accounts[0].ID || restarted[0].Username != accounts[0].Username || restarted[0].Password != accounts[0].Password {
+		t.Fatal("restart should preserve the existing account and credentials")
 	}
 
 	if err := db.Create(&User{Username: "second-panel-account", Password: "unused"}).Error; err != nil {

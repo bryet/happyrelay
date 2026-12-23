@@ -84,54 +84,58 @@ func HandleGetUserInfo(c *gin.Context) {
 	Success(c, user)
 }
 
-// HandleResetPassword 重置密码 (支持普通用户自改密码与管理员为指定用户重置密码)
-func HandleResetPassword(c *gin.Context) {
-	uVal, exists := c.Get(middleware.ContextUserKey)
-	if !exists {
-		Unauthorized(c)
+// HandleChangeUsername 修改当前会话对应的面板用户名。
+func HandleChangeUsername(c *gin.Context) {
+	var req struct {
+		NewUsername     string `json:"new_username" binding:"required"`
+		CurrentPassword string `json:"current_password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.CurrentPassword) > 1024 {
+		Fail(c, "请输入新用户名和当前密码")
 		return
 	}
-	currentUser := uVal.(*model.User)
+	user := c.MustGet(middleware.ContextUserKey).(*model.User)
+	name, err := service.DefaultUserService.ChangeUsername(c.Request.Context(), user, req.NewUsername, req.CurrentPassword)
+	if err != nil {
+		failAuth(c, err)
+		return
+	}
+	SuccessMsg(c, "用户名已修改，请使用新用户名和原密码重新登录。", gin.H{"username": name})
+}
+
+// HandleResetPassword 修改当前账号密码。
+func HandleResetPassword(c *gin.Context) {
+	currentUser, ok := RequireUser(c)
+	if !ok {
+		return
+	}
 
 	var req struct {
 		OldPassword     string `json:"old_password"`
 		CurrentPassword string `json:"current_password"`
 		NewPassword     string `json:"new_password"`
 	}
-	_ = c.ShouldBindJSON(&req)
-
-	// 2. 普通用户自行修改密码: POST /api/v1/user/reset_password
-	if req.OldPassword == "" && req.CurrentPassword != "" {
+	if err := c.ShouldBindJSON(&req); err != nil {
+		Fail(c, "密码格式无效")
+		return
+	}
+	if req.OldPassword == "" {
 		req.OldPassword = req.CurrentPassword
 	}
 
-	token := c.GetHeader("Authorization")
-	if scheme, value, found := strings.Cut(token, " "); found && strings.EqualFold(scheme, "Bearer") {
-		token = value
-	}
-	if token == "" {
-		token = c.GetHeader("Token")
-	}
-	if token == "" {
-		token = c.Query("token")
-	}
-
-	newPwd, err := service.DefaultUserService.ChangePassword(c.Request.Context(), currentUser.ID, req.OldPassword, req.NewPassword, token)
+	newPwd, err := service.DefaultUserService.ChangePassword(c.Request.Context(), currentUser, req.OldPassword, req.NewPassword)
 	if err != nil {
-		Fail(c, err.Error())
+		failAuth(c, err)
 		return
 	}
 
+	const message = "密码已修改，请使用新密码重新登录。"
 	if req.NewPassword == "" {
 		c.Header("Cache-Control", "no-store")
-		c.JSON(http.StatusOK, gin.H{
-			"code": 0,
-			"msg":  "密码修改成功",
-			"data": gin.H{"password": newPwd},
-		})
+		SuccessMsg(c, message, gin.H{"password": newPwd})
 		return
 	}
-	SuccessMsg(c, "密码修改成功")
+	SuccessMsg(c, message)
 }
 
 // HandleSystemInfo 系统基础信息与脱机企业永久商业授权模拟

@@ -30,7 +30,8 @@ type UserService interface {
 	LoginWithTOTP(context.Context, string, string, string) (*model.User, string, error)
 	Logout(context.Context, string) error
 	GetUserInfo(context.Context, uint) (*model.User, error)
-	ChangePassword(context.Context, uint, string, string, string) (string, error)
+	ChangeUsername(context.Context, *model.User, string, string) (string, error)
+	ChangePassword(context.Context, *model.User, string, string) (string, error)
 	GetUserStatistic(context.Context, uint) (map[string]interface{}, error)
 }
 
@@ -77,19 +78,35 @@ func (s *userService) LoginWithTOTP(ctx context.Context, username, password, tot
 	}
 
 	token, err := createUserSession(model.DB.WithContext(ctx), &user)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, "", ErrInvalidCredentials
+	}
 	if err != nil {
 		return nil, "", ErrAuthUnavailable
 	}
 	return &user, token, nil
 }
 
+func matchingAccount(db *gorm.DB, user *model.User) *gorm.DB {
+	return db.Model(&model.User{}).
+		Where("id = ? AND username = ? AND password = ? AND banned = ?", user.ID, user.Username, user.Password, false)
+}
+
 func createUserSession(db *gorm.DB, user *model.User) (string, error) {
 	token := middleware.GenerateToken()
-	lifetime := 12 * time.Hour
-	err := db.Create(&model.UserSession{
-		UID: int64(user.ID), Token: token, TokenExpire: time.Now().Add(lifetime).Unix(),
-	}).Error
-	return token, err
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// 避免并发登录在账号变更并清除会话后，仍用旧凭据创建会话。
+		if err := matchingAccount(tx, user).Select("id").Take(&model.User{}).Error; err != nil {
+			return err
+		}
+		return tx.Create(&model.UserSession{
+			UID: int64(user.ID), Token: token, TokenExpire: time.Now().Add(12 * time.Hour).Unix(),
+		}).Error
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
 }
 
 // Logout 登出
@@ -114,19 +131,59 @@ func (s *userService) GetUserInfo(ctx context.Context, uid uint) (*model.User, e
 	return &user, nil
 }
 
-// ChangePassword 普通用户修改密码
-func (s *userService) ChangePassword(ctx context.Context, uid uint, oldPassword, newPassword, currentToken string) (string, error) {
-	var user model.User
-	if err := model.DB.WithContext(ctx).First(&user, uid).Error; err != nil {
-		return "", ErrUserNotFound
+// 账号变更与注销全部会话必须一起成功或回滚。
+func updateCredentials(ctx context.Context, user *model.User, column, value string) error {
+	err := model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := matchingAccount(tx, user).Update(column, value)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Where("uid = ?", user.ID).Delete(&model.UserSession{}).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errors.New("账号信息已变化，请刷新后重试")
+	}
+	if err != nil {
+		return ErrAuthUnavailable
+	}
+	return nil
+}
+
+// ChangeUsername 修改当前账号的用户名并注销所有会话。
+func (s *userService) ChangeUsername(ctx context.Context, user *model.User, newUsername, currentPassword string) (string, error) {
+	if user == nil || user.ID == 0 || user.Banned {
+		return "", ErrUnauthorized
+	}
+	name, err := model.NormalizePanelUsername(newUsername)
+	if err != nil {
+		return "", err
+	}
+	if name == user.Username {
+		return "", errors.New("新用户名与当前用户名相同")
+	}
+	if !middleware.VerifyPassword(currentPassword, user.Password) {
+		return "", ErrOldPasswordIncorrect
+	}
+	if err := updateCredentials(ctx, user, "username", name); err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
+// ChangePassword 修改当前账号的密码并注销所有会话。
+func (s *userService) ChangePassword(ctx context.Context, user *model.User, oldPassword, newPassword string) (string, error) {
+	if user == nil || user.ID == 0 || user.Banned {
+		return "", ErrUnauthorized
 	}
 
 	if !middleware.VerifyPassword(oldPassword, user.Password) {
 		return "", ErrOldPasswordIncorrect
 	}
 
-	generated := newPassword == ""
-	if generated {
+	if newPassword == "" {
 		newPassword = middleware.GenerateToken()[:12]
 	}
 
@@ -135,18 +192,8 @@ func (s *userService) ChangePassword(ctx context.Context, uid uint, oldPassword,
 		return "", errors.New("加密失败")
 	}
 
-	err = model.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		updated := tx.Model(&model.User{}).Where("id = ? AND password = ?", user.ID, user.Password).Update("password", hashed)
-		if updated.Error != nil {
-			return updated.Error
-		}
-		if updated.RowsAffected != 1 {
-			return gorm.ErrRecordNotFound
-		}
-		return tx.Where("uid = ? AND token != ?", user.ID, currentToken).Delete(&model.UserSession{}).Error
-	})
-	if err != nil {
-		return "", errors.New("密码修改未完成，请刷新后重试")
+	if err := updateCredentials(ctx, user, "password", hashed); err != nil {
+		return "", err
 	}
 
 	return newPassword, nil

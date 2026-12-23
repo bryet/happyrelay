@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Eye, EyeOff, RefreshCw } from 'lucide-react'
 import { errorText, request, SessionExpired, type Method } from './api'
 import { useI18n } from './i18n'
@@ -60,20 +60,42 @@ export function jsonObject(value: unknown): Row {
 
 export function CopyText({ label, value, multiline = false }: { label: string; value: string; multiline?: boolean }) {
   const [status, setStatus] = useState('')
+  const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
+  const bindField = (node: HTMLInputElement | HTMLTextAreaElement | null) => { field.current = node }
+  useEffect(() => setStatus(''), [label, value])
+
+  async function copy() {
+    const input = field.current
+    if (!input) return
+    setStatus('')
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value)
+        setStatus('已复制')
+        return
+      }
+    } catch { /* 浏览器拒绝写入时，继续尝试复制选区。 */ }
+
+    // 普通 HTTP 页面可能没有 Clipboard API。模态弹窗外的元素无法获得焦点。
+    if (!input.isConnected || input.value !== value) return
+    input.focus({ preventScroll: true })
+    input.select()
+    try {
+      if (document.execCommand?.('copy')) {
+        setStatus('已复制')
+        return
+      }
+    } catch { /* 保留选区以便手动复制。 */ }
+    setStatus('自动复制失败，请按 Ctrl+C 或 ⌘C 复制，手机上请长按复制。')
+  }
+
   return <div className="section-stack">
     <label className="field">{label}
       {multiline
-        ? <textarea rows={5} readOnly value={value} onFocus={event => event.target.select()} />
-        : <input readOnly value={value} onFocus={event => event.target.select()} />}
+        ? <textarea ref={bindField} rows={5} readOnly value={value} onFocus={event => event.target.select()} />
+        : <input ref={bindField} readOnly value={value} onFocus={event => event.target.select()} />}
     </label>
-    <div className="page-actions"><button type="button" className="button compact" onClick={async () => {
-      try {
-        await navigator.clipboard.writeText(value)
-        setStatus('已复制')
-      } catch {
-        setStatus('请选择文本并手动复制')
-      }
-    }}>复制{label}</button></div>
+    <div className="page-actions"><button type="button" className="button compact" onClick={copy}>复制{label}</button></div>
     {status && <p role="status" className="muted">{status}</p>}
   </div>
 }
@@ -172,7 +194,7 @@ export function FieldInputs({ fields, initial = {} }: { fields: Field[]; initial
         : type === 'secret' && field.showSecret ? <RevealablePassword field={field} value={value} disabled={hidden} />
         : <input name={key} disabled={hidden} type={type === 'secret' ? 'password' : type === 'number' ? 'number' : 'text'}
           step={type === 'number' ? field.step ?? 'any' : undefined} min={field.min} max={field.max}
-          defaultValue={string(value)} autoComplete={type === 'secret' ? 'new-password' : undefined} required={required} />}
+          defaultValue={string(value)} autoComplete={field.autoComplete ?? (type === 'secret' ? 'new-password' : undefined)} required={required} />}
     </label>
   })}</div>
 }

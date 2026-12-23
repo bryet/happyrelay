@@ -65,7 +65,7 @@
 | 统一侧栏 | 节点探针 `/nodes` | 详细/紧凑视图、在线状态、硬件/网卡指标；按账号权限展示，移除用户/管理员视角切换及本地偏好字段 |
 | 统一侧栏，管理员可见 | 节点管理 `/nodemg` | 隧道入口、隧道出口、单端隧道三种类型与分类按钮；部署、令牌、技术路由参数、下发状态；移除链式/仅监控类型及文件夹控件 |
 | 统一侧栏 | 使用手册 | 合并用户/管理员手册，保留中英文与主题切换，移除右上角双手册按钮及分区过滤 |
-| 头像菜单，辅助页 | 个人资料 `/userinfo` | 仅保留修改密码；头像菜单提供个人资料和退出登录 |
+| 头像菜单，辅助页 | 个人资料 `/userinfo` | 修改用户名或密码后，所有设备均需重新登录。头像菜单提供个人资料和退出登录 |
 
 左侧不再区分用户区域与管理区域，共 **5 个业务页面 + 1 个使用手册入口**，其中节点管理仅对管理员显示。个人资料、紧凑探针、节点终端和审计日志为辅助页面；个人资料移至右上角头像菜单，审计日志从节点管理进入。
 
@@ -5101,7 +5101,13 @@ HyperRelay 中有、happyrelay 当前树中已删除的生产功能文件包括�
 
 ### 32.6 单账号实现更新
 
-截至 2026-12-23，项目按个人自用的单账号模式收敛。主控初始化事务会检查账号数量，已有多个账号时拒绝启动；已有账号名与 `PANEL_USER` 不一致时也会停止，不会新增第二个账号。认证路由不提供注册入口。
+项目按个人自用的单账号模式运行。主控初始化事务会检查账号数量，已有多个账号时拒绝启动。认证路由不提供注册入口。
+
+`install.sh` 与 `internal/master/model/bootstrap.go` 首次创建账号时默认使用 `admin`。安装脚本只在初始化时传递账号和密码，不再写入或加载 `panel.env`。已有账号时直接使用数据库中的用户名，重启和命令行重置密码均保留个人资料中修改过的名称。
+
+`frontend/src/UserPages.tsx` 的个人资料页支持修改用户名和密码。此前改名会保留所有会话，改密码会保留当前会话。现在 `internal/master/api/auth.go` 与 `internal/master/service/user_service.go` 在验证当前密码后，将账号修改和注销全部面板会话放在同一事务中。`internal/master/model/bootstrap.go` 通过命令行重置密码时也会注销全部面板会话。账号 UID、节点和规则归属保持不变。
+
+`frontend/src/App.tsx` 在修改成功后清除本地会话并显示登录页。自动生成的新密码仅在当前页面弹窗中显示一次。
 
 节点配置不再包含 `access_mode` 或 `allowed_user_ids`，也不执行跨账号节点 ACL。规则和节点记录中的 UID 继续用于当前面板账号的数据关联、节点协议与流量统计。设备文件夹属于单账号面板的组织数据，不额外划分账号归属。
 
@@ -5115,3 +5121,10 @@ HyperRelay 中有、happyrelay 当前树中已删除的生产功能文件包括�
 - `internal/master/service/user_service.go` 只读取当前计量流程写入的 `user_raw_traffic`，移除旧计费统计和离线迁移标记的兼容分支。此改动不修改数据库记录。
 - `pkg/storage/sqlite.go` 继续供主控初始化、磁盘检查和备份使用。主控的账号模型、密码校验和会话管理仍在使用。
 - `pkg/protocol/maintenance.go` 定义网页终端与节点更新消息，主控和节点仍共用该文件。
+
+### 32.8 面板 JSON 备份恢复
+
+- `frontend/src/App.tsx` 和 `frontend/src/routes.tsx` 在右上角头像左侧增加齿轮菜单和 `#/backup` 页面。`BackupPage.tsx` 和 `api.ts` 负责下载带时间的 JSON 文件、在浏览器内预览并在确认后上传原文件，避免大整数流量值在浏览器中重新编码时丢失精度。
+- `internal/master/router/router.go` 和 `internal/master/api/backup.go` 在原有 SQLite 热备份之外增加登录后使用的 JSON 下载和恢复接口。`middleware/config_body.go` 仅对恢复请求采用 64 MiB 上限。`api/audit.go` 跳过备份正文，避免把节点令牌写入审计日志。
+- `internal/master/service/panel_backup.go` 和 `traffic_aggregator.go` 在导出前计入已接收的流量，并在恢复时校验数据、事务覆盖节点和规则等关联记录、保留当前账号与登录状态。`plan_schedule.go` 在重新下发规则前清理身份已变化的连接。
+- `internal/master/model/bootstrap.go` 仅在创建账号时初始化两个默认节点，恢复空节点列表后重启仍保留空列表。`internal/master/router/backup_test.go` 和 `internal/master/service/panel_backup_test.go` 覆盖恢复回滚、新主控导入和计量进度恢复。

@@ -26,23 +26,27 @@ nano /opt/happyrelay/master/config.yml
 
 由本机 Nginx 反代时，保留默认的 `listen: "127.0.0.1:18888"`、空的 `tls-cert` 和 `tls-key`，并保留 `trusted-proxies` 中的 `127.0.0.1`。
 
-首次启动时设置面板账号密码：
+首次初始化时设置面板密码，默认用户名为 `admin`。
 
 ```bash
 cd /opt/happyrelay/master
 chmod 0600 config.yml
-PANEL_USER='panel' PANEL_PASS='替换为面板密码' ./start-master.sh -bootstrap-only
+PANEL_PASS='替换为面板密码' ./start-master.sh -bootstrap-only
 ```
 
-主控只支持这一个账号。启动时检测到多个账号，或 `PANEL_USER` 与已创建账号不一致时会停止启动，不会创建第二个账号。
+如需自定义初始用户名，可在上述命令的 `PANEL_PASS` 前加上 `PANEL_USER='自定义用户名'`。使用安装脚本时可传入 `--panel-user 自定义用户名`。
 
-看到主控启动成功后按 Ctrl+C 停止前台进程，再启用压缩包内的 systemd 服务：
+初始化完成后进程会自动退出。启用压缩包内的 systemd 服务。
 
 ```bash
 install -m 0644 /opt/happyrelay/master/happyrelay-master.service /etc/systemd/system/happyrelay-master.service
 systemctl daemon-reload
 systemctl enable --now happyrelay-master.service
 ```
+
+登录后可在右上角的「个人资料」中修改用户名或密码。保存成功后，所有设备都需要重新登录。修改用户名后使用新用户名和原密码登录。修改密码时，若将新密码和确认密码都留空，登录页会显示一次自动生成的新密码，请保存后再关闭弹窗。
+
+安装参数仅在首次创建账号时生效。主控重启及升级均使用数据库中的唯一账号。
 
 主控本机健康检查地址为 `http://127.0.0.1:18888/api/v1/system/info`。推荐外部浏览器和节点使用你的 Nginx HTTPS 域名，证书由节点系统 CA 信任库校验，不需要单独部署主控证书文件。若节点改用 `http://公网IP:18888`，节点会建立明文 WebSocket 控制连接，主控端口必须允许节点访问。
 
@@ -86,6 +90,18 @@ journalctl -u happyrelay-node.service -n 80 --no-pager
 ```
 
 节点启动脚本会读取 `config/node.env` 并启动压缩包内对应架构的程序。
+
+## 备份恢复
+
+登录面板，点击右上角头像左侧的齿轮，选择「备份恢复」进入 `/console/#/backup`。
+
+1. 点击「下载备份」，浏览器会自动下载 JSON 文件。文件名按主控时间生成，例如 `happyrelay-backup-20261223-031357.json`。文件内含明文节点令牌和连接配置，请妥善保管。
+2. 恢复前建议先下载一份当前备份。点击「导入备份」，选择可信的 JSON 文件，核对备份时间、节点数、规则数和文件夹数。点击「取消」不会上传文件或修改数据。
+3. 点击「确认恢复」后，主控会用备份覆盖节点及令牌、转发规则、文件夹和流量统计。备份后新增的这些数据会被删除。校验或写入失败时保留原数据。成功后主控会向在线节点重新下发规则。如果节点令牌曾经重置，节点服务器上的令牌也要与恢复后的令牌一致。
+
+恢复保留当前面板账号、密码、两步验证、登录状态和审计日志。JSON 不包含主控 `config.yml`、节点服务器上的文件或浏览器本地偏好。迁移主控时，先初始化并登录新主控，再导入备份。
+
+JSON 文件上限为 64 MiB。使用 Nginx 反代时，如果导入返回 HTTP 413，请检查 `/api/v1/panel/backup/restore` 所在的反代配置，可将 `client_max_body_size` 设为 `64m`。
 
 ## 在线安装失败
 

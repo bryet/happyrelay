@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Eye, EyeOff, LogOut, Menu, Radio, UserRound, Waypoints } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, DatabaseBackup, Eye, EyeOff, LogOut, Menu, Radio, Settings, UserRound, Waypoints } from 'lucide-react'
 import { account, authenticate, errorText, logout, rememberPassword, SessionExpired, TOTPRequiredError, type Account } from './api'
 import { LocaleButton, LocaleProvider, useI18n } from './i18n'
 import { pageFor, userRoutes } from './routes'
 import { ThemeButton, useSiteBackground, useSiteStyle, type UiStyle } from './theme'
-import { jsonObject, useResource, type Row } from './PageParts'
+import { CopyText, jsonObject, useResource, type Row } from './PageParts'
+import { Dialog } from './RuleEditor'
+import type { ProfileChange } from './UserPages'
 
 const sessionKey = 'happyrelay.console.session'
+type LoginMessage = string | ProfileChange
 
 function storedSession() {
   return localStorage.getItem(sessionKey) ?? ''
@@ -16,8 +19,8 @@ function Brand() {
   return <span className="brand"><span className="brand-mark"><Waypoints size={22} /></span>happyrelay</span>
 }
 
-function AccountMenu({ user, path, leaving, onSignOut }: {
-  user: Account; path: string; leaving: boolean; onSignOut: () => Promise<void>
+function HeaderMenu({ id, label, path, disabled, iconOnly, button, children }: {
+  id: string; label: string; path: string; disabled: boolean; iconOnly?: boolean; button: ReactNode; children: ReactNode
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -62,33 +65,29 @@ function AccountMenu({ user, path, leaving, onSignOut }: {
   }
 
   return <div className="account-menu" ref={container}>
-    <button className="account account-trigger" type="button" ref={trigger} disabled={leaving}
-      aria-label={t('账户菜单')} aria-haspopup="menu" aria-expanded={open} aria-controls="account-actions"
+    <button className={iconOnly ? 'icon-button' : 'account account-trigger'} type="button" ref={trigger} disabled={disabled}
+      aria-label={t(label)} data-tooltip={iconOnly && !open ? t(label) : undefined} aria-haspopup="menu" aria-expanded={open} aria-controls={id}
       onClick={() => setOpen(value => !value)} onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }
       }}>
-      <span className="avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>
-      <span className="account-details"><strong>{user.username}</strong></span>
-      <ChevronDown size={15} aria-hidden="true" />
+      {button}
     </button>
-    {open && <div className="account-dropdown" id="account-actions" role="menu" aria-label={t('账户菜单')}
-      ref={menu} onKeyDown={moveFocus}>
-      <a className="account-menu-item" href="#/userinfo" role="menuitem" aria-current={path === '/userinfo' ? 'page' : undefined}
-        onClick={() => { setOpen(false); trigger.current?.focus() }}><UserRound size={17} />{t('个人资料')}</a>
-      <button className="account-menu-item" type="button" role="menuitem" disabled={leaving}
-        onClick={() => { setOpen(false); void onSignOut() }}><LogOut size={17} />{t('退出登录')}</button>
+    {open && <div className="account-dropdown" id={id} role="menu" aria-label={t(label)}
+      ref={menu} onKeyDown={moveFocus} onClick={() => { setOpen(false); trigger.current?.focus() }}>
+      {children}
     </div>}
   </div>
 }
 
 function Login({ message, onLogin, siteStyle }: {
-  message: string; onLogin: (token: string) => void; siteStyle: UiStyle
+  message: LoginMessage; onLogin: (token: string) => void; siteStyle: UiStyle
 }) {
   const { t } = useI18n()
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [needsTOTP, setNeedsTOTP] = useState(false)
+  const notice = error || message
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -138,7 +137,9 @@ function Login({ message, onLogin, siteStyle }: {
             <h2 id="login-title">{t('登录控制台')}</h2>
             <p className="muted login-description">{t('使用现有 happyrelay 账号登录。')}</p>
             <form className="login-form" method="post" action="#/" autoComplete="on" onSubmit={submit}>
-              {(error || message) && <p className="notice" role="alert">{error || message}</p>}
+              {typeof notice === 'object'
+                ? <p className="notice positive" role="status">{t(notice.message)}</p>
+                : notice && <p className="notice" role="alert">{notice}</p>}
               <label className="field">{t('用户名')}
                 <input name="username" type="text" autoComplete="username" required maxLength={255} placeholder={t('输入用户名')} />
               </label>
@@ -168,7 +169,7 @@ function AppShell() {
   const { locale, t } = useI18n()
   const [token, setToken] = useState(storedSession)
   const [user, setUser] = useState<Account | null>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<LoginMessage>('')
   const [accountError, setAccountError] = useState('')
   const [accountRetry, setAccountRetry] = useState(0)
   const [leaving, setLeaving] = useState(false)
@@ -187,7 +188,7 @@ function AppShell() {
     return () => window.removeEventListener('hashchange', follow)
   }, [])
 
-  const switchSession = useCallback((next: string, message = '') => {
+  const switchSession = useCallback((next: string, message: LoginMessage = '') => {
     setToken(next)
     setUser(null)
     setAccountError('')
@@ -195,9 +196,10 @@ function AppShell() {
     setMessage(message)
   }, [])
 
-  const clearSession = useCallback((message = '') => {
-    // 旧请求的过期响应不能清除其他标签页刚建立的会话。
-    if (storedSession() !== token) return
+  const clearSession = useCallback((message: LoginMessage = '') => {
+    // 保留其他标签页的新会话。旧令牌已被其他标签页清除时，仍要展示本次生成的密码。
+    const saved = storedSession()
+    if (saved !== token && (saved || typeof message === 'string' || !message.generatedPassword)) return
     localStorage.removeItem(sessionKey)
     switchSession('', message)
   }, [token, switchSession])
@@ -254,7 +256,22 @@ function AppShell() {
     }
   }
 
-  if (!token) return <Login message={message} onLogin={beginSession} siteStyle={siteStyle} />
+  if (!token) {
+    const change = typeof message === 'object' ? message : null
+    const dismissPassword = () => { if (change) setMessage({ message: change.message }) }
+    return <>
+      <Login message={message} onLogin={beginSession} siteStyle={siteStyle} />
+      {change?.generatedPassword && <Dialog title="保存新密码" busy={false} onClose={dismissPassword}>
+        <div className="dialog-body">
+          <p>新密码仅显示一次，请先保存，再用它重新登录。</p>
+          <CopyText label="新密码" value={change.generatedPassword} />
+        </div>
+        <footer className="dialog-footer">
+          <button type="button" className="button primary" onClick={dismissPassword}>已保存，去登录</button>
+        </footer>
+      </Dialog>}
+    </>
+  }
   if (!user) {
     return (
       <div className="session-page">
@@ -275,7 +292,7 @@ function AppShell() {
 
   const context = { token, onExpired: clearSession, refreshSiteInfo: site.refresh }
   const currentPath = path === '/login' ? '/' : path
-  const page = pageFor(currentPath, context, user, siteInfo, site)
+  const page = pageFor(currentPath, context, user, clearSession)
   const nav = (routes: typeof userRoutes) => routes.map(({ route, label, Icon }) => {
     const selected = currentPath === route || route !== '/' && currentPath.startsWith(route + '/')
     return <a className={`nav-item ${selected ? 'selected' : ''}`} href={`#${route}`} key={route} aria-current={selected ? 'page' : undefined}>
@@ -303,7 +320,23 @@ function AppShell() {
             <ThemeButton siteStyle={siteStyle} />
             {background.control}
             <span className="top-divider" aria-hidden="true" />
-            <AccountMenu user={user} path={currentPath} leaving={leaving} onSignOut={signOut} />
+            <HeaderMenu id="settings-actions" label="设置" path={currentPath} disabled={leaving} iconOnly button={<Settings size={19} />}>
+              <a className="account-menu-item" href="#/backup" role="menuitem" aria-current={currentPath === '/backup' ? 'page' : undefined}>
+                <DatabaseBackup size={17} />{t('备份恢复')}
+              </a>
+            </HeaderMenu>
+            <HeaderMenu id="account-actions" label="账户菜单" path={currentPath} disabled={leaving} button={<>
+              <span className="avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>
+              <span className="account-details" data-no-i18n="true"><strong>{user.username}</strong></span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </>}>
+              <a className="account-menu-item" href="#/userinfo" role="menuitem" aria-current={currentPath === '/userinfo' ? 'page' : undefined}>
+                <UserRound size={17} />{t('个人资料')}
+              </a>
+              <button className="account-menu-item" type="button" role="menuitem" disabled={leaving} onClick={signOut}>
+                <LogOut size={17} />{t('退出登录')}
+              </button>
+            </HeaderMenu>
           </div>
         </header>
         <main className="workspace-content">

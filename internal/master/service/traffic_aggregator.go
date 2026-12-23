@@ -130,43 +130,8 @@ func (a *TrafficAggregator) Flush() {
 		if e != nil {
 			return e
 		}
-		var inbox []model.TrafficInbox
-		if e = tx.Where("applied = ?", false).Order("created_at ASC").Limit(16).Find(&inbox).Error; e != nil {
-			return e
-		}
-		selected := inbox[:0]
-		for _, batch := range inbox {
-			var items []trafficEntry
-			if e = json.Unmarshal([]byte(batch.Entries), &items); e != nil {
-				return e
-			}
-			if len(entries) > 0 && len(entries)+len(items) > 4096 {
-				break
-			}
-			entries = append(entries, items...)
-			selected = append(selected, batch)
-		}
-		inbox = selected
-		if e = applyTrafficEntries(tx, entries); e != nil {
-			return e
-		}
-		streams := make(map[model.TrafficStream]bool)
-		for _, batch := range inbox {
-			if e = tx.Model(&model.TrafficInbox{}).Where("device_group_id = ? AND stream = ? AND sequence = ?", batch.DeviceGroupID, batch.Stream, batch.Sequence).Update("applied", true).Error; e != nil {
-				return e
-			}
-			streams[model.TrafficStream{DeviceGroupID: batch.DeviceGroupID, Stream: batch.Stream}] = true
-		}
-		for stream := range streams {
-			if e = compactTrafficStream(tx, stream.DeviceGroupID, stream.Stream); e != nil {
-				return e
-			}
-		}
-		if e = compactTrafficReceipts(tx); e != nil {
-			return e
-		}
-		appliedBatches = len(inbox)
-		return nil
+		appliedBatches, e = applyPendingTraffic(tx, entries)
+		return e
 	})
 	if err != nil {
 		if errors.Is(err, errTrafficCounterOverflow) && len(ruleBatch) > 0 {
@@ -184,4 +149,44 @@ func (a *TrafficAggregator) Flush() {
 	if diagnostics.Enabled.Load() {
 		masterTrafficObservations.appliedBatches.Add(uint64(appliedBatches))
 	}
+}
+
+// applyPendingTraffic 处理一批已接收的上报。备份与周期性入账使用相同的计量逻辑。
+func applyPendingTraffic(tx *gorm.DB, entries []trafficEntry) (int, error) {
+	var inbox []model.TrafficInbox
+	if e := tx.Where("applied = ?", false).Order("created_at ASC").Limit(16).Find(&inbox).Error; e != nil {
+		return 0, e
+	}
+	selected := inbox[:0]
+	for _, batch := range inbox {
+		var items []trafficEntry
+		if e := json.Unmarshal([]byte(batch.Entries), &items); e != nil {
+			return 0, e
+		}
+		if len(entries) > 0 && len(entries)+len(items) > 4096 {
+			break
+		}
+		entries = append(entries, items...)
+		selected = append(selected, batch)
+	}
+	inbox = selected
+	if e := applyTrafficEntries(tx, entries); e != nil {
+		return 0, e
+	}
+	streams := make(map[model.TrafficStream]bool)
+	for _, batch := range inbox {
+		if e := tx.Model(&model.TrafficInbox{}).Where("device_group_id = ? AND stream = ? AND sequence = ?", batch.DeviceGroupID, batch.Stream, batch.Sequence).Update("applied", true).Error; e != nil {
+			return 0, e
+		}
+		streams[model.TrafficStream{DeviceGroupID: batch.DeviceGroupID, Stream: batch.Stream}] = true
+	}
+	for stream := range streams {
+		if e := compactTrafficStream(tx, stream.DeviceGroupID, stream.Stream); e != nil {
+			return 0, e
+		}
+	}
+	if e := compactTrafficReceipts(tx); e != nil {
+		return 0, e
+	}
+	return len(inbox), nil
 }

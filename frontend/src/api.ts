@@ -51,15 +51,9 @@ export function errorText(error: unknown) {
   return error instanceof Error ? error.message : '请求失败，请稍后重试'
 }
 
-export async function request<T, Extra = object>(
-  path: string,
-  { token, method = 'GET', body, signal }: {
-    token?: string
-    method?: Method
-    body?: unknown
-    signal?: AbortSignal
-  } = {},
-) {
+type RequestOptions = { token?: string; method?: Method; body?: unknown; signal?: AbortSignal }
+
+async function sendRequest(path: string, { token, method = 'GET', body, signal }: RequestOptions) {
   const headers = new Headers({ Accept: 'application/json' })
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
@@ -67,7 +61,7 @@ export async function request<T, Extra = object>(
   let response: Response
   try {
     response = await fetch(`/api/v1${path}`, {
-      method, headers, body: JSON.stringify(body), signal,
+      method, headers, body: body instanceof Blob ? body : JSON.stringify(body), signal,
       mode: 'same-origin', redirect: 'error', cache: 'no-store',
     })
   } catch (error) {
@@ -75,7 +69,13 @@ export async function request<T, Extra = object>(
     throw new Error('无法连接到控制端，请稍后重试')
   }
   if (response.status === 401 && token) throw new SessionExpired('会话已过期，请重新登录')
+  if (response.status === 413 && path === '/panel/backup/restore') {
+    throw new Error('上传被拒绝（HTTP 413）。备份文件上限为 64 MiB，请同时检查反向代理的上传限制。')
+  }
+  return response
+}
 
+async function readReply<T, Extra = object>(response: Response, token?: string) {
   const reply = await response.json().catch(() => null) as (Reply<T> & Extra) | null
   if (token && (reply?.logout || reply?.code === 401)) {
     throw new SessionExpired('会话已过期，请重新登录')
@@ -84,6 +84,29 @@ export async function request<T, Extra = object>(
     throw new Error(reply?.msg || `请求失败（${response.status}）`)
   }
   return reply
+}
+
+export async function request<T, Extra = object>(path: string, options: RequestOptions = {}) {
+  return readReply<T, Extra>(await sendRequest(path, options), options.token)
+}
+
+export async function downloadPanelBackup(token: string) {
+  const response = await sendRequest('/panel/backup/export', { method: 'POST', token })
+  const filename = response.headers.get('Content-Disposition')?.match(/filename="?(happyrelay-backup-\d{8}-\d{6}\.json)"?/i)?.[1]
+  if (!response.ok || !filename) {
+    await readReply(response, token)
+    throw new Error('主控未返回有效的备份文件')
+  }
+  const url = URL.createObjectURL(await response.blob())
+  try {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  return filename
 }
 
 export async function authenticate(username: string, password: string, totpCode = '') {

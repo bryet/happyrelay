@@ -14,6 +14,12 @@ import (
 // also covers legacy handlers that ignore an io.ReadAll/decoder trailing error.
 func ConfigBodyLimit() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// 备份可大于单条控制消息。先限制读取量，等会话验证通过后再解析文件。
+		if c.FullPath() == "/api/v1/panel/backup/restore" {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxPanelBackupBytes)
+			c.Next()
+			return
+		}
 		if !strings.HasPrefix(c.Request.URL.Path, "/api/") || c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead || c.Request.Body == nil {
 			c.Next()
 			return
@@ -28,3 +34,5 @@ func ConfigBodyLimit() gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+const MaxPanelBackupBytes = 64 << 20

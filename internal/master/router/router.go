@@ -81,6 +81,7 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		userAuthed.Use(middleware.AuthRequired())
 		{
 			userAuthed.GET("/info", api.HandleGetUserInfo)
+			userAuthed.POST("/change_username", middleware.NewAuthRateLimit(8, 15).BySource, api.HandleChangeUsername)
 			userAuthed.POST("/reset_password", api.HandleResetPassword)
 			userAuthed.GET("/statistic", api.HandleUserStatistic)
 			userAuthed.GET("/kv/:key", api.HandleUserKV)
@@ -116,6 +117,8 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 			panelAuthed.GET("/audit_logs", api.HandleAuditLogs)
 			panelAuthed.GET("/backup/list", api.HandlePanelBackupList)
 			panelAuthed.POST("/backup/now", api.HandlePanelBackupNow)
+			panelAuthed.POST("/backup/export", api.HandlePanelBackupExport)
+			panelAuthed.POST("/backup/restore", api.HandlePanelBackupRestore)
 
 			panelAuthed.GET("/devicegroup", api.HandleDeviceGroupList)
 			panelAuthed.GET("/devicegroup/:id/rule_status", api.HandleNodeRuleStatus)

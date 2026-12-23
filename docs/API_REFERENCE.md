@@ -22,6 +22,8 @@ Authorization: Bearer <session-token>
 
 面板的登录会话自登录起有效 12 小时。控制台在浏览器的 `localStorage` 中保存会话令牌。在同一浏览器中用相同协议、主机和端口重新打开面板时，控制台会向主控确认会话是否有效。关闭页面不会注销，重新打开也不会延长有效期。主动退出后，同一浏览器中该面板的其他标签页也会退出。
 
+修改用户名或密码成功后，主控会注销该账号的所有会话，包括发起修改的会话。旧令牌再访问需登录的接口时返回业务码 `401`。使用命令行重置密码也会注销全部会话。
+
 ### 响应
 
 多数 JSON 接口成功时返回 `code: 0`、`msg`，可选 `data`。分页列表还可能包含 `count`。业务错误常以 HTTP 200 搭配非零 `code` 返回，部分错误会使用对应 HTTP 状态码。调用方应同时检查 HTTP 状态和 JSON 的 `code`。
@@ -75,7 +77,8 @@ Authorization: Bearer <session-token>
 | 方法 | 路径 | 权限 | 作用 |
 | --- | --- | --- | --- |
 | GET | `/user/info` | 登录 | 获取当前账号信息。 |
-| POST | `/user/reset_password` | 登录 | 修改当前账号密码。请求包含当前密码（`old_password` 或 `current_password`）和 `new_password`。 |
+| POST | `/user/change_username` | 登录 | 提交 `new_username` 和 `current_password` 修改当前账号的用户名。去除两端空白后用户名须为 1 到 255 个 UTF-8 字节，不能包含控制字符。成功返回 `data.username`，需使用新用户名和原密码重新登录。 |
+| POST | `/user/reset_password` | 登录 | 提交当前密码（`old_password` 或 `current_password`）和 `new_password`。新密码留空时，主控自动生成并通过 `data.password` 返回一次。成功后需使用新密码重新登录。 |
 | GET | `/user/statistic` | 登录 | 获取当前账号统计数据。 |
 | GET | `/user/kv/:key` | 登录 | 获取用户可读配置，例如站点公告。 |
 | POST | `/user/2fa/setup` | 登录 | 创建两步验证配置并返回设置所需信息。 |
@@ -122,8 +125,10 @@ Authorization: Bearer <session-token>
 | GET | `/panel/audit_logs` | 查询面板操作审计日志。 |
 | GET | `/panel/backup/list` | 查看数据库备份配置和已有备份。 |
 | POST | `/panel/backup/now` | 立即创建一次数据库热备份。 |
+| POST | `/panel/backup/export` | 下载节点及令牌、转发规则、文件夹、流量统计和上报进度的 JSON 备份。成功时直接返回附件 `happyrelay-backup-YYYYMMDD-HHMMSS.json`。 |
+| POST | `/panel/backup/restore` | 以 `application/json` 上传备份文件原文。在同一事务中覆盖面板转发数据，成功时返回 `data.nodes` 和 `data.rules`，并重新下发规则。 |
 
-以上接口均需登录。
+以上接口均需登录。`#/backup` 页面使用 `export` 和 `restore`，文件上限为 64 MiB。主控会检查格式、版本、节点与规则关联及文件夹关系。恢复保留当前账号、会话、审计日志和服务器配置。审计只记录备份操作，不记录文件内容。
 
 ### 管理设备组
 

@@ -21,7 +21,7 @@ DOMAIN="${HAPPYRELAY_DOMAIN:-}"
 # only when the caller explicitly selects a TLS mode or passes --domain.
 TLS_MODE="${HAPPYRELAY_TLS_MODE:-http}"
 TLS_IP="${HAPPYRELAY_TLS_IP:-}"
-PANEL_USER="${HAPPYRELAY_PANEL_USER:-panel}"
+PANEL_USER="${HAPPYRELAY_PANEL_USER:-admin}"
 PANEL_PASS="${HAPPYRELAY_PANEL_PASS:-}"
 LOCAL_TARBALL="${HAPPYRELAY_TARBALL:-}"
 GH_PROXY="${GH_PROXY:-}"
@@ -53,7 +53,7 @@ happyrelay Master 一键安装 / 升级脚本
   --domain <domain>     显式启用 Caddy HTTPS 反向代理（等价 --tls-mode domain）
   --tls-mode <mode>     显式选择 HTTPS 模式: domain | ip-acme | self-signed | http
   --tls-ip <ip>         配合 ip-acme / self-signed 指定主控 IP（默认自动探测）
-  --panel-user <name>   首次安装面板账号名称（默认 panel）
+  --panel-user <name>   首次安装面板用户名（默认 admin）
   --panel-pass <pass>   首次安装面板账号密码（默认自动生成 18 位随机强密码）
   --tarball <path>      使用本地主控发布包（含两种架构节点压缩包，无需另行下载）
                         未指定时自动使用 /root/happyrelay-linux-<arch>.tar.gz（如存在）
@@ -73,7 +73,7 @@ while [ $# -gt 0 ]; do
         --domain) DOMAIN="${2:-}"; TLS_MODE="domain"; shift 2 ;;
         --tls-mode) TLS_MODE="${2:-}"; shift 2 ;;
         --tls-ip) TLS_IP="${2:-}"; shift 2 ;;
-        --panel-user) PANEL_USER="${2:-}"; shift 2 ;;
+        --panel-user) PANEL_USER="${2:-admin}"; shift 2 ;;
         --panel-pass) PANEL_PASS="${2:-}"; shift 2 ;;
         --tarball) LOCAL_TARBALL="${2:-}"; shift 2 ;;
         -y|--yes) NON_INTERACTIVE=1; shift ;;
@@ -420,12 +420,7 @@ EOF
             PANEL_PASS=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 18)
             generated_pass=1
         fi
-        panel_name=${PANEL_USER//\\/\\\\}
-        panel_name=${panel_name//\"/\\\"}
-        panel_password=${PANEL_PASS//\\/\\\\}
-        panel_password=${panel_password//\"/\\\"}
-        printf 'PANEL_USER="%s"\nPANEL_PASS="%s"\n' "$panel_name" "$panel_password" > "${CONFIG_DIR}/panel.env"
-        chmod 0600 "${CONFIG_DIR}/panel.env"
+        # 初始凭据只传给首次建库进程，后续启动使用数据库中的账号。
         PANEL_USER="$PANEL_USER" PANEL_PASS="$PANEL_PASS" "${BIN_DIR}/master" -config "${CONFIG_DIR}/config.yml" -bootstrap-only
         chmod 0600 "${APP_DIR}/data/data.db"
     fi
@@ -440,7 +435,6 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 WorkingDirectory=${APP_DIR}
-EnvironmentFile=-${CONFIG_DIR}/panel.env
 LimitNOFILE=1048576
 ExecStart=${BIN_DIR}/master -config ${CONFIG_DIR}/config.yml
 Restart=always

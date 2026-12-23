@@ -3,9 +3,9 @@ package model
 import "time"
 
 type TrafficStream struct {
-	DeviceGroupID uint   `gorm:"primaryKey;autoIncrement:false"`
-	Stream        string `gorm:"primaryKey;size:32"`
-	Through       uint64
+	DeviceGroupID uint   `gorm:"primaryKey;autoIncrement:false" json:"device_group_id"`
+	Stream        string `gorm:"primaryKey;size:32" json:"stream"`
+	Through       uint64 `json:"through"`
 }
 
 func (TrafficStream) TableName() string { return "traffic_streams" }

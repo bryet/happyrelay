@@ -65,7 +65,7 @@ func (m *NodeManager) prunePlanNodes(input *planSnapshot) {
 	m.mu.Lock()
 	for key, n := range m.nodes {
 		g, exists := input.groups[n.ID]
-		if exists && g.Token == n.Token {
+		if exists && g.Token == n.Token && (n.Type == "" || g.Type == n.Type) {
 			continue
 		}
 		n.Online = false

@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react'
-import { bytes, CopyText, jsonObject, LoadState, Metrics, numeric, object, PageTitle, string, useOperations, useResource, type Context, type Row } from './PageParts'
+import { bytes, jsonObject, LoadState, Metrics, numeric, PageTitle, string, useOperations, useResource, type Context, type Row } from './PageParts'
+import { request } from './api'
 
 import { Announcement } from './Announcement'
 
@@ -44,21 +45,48 @@ export function Dashboard({ context, user }: { context: Context; user: Row }) {
   </>
 }
 
-export function Profile({ context }: { context: Context }) {
+export type ProfileChange = { message: string; generatedPassword?: string }
+
+export function Profile({ context, username, onCredentialsChanged }: {
+  context: Context; username: string; onCredentialsChanged: (change: ProfileChange) => void
+}) {
   const operations = useOperations(context)
+  const description = '保存成功后，所有设备都需要重新登录。'
+  async function updateCredentials(path: string, body: Row) {
+    const reply = await request<{ password?: string }>(path, { method: 'POST', token: context.token, body })
+    onCredentialsChanged({ message: reply.msg || '请重新登录。', generatedPassword: reply.data?.password })
+  }
+  function changeUsername() {
+    operations.open({
+      title: '修改用户名',
+      description,
+      initial: { new_username: username },
+      fields: [
+        { key: 'new_username', label: '新用户名', autoComplete: 'username', required: true },
+        { key: 'current_password', label: '当前密码', type: 'secret', showSecret: true, autoComplete: 'current-password', required: true },
+      ],
+      run: fields => updateCredentials('/user/change_username', fields),
+    })
+  }
+  function changePassword() {
+    operations.open({ title: '修改密码', description, fields: [
+      { key: 'old_password', label: '当前密码', type: 'secret', showSecret: true, autoComplete: 'current-password', required: true },
+      { key: 'new_password', label: '新密码（两项留空则自动生成）', type: 'secret', showSecret: true, autoComplete: 'new-password' },
+      { key: 'confirmation', label: '确认新密码', type: 'secret', showSecret: true, autoComplete: 'new-password' },
+    ], run: async ({ confirmation, ...fields }) => {
+      if (fields.new_password !== confirmation) throw new Error('两次输入的密码不同')
+      await updateCredentials('/user/reset_password', fields)
+    } })
+  }
   return <>
-    <PageTitle title="个人资料" description="修改账户密码。" />
+    <PageTitle title="个人资料" description="修改登录用户名和密码。" />
     {operations.components}
     <section className="panel-block section-stack">
-      <button className="button primary" onClick={() => operations.open({ title: '修改密码', fields: [
-        { key: 'old_password', label: '当前密码', type: 'secret', showSecret: true, autoComplete: 'current-password', required: true },
-        { key: 'new_password', label: '新密码（两项留空则自动生成）', type: 'secret', showSecret: true, autoComplete: 'new-password' },
-        { key: 'confirmation', label: '确认新密码', type: 'secret', showSecret: true, autoComplete: 'new-password' },
-      ], run: async ({ confirmation, ...fields }) => {
-        if (fields.new_password !== confirmation) throw new Error('两次输入的密码不同')
-        const result = object(await operations.mutate('/user/reset_password', 'POST', fields))
-        operations.setResult(result.password ? <CopyText label="新密码" value={string(result.password)} /> : null)
-      } })}>修改密码</button>
+      <dl className="details"><dt>当前用户名</dt><dd data-no-i18n="true">{username}</dd></dl>
+      <div className="page-actions">
+        <button className="button primary" onClick={changeUsername}>修改用户名</button>
+        <button className="button" onClick={changePassword}>修改密码</button>
+      </div>
     </section>
   </>
 }

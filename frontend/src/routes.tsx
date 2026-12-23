@@ -1,8 +1,10 @@
 import { Activity, ArrowLeftRight, LayoutDashboard, Network } from 'lucide-react'
-import { LoadState, type Context, type Row } from './PageParts'
+import type { Context, Row } from './PageParts'
+import type { Account } from './api'
 import { AuditLogs } from './AdminPages'
+import { BackupPage } from './BackupPage'
 import { Devices, Nodes, Terminal } from './NodePages'
-import { Dashboard, Profile } from './UserPages'
+import { Dashboard, Profile, type ProfileChange } from './UserPages'
 import { Rules } from './Rules'
 
 export const userRoutes = [
@@ -12,8 +14,9 @@ export const userRoutes = [
   { route: '/nodes', label: '节点探针', Icon: Activity, render: (context: Context, user: Row) => <Nodes context={context} userId={Number(user.id)} compact={false} /> },
 ]
 
-export function pageFor(path: string, context: Context, user: Row, siteInfo: Row, site: Parameters<typeof LoadState>[0]) {
-  if (path === '/userinfo') return { label: '个人资料', content: <Profile context={context} /> }
+export function pageFor(path: string, context: Context, user: Account, onCredentialsChanged: (change: ProfileChange) => void) {
+  if (path === '/backup') return { label: '备份恢复', content: <BackupPage context={context} /> }
+  if (path === '/userinfo') return { label: '个人资料', content: <Profile context={context} username={user.username} onCredentialsChanged={onCredentialsChanged} /> }
   if (path === '/nodes/compact') return { label: '节点探针', content: <Nodes context={context} userId={Number(user.id)} compact /> }
   if (path.startsWith('/terminal/')) return { label: '节点终端', content: <Terminal key={path} handle={path.split('/')[2]} context={context} /> }
   if (path === '/audit_logs') return { label: '审计日志', content: <AuditLogs context={context} /> }

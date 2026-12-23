@@ -63,7 +63,8 @@ func AuditMiddleware() gin.HandlerFunc {
 		}
 
 		var rawBody []byte
-		if c.Request.Body != nil {
+		// 备份包含节点令牌和代理配置，审计只记录操作本身。
+		if c.Request.Body != nil && !strings.HasPrefix(c.FullPath(), "/api/v1/panel/backup/") {
 			rawBody, _ = io.ReadAll(io.LimitReader(c.Request.Body, 16<<10))
 			c.Request.Body = io.NopCloser(io.MultiReader(bytes.NewReader(rawBody), c.Request.Body))
 		}
