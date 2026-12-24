@@ -122,9 +122,7 @@ if [[ -n "$WS_PORT" ]]; then
     [[ "$WS_PORT" =~ ^[0-9]{1,5}$ ]] && ((10#$WS_PORT >= 1 && 10#$WS_PORT <= 65535)) || fail '隧道端口必须为 1-65535'
     WS_PORT=$((10#$WS_PORT))
 fi
-if [[ "$OUTBOUND" == 0 ]]; then
-    PUBLIC_ADDR=''
-elif [[ -n "$PUBLIC_ADDR" ]]; then
+if [[ -n "$PUBLIC_ADDR" ]]; then
     [[ "$PUBLIC_ADDR" =~ ^([a-zA-Z0-9._-]+|\[[a-fA-F0-9:.]+\])?:([0-9]{1,5})$ && ${#PUBLIC_ADDR} -le 265 ]] || fail '--public-addr 应为 host:port、[IPv6]:port 或 :port'
     public_port=${BASH_REMATCH[2]}
     ((10#$public_port >= 1 && 10#$public_port <= 65535)) || fail '公网隧道端口必须为 1-65535'

@@ -40,36 +40,37 @@ type NodeConfig struct {
 }
 
 type Agent struct {
-	authTiming       diagnostics.Timing
-	observation      observationSampler
-	identity         *tunnel.Identity
-	security         *tunnel.ServerSecurity
-	cfg              NodeConfig
-	conn             *websocket.Conn
-	writeMu          sync.Mutex
-	portMgr          *PortManager
-	ruleControl      *ruleControl
-	quicServer       *tunnel.QUICTunnelServer
-	tlsServer        *tunnel.TLSTunnelServer
-	stopChan         chan struct{}
-	ctx              context.Context
-	cancel           context.CancelFunc
-	stopOnce         sync.Once
-	authenticated    bool
-	bootID           string
-	serverMu         sync.Mutex
-	outboundMu       sync.RWMutex
-	outbound         *outboundRuntime
-	outboundRetiring map[*outboundRuntime]bool
-	outboundCleanup  *lifecycle.CloseQueue
-	outboundStopped  bool
-	trafficMu        sync.Mutex
-	traffic          *trafficJournal
-	trafficErr       error
-	trafficWG        sync.WaitGroup
-	restart          chan struct{}
-	updateMu         sync.Mutex
-	maintenance      *protocol.NodeMaintenance
+	authTiming         diagnostics.Timing
+	observation        observationSampler
+	identity           *tunnel.Identity
+	security           *tunnel.ServerSecurity
+	cfg                NodeConfig
+	conn               *websocket.Conn
+	writeMu            sync.Mutex
+	portMgr            *PortManager
+	ruleControl        *ruleControl
+	quicServer         *tunnel.QUICTunnelServer
+	tlsServer          *tunnel.TLSTunnelServer
+	stopChan           chan struct{}
+	ctx                context.Context
+	cancel             context.CancelFunc
+	stopOnce           sync.Once
+	authenticated      bool
+	bootID             string
+	serverMu           sync.Mutex
+	outboundMu         sync.RWMutex
+	outbound           *outboundRuntime
+	outboundRetiring   map[*outboundRuntime]bool
+	outboundCleanup    *lifecycle.CloseQueue
+	outboundStopped    bool
+	trafficMu          sync.Mutex
+	traffic            *trafficJournal
+	trafficErr         error
+	trafficWG          sync.WaitGroup
+	restart            chan struct{}
+	updateMu           sync.Mutex
+	maintenance        *protocol.NodeMaintenance
+	tunnelPolicyLogKey string
 }
 
 func NewAgent(cfg NodeConfig) *Agent {

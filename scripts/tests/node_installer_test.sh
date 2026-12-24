@@ -49,4 +49,10 @@ grep -Fxq 'HAPPYRELAY_PUBLIC_ADDR="[2001:db8::1]:443"' "$config"
 run_install --public-addr ''
 grep -Fxq 'HAPPYRELAY_PUBLIC_ADDR=""' "$config"
 if grep -q -- '-public-addr' "$unit"; then exit 1; fi
-echo 'PASS: offline package, public address validation, persistence, clearing, remote update'
+run_install --inbound --public-addr ingress.example:42000
+grep -Fxq 'HAPPYRELAY_PUBLIC_ADDR="ingress.example:42000"' "$config"
+grep -Fq ' -public-addr ${HAPPYRELAY_PUBLIC_ADDR}' "$unit"
+run_install --inbound --public-addr ''
+grep -Fxq 'HAPPYRELAY_PUBLIC_ADDR=""' "$config"
+if grep -q -- '-public-addr' "$unit"; then exit 1; fi
+echo 'PASS: offline package, public address validation for ingress and egress, persistence, clearing, remote update'

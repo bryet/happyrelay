@@ -39,7 +39,7 @@ func parseNodeCLI(args []string, getenv func(string) string) (parsedNodeCLI, err
 	token := fs.String("t", "", "Node Authentication Token (UUID)")
 	masterURL := fs.String("u", "", "Master Panel URL")
 	wsPort := fs.Int("ws-port", 0, "Custom tunnel listen port (e.g. 28888)")
-	publicAddr := fs.String("public-addr", getenv("HAPPYRELAY_PUBLIC_ADDR"), "Advertised external/NAT tunnel address for outbound nodes (e.g. nat.example.com:45678 or :45678)")
+	publicAddr := fs.String("public-addr", getenv("HAPPYRELAY_PUBLIC_ADDR"), "Advertised external/NAT mapped address for this node (e.g. nat.example.com:45678 or :45678)")
 	tunnelType := fs.String("tunnel-type", "quic", "Inter-node tunnel type: quic | smux")
 	isOutbound := fs.Bool("o", false, "Is Outbound Node (落地端)")
 	versionFlag := fs.Bool("version", false, "Print version")

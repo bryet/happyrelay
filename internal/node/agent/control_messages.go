@@ -106,10 +106,14 @@ func (a *Agent) handleRuleSync(ctx context.Context, conn *websocket.Conn, plan *
 			a.applyOutboundPolicy(*syncPayload.OutboundPolicy)
 		}
 		if syncPayload.TunnelPolicy != nil {
-			a.security.Apply(*syncPayload.TunnelPolicy)
+			a.applyTunnelPolicy(*syncPayload.TunnelPolicy)
 		}
 	}
-	logrus.Infof("收到主控规则同步指令，总计 %d 条规则", len(syncPayload.Rules))
+	if a.cfg.IsOutbound {
+		logrus.Infof("收到主控规则与出口授权同步指令：入口监听规则=%d，出口授权=%d", len(syncPayload.Rules), lenTunnelGrants(syncPayload.TunnelPolicy))
+	} else {
+		logrus.Infof("收到主控规则同步指令，总计 %d 条规则", len(syncPayload.Rules))
+	}
 	a.ruleControl.submit(ctx, conn, syncPayload)
 	return nil
 }

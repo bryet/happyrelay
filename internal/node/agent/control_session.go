@@ -144,7 +144,7 @@ func (a *Agent) exchangeControlAuth(conn *websocket.Conn) (protocol.AuthRespPayl
 		TrafficVersion:      2,
 		TrafficStream:       trafficStream,
 	}
-	if a.cfg.IsOutbound {
+	if a.cfg.PublicAddr != "" {
 		payload.PublicAddr = a.cfg.PublicAddr
 	}
 	var auth protocol.AuthRespPayload
@@ -189,7 +189,7 @@ func (a *Agent) prepareControlSession(auth protocol.AuthRespPayload) (*planContr
 		if auth.TunnelPolicy == nil {
 			return nil, fmt.Errorf("Master requires tunnel security upgrade")
 		}
-		a.security.Apply(*auth.TunnelPolicy)
+		a.applyTunnelPolicy(*auth.TunnelPolicy)
 		if auth.OutboundPolicy == nil {
 			return nil, fmt.Errorf("Master does not support outbound policy synchronization")
 		}

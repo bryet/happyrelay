@@ -143,6 +143,42 @@ func deriveInstanceID(auth protocol.AuthPayload) string {
 	return tok
 }
 
+// reserveSingleTokenNodeLocked enforces one active physical server per Token.
+// The caller must hold m.mu. Offline records are removed before admission.
+func (m *NodeManager) reserveSingleTokenNodeLocked(node *ConnectedNode) (active *ConnectedNode, staleConns []*websocket.Conn, capacityFull bool) {
+	if node == nil {
+		return nil, nil, false
+	}
+	for key, existing := range m.nodes {
+		if existing == nil || existing.Token != node.Token {
+			continue
+		}
+		if existing.Online {
+			if existing.InstanceKey() == node.InstanceKey() {
+				if existing.Conn != nil {
+					staleConns = append(staleConns, existing.Conn)
+				}
+				delete(m.nodes, key)
+				continue
+			}
+			active = existing
+			continue
+		}
+		if existing.Conn != nil {
+			staleConns = append(staleConns, existing.Conn)
+		}
+		delete(m.nodes, key)
+	}
+	if active != nil {
+		return active, staleConns, false
+	}
+	if len(m.nodes) >= maxPlanGroups*4 {
+		return nil, staleConns, true
+	}
+	m.nodes[node.InstanceKey()] = node
+	return nil, staleConns, false
+}
+
 func (m *NodeManager) isRegisteredLocked(node *ConnectedNode) bool {
 	if node == nil {
 		return false
@@ -332,16 +368,13 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// 3. 注册到在线节点池（支持 1:N 多物理节点挂载）
+	// 3. 注册到在线节点池，每个 Token 只允许一台在线节点服务器
 	instanceID := deriveInstanceID(authPayload)
 	tunnelPort := authPayload.TunnelPort
 	if tunnelPort < 0 || tunnelPort > 65535 {
 		tunnelPort = 0
 	}
-	var publicAddr string
-	if dg.IsOutbound() {
-		publicAddr = sanitizeNodePublicAddr(authPayload.PublicAddr)
-	}
+	publicAddr := sanitizeNodePublicAddr(authPayload.PublicAddr)
 	nowConnected := time.Now()
 	node := &ConnectedNode{
 		ID:              dg.ID,
@@ -378,43 +411,53 @@ func (m *NodeManager) HandleWebSocketConnection(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	if authPayload.OutboundStatus != nil {
+		node.Outbound = *authPayload.OutboundStatus
+	}
+	nodeKey := node.InstanceKey()
+	m.mu.Lock()
+	active, staleConns, capacityFull := m.reserveSingleTokenNodeLocked(node)
+	if active != nil {
+		m.mu.Unlock()
+		for _, oldConn := range staleConns {
+			_ = oldConn.Close()
+		}
+		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+		_ = conn.WriteJSON(protocol.Message{Type: protocol.MsgTypeAuthResp, Payload: protocol.AuthRespPayload{Success: false, Message: "该 Token 已被另一台节点服务器使用，每台服务器必须使用独立 Token"}})
+		return
+	}
+	if capacityFull {
+		m.mu.Unlock()
+		for _, oldConn := range staleConns {
+			_ = oldConn.Close()
+		}
+		return
+	}
+	m.mu.Unlock()
+	for _, oldConn := range staleConns {
+		_ = oldConn.Close()
+	}
+
 	trafficOwner, trafficThrough := "", uint64(0)
 	trafficVersion := 1
 	if authPayload.TrafficVersion >= 1 {
 		var e error
 		trafficOwner, trafficThrough, e = bindTrafficProducer(dg.ID, authPayload.TrafficStream)
 		if e != nil {
-			logrus.Warn("节点计量身份未能确认，保留原账本并拒绝新控制会话")
+			m.mu.Lock()
+			if m.nodes[nodeKey] == node {
+				delete(m.nodes, nodeKey)
+			}
+			m.mu.Unlock()
+			logrus.Warnf("节点计量身份未能确认，保留原账本并拒绝新控制会话: %v", e)
+			message := "计量身份确认失败，请保留原账本并检查存储或迁移状态"
 			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			_ = conn.WriteJSON(protocol.Message{Type: protocol.MsgTypeAuthResp, Payload: protocol.AuthRespPayload{Success: false, Message: "计量身份确认失败，请保留原账本并检查存储或迁移状态"}})
+			_ = conn.WriteJSON(protocol.Message{Type: protocol.MsgTypeAuthResp, Payload: protocol.AuthRespPayload{Success: false, Message: message}})
 			return
 		}
 		if authPayload.TrafficVersion >= 2 {
 			trafficVersion = 2
 		}
-	}
-	if authPayload.OutboundStatus != nil {
-		node.Outbound = *authPayload.OutboundStatus
-	}
-	nodeKey := node.InstanceKey()
-	m.mu.Lock()
-	previous := m.nodes[nodeKey]
-	if previous == nil {
-		if len(m.nodes) >= maxPlanGroups*4 {
-			m.mu.Unlock()
-			return
-		}
-		if int64(len(m.nodesByTokenLocked(token))) >= trafficAdmissionLimits.groupStreams {
-			m.mu.Unlock()
-			_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			_ = conn.WriteJSON(protocol.Message{Type: protocol.MsgTypeAuthResp, Payload: protocol.AuthRespPayload{Success: false, Message: "该设备组在线物理节点数已达上限 (32)"}})
-			return
-		}
-	}
-	m.nodes[nodeKey] = node
-	m.mu.Unlock()
-	if previous != nil && previous.Conn != nil {
-		_ = previous.Conn.Close()
 	}
 
 	logrus.Infof("节点上线成功: [%s] (ID: %d, Instance: %s, Type: %s, IP: %s)", dg.Name, dg.ID, node.InstanceID, dg.Type, remoteIP)
@@ -675,7 +718,7 @@ func (m *NodeManager) PushRulesForDeviceGroup(dgID uint) {
 		}
 		m.mu.Unlock()
 		if sent {
-			logrus.Infof("成功向节点 [%s] (Instance: %s) 推送规则集 (共 %d 条)", r.profile.Name, r.profile.InstanceID, len(plan.rules))
+			logrus.Infof("成功向节点 [%s] (Instance: %s) 推送规则集 (入口规则=%d，出口授权=%d): %s", r.profile.Name, r.profile.InstanceID, len(plan.rules), lenTunnelGrants(plan.tunnel), compiledPlanLogDetails(plan))
 		} else {
 			logrus.Warnf("节点 [%s] (Instance: %s) 规则信道已满，触发重连对账", r.profile.Name, r.profile.InstanceID)
 		}

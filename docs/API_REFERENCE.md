@@ -164,7 +164,7 @@ Authorization: Bearer <session-token>
 | `GET /user/forward`、`POST /user/forward/search_rules` | `listen_port` | 返回和筛选都使用入口本机监听端口 |
 | `GET /user/forward/:id/diagnose` | 诊断文本 | 查看 SNI、自定义证书标识与出口公网地址，仍沿用地址显示策略 |
 | `GET /system/node/status` | `servers[].public_addr`、`servers[].tunnel_port` | 查看实例上报的公网隧道地址和本机隧道端口 |
-| 节点鉴权与规则同步 | `public_addr`、`listen_port`、`tls_inbound` | 出口按实例上报公网隧道地址。入口按 `listen_port` 原值监听。调试配置不返回证书私钥 |
+| 节点鉴权与规则同步 | `public_addr`、`listen_port`、`tls_inbound` | 所有节点均可上报公网映射地址。入口按 `listen_port` 原值监听。调试配置不返回证书私钥 |
 
 每条规则最多 32 项 TLS，支持单个对象或数组。每项的 `sni` 忽略大小写与末尾的点，支持 `*.example.com` 和 `*`。`alpn` 可用数组或逗号分隔字符串，最多 8 项，每项最多 64 字节。`cert` 和 `key` 必须同时提供并匹配，整条持久化配置仍受 64 KiB 限制。纯 UDP 规则无法启用 TLS，`all` 开启 TLS 后实际使用 TCP。`accept_proxy_protocol` 为 0 或 1，同端口所有 TLS 规则取值须一致。
 

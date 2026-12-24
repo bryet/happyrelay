@@ -9,7 +9,7 @@ import (
 )
 
 // Persist each physical node instance's traffic producer stream independently
-// under its device group (1:N multi-node mounting up to groupStreams limit).
+// under its device group with one active physical node per Token.
 func bindTrafficProducer(group uint, stream string) (owner string, through uint64, err error) {
 	decoded, e := hex.DecodeString(stream)
 	if e != nil || len(decoded) != 16 {
@@ -42,7 +42,11 @@ func bindTrafficProducer(group uint, stream string) (owner string, through uint6
 		e = tx.Where("device_group_id = ? AND stream = ?", group, stream).First(&state).Error
 		if errors.Is(e, gorm.ErrRecordNotFound) {
 			var dg model.DeviceGroup
-			if err := tx.Select("id, allow_stream_replace").First(&dg, group).Error; err == nil && dg.AllowStreamReplace {
+			allowReplacement := false
+			if err := tx.Select("id, allow_stream_replace").First(&dg, group).Error; err == nil {
+				allowReplacement = dg.AllowStreamReplace
+			}
+			if allowReplacement {
 				// Token reset/replacement: drop previously bound streams without unapplied batches so fresh hosts reclaim slots.
 				if err := tx.Where(
 					"device_group_id = ? AND NOT EXISTS (SELECT 1 FROM traffic_inboxes WHERE traffic_inboxes.device_group_id = traffic_streams.device_group_id AND traffic_inboxes.stream = traffic_streams.stream AND traffic_inboxes.applied = ?)",
