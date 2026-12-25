@@ -812,6 +812,7 @@ export const ZH_TO_EN: Record<string, string> = {
   '（已启用）': ' (Enabled)',
   '。拒绝': '. Rejected',
   '本机隧道端口': 'Local tunnel port',
+  '公网映射地址': 'Public Mapping Address',
   '此实例的公网隧道地址': 'Public tunnel address for this instance',
   '选填。仅填 :端口 时沿用节点探测地址。': 'Optional. Use :port to keep the detected node address.',
   'TLS 入站策略': 'TLS Inbound Policy',

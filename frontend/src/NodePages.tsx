@@ -67,10 +67,10 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     <div className="dialog-body section-stack">
       <h3>{string(row.name)}</h3>
       <div className="field-grid">
-        {outbound && <label className="field">本机隧道端口
+        {outbound && <label className="field">监听端口
           <input type="number" min={1} max={65535} placeholder="28888" value={wsPort} onChange={event => setWsPort(event.target.value)} />
         </label>}
-        {outbound && <label className="field">此出口节点的公网隧道地址
+        {outbound && <label className="field">公网映射地址
           <input value={publicAddr} placeholder="nat.example.com:41000 / :41000" onChange={event => setPublicAddr(event.target.value)} />
           <small className="muted">选填。仅填 :端口 时沿用节点探测地址，留空则不生成公网映射参数。</small>
         </label>}
