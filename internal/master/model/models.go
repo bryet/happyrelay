@@ -67,6 +67,7 @@ type ForwardRule struct {
 	UID            int64     `gorm:"column:uid" json:"uid"`
 	Paused         bool      `gorm:"column:paused;not null;default:false" json:"paused"`
 	ListenPort     int       `gorm:"column:listen_port" json:"listen_port"`
+	ConnectPort    int       `gorm:"column:connect_port;not null;default:0" json:"connect_port,omitempty"`
 	DeviceGroupIn  int64     `gorm:"column:device_group_in" json:"device_group_in"`
 	DeviceGroupOut int64     `gorm:"column:device_group_out" json:"device_group_out"`
 	TrafficUsed    int64     `gorm:"column:traffic_used;not null;default:0" json:"traffic_used"`

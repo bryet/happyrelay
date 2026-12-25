@@ -143,6 +143,7 @@ type RuleDTO struct {
 type ForwardRuleSaveRequest struct {
 	Name                string      `json:"name"`
 	ListenPort          int         `json:"listen_port"`
+	ConnectPort         *int        `json:"connect_port"`
 	DeviceGroupIn       int64       `json:"device_group_in"`
 	DeviceGroupOut      *int64      `json:"device_group_out"`
 	Paused              *bool       `json:"paused"`
@@ -339,6 +340,13 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, f
 	if deviceGroupOut < 0 {
 		return nil, errors.New("出口设备组无效")
 	}
+	connectPort := 0
+	if req.ConnectPort != nil {
+		if *req.ConnectPort < 0 || *req.ConnectPort > 65535 {
+			return nil, errors.New("入口连接端口必须为 1–65535，或留空")
+		}
+		connectPort = *req.ConnectPort
+	}
 
 	// 1. 配额校验
 	if err := checkRuleQuotaTx(model.DB.WithContext(ctx), ownerUID, 1); err != nil {
@@ -410,6 +418,7 @@ func (s *forwardRuleService) CreateRule(ctx context.Context, user *model.User, f
 			UID:            ownerUID,
 			Paused:         paused,
 			ListenPort:     chosenPort,
+			ConnectPort:    connectPort,
 			DeviceGroupIn:  deviceGroupIn,
 			DeviceGroupOut: deviceGroupOut,
 			Config:         ruleCfg.ToJSON(),
@@ -449,9 +458,15 @@ func (s *forwardRuleService) UpdateRule(ctx context.Context, user *model.User, r
 	if user == nil || user.Banned || rule.UID != int64(user.ID) {
 		return nil, ErrRuleUnauthorized
 	}
-
 	reqMap := req.ToMap()
 	oldRule := rule
+	if req.ConnectPort != nil {
+		if *req.ConnectPort < 0 || *req.ConnectPort > 65535 {
+			return nil, errors.New("入口连接端口必须为 1–65535，或留空")
+		}
+		rule.ConnectPort = *req.ConnectPort
+	}
+
 	if err := ValidateForwardInput(reqMap, 0); err != nil {
 		return nil, err
 	}

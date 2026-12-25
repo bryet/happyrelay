@@ -577,12 +577,14 @@ tbody tr:has(.rule-title):hover { background: var(--surface-subtle); }
 .lookup-error { justify-content: space-between; }
 
 .dialog { width: min(530px, calc(100vw - 30px)); max-height: min(90dvh, 820px); padding: 0; margin: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: auto; }
+.rule-editor-dialog { width: min(760px, calc(100vw - 30px)); }
 .dialog::backdrop { background: var(--overlay); }
 .dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 18px 13px 23px; border-bottom: 1px solid var(--border); }
 .dialog-header h2 { font-size: 21px; letter-spacing: -.015em; }
 .dialog-body { display: grid; gap: 14px; padding: 19px 23px 22px; }
 .dialog-footer { display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding: 13px 23px; border-top: 1px solid var(--border); }
 .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.rule-port-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .field { display: grid; align-content: start; gap: 6px; font-weight: 610; min-width: 0; }
 .field small, .field-help { font-size: 12px; font-weight: 400; }
 .field input, .field textarea, select {
@@ -660,6 +662,9 @@ select:disabled { opacity: .65; }
   .metric strong { font-size: 22px; }
   .toolbar-filters { flex-wrap: wrap; }
   .empty-state { width: min(calc(100vw - 64px), 350px); min-height: 150px; }
+}
+@media (max-width: 640px) {
+  .rule-port-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 360px) {
   .side { flex-wrap: wrap; }

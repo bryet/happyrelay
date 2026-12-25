@@ -57,6 +57,57 @@ func TestOutboundTunnelAddress_NATPublicAddr_MultiNode(t *testing.T) {
 	}
 }
 
+func TestRuleConnectPortIsOptionalAndSeparateFromListener(t *testing.T) {
+	openSingleAccountServiceDB(t)
+	ctx := context.Background()
+	user := &model.User{Username: "panel"}
+	if err := model.DB.Create(user).Error; err != nil {
+		t.Fatal(err)
+	}
+	group := model.DeviceGroup{
+		UID: int64(user.ID), Name: "ingress", Type: model.DGTypeInbound,
+		Token: "connect-port-ingress", PortRange: "10443", Config: `{"direct_policy":1}`,
+	}
+	if err := model.DB.Create(&group).Error; err != nil {
+		t.Fatal(err)
+	}
+	zero := int64(0)
+	connectPort := 30443
+	rule, err := DefaultForwardRuleService.CreateRule(ctx, user, 0, ForwardRuleSaveRequest{
+		Name: "mapped", DeviceGroupIn: int64(group.ID), DeviceGroupOut: &zero,
+		ListenPort: 10443, ConnectPort: &connectPort, Dest: []string{"127.0.0.1:9000"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rule.ListenPort != 10443 || rule.ConnectPort != 30443 {
+		t.Fatalf("unexpected ports after create: listener=%d connect=%d", rule.ListenPort, rule.ConnectPort)
+	}
+
+	updatedConnectPort := 40443
+	rule, err = DefaultForwardRuleService.UpdateRule(ctx, user, int(rule.ID), ForwardRuleSaveRequest{ConnectPort: &updatedConnectPort})
+	if err != nil || rule.ConnectPort != 40443 || rule.ListenPort != 10443 {
+		t.Fatalf("unexpected ports after update: rule=%+v err=%v", rule, err)
+	}
+	emptyConnectPort := 0
+	rule, err = DefaultForwardRuleService.UpdateRule(ctx, user, int(rule.ID), ForwardRuleSaveRequest{ConnectPort: &emptyConnectPort})
+	if err != nil || rule.ConnectPort != 0 || rule.ListenPort != 10443 {
+		t.Fatalf("empty connection port did not fall back to listener: rule=%+v err=%v", rule, err)
+	}
+	invalidConnectPort := 65536
+	if _, err := DefaultForwardRuleService.UpdateRule(ctx, user, int(rule.ID), ForwardRuleSaveRequest{ConnectPort: &invalidConnectPort}); err == nil {
+		t.Fatal("accepted out-of-range connection port")
+	}
+
+	imported, err := parseBatchRule(`{"listen_port":10443,"connect_port":30443,"dest":["127.0.0.1:9000"]}`, nil, 0)
+	if err != nil || imported.ListenPort != 10443 || imported.ConnectPort != 30443 {
+		t.Fatalf("batch import lost connection port: rule=%+v err=%v", imported, err)
+	}
+	if _, err := parseBatchRule(`{"listen_port":10443,"connect_port":65536,"dest":["127.0.0.1:9000"]}`, nil, 0); err == nil {
+		t.Fatal("batch import accepted out-of-range connection port")
+	}
+}
+
 func TestTLSInbound_Policy_SharedPortSNI_And_LocalPortCompile(t *testing.T) {
 	openSingleAccountServiceDB(t)
 	db := model.DB

@@ -17,7 +17,7 @@ export function DeviceRouteFields({ current, initialType, protocols }: { current
       {!nodeType(type) && <option value="" disabled>请选择节点类型</option>}
       {managedNodeTypes.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
     </select></label>
-    {type === inboundType && <><label className="field">入口直出策略<select name="direct_policy" defaultValue={numeric(config.direct_policy)}>
+    {type === inboundType && <><label className="field">入口直出策略<select name="direct_policy" defaultValue={current ? numeric(config.direct_policy) : 1}>
       <option value={0}>禁止直出</option><option value={1}>允许直出</option><option value={2}>强制直出</option>
     </select></label>
       <label className="field">TLS 入站策略<select name="tls_inbound_policy" defaultValue={numeric(config.tls_inbound_policy)}>

@@ -62,7 +62,7 @@ function RuleRow({ rule, groups, pending, selected, onSelect, onEdit, onToggle, 
   const inName = inbound?.name ?? `#${rule.device_group_in}`
   const outbound = groups.get(rule.device_group_out)
   const outName = rule.device_group_out ? outbound?.name ?? `#${rule.device_group_out}` : '直连'
-  const endpoint = entryEndpoint(inbound?.connect_host, rule.listen_port)
+  const endpoint = entryEndpoint(inbound?.connect_host, rule.listen_port, rule.connect_port)
   const transport = string(config.tunnel_type) || (outbound ? outbound.display_protocol || 'tls_simple' : '')
   const transportName = ['tls_simple', 'tls', 'smux'].includes(transport) ? 'TLS' : transport.toUpperCase()
   const toggle = rule.paused ? '恢复' : '暂停'
@@ -249,7 +249,8 @@ export function Rules({ token, onExpired }: { token: string; onExpired: (message
   function exportSelected() {
     try {
       setExportText([...selection.values()].sort((a, b) => a.id - b.id).map(rule =>
-        JSON.stringify({ ...jsonObject(rule.config), name: rule.name, listen_port: rule.listen_port })
+        JSON.stringify({ ...jsonObject(rule.config), name: rule.name, listen_port: rule.listen_port,
+          ...(rule.connect_port ? { connect_port: rule.connect_port } : {}) })
       ).join('\n'))
       setActionError('')
     } catch {
@@ -489,7 +490,7 @@ export function Rules({ token, onExpired }: { token: string; onExpired: (message
       {more && <Dialog title="规则操作" busy={false} onClose={() => setMore(null)}>
         <div className="dialog-body"><p>{more.name}</p>
           {(() => {
-            const endpoint = entryEndpoint(groupsById.get(more.device_group_in)?.connect_host, more.listen_port)
+            const endpoint = entryEndpoint(groupsById.get(more.device_group_in)?.connect_host, more.listen_port, more.connect_port)
             return endpoint ? <CopyText label="入口连接地址" value={endpoint} /> : null
           })()}
           <div className="page-actions">

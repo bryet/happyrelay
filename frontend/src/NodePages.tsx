@@ -49,7 +49,7 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
     ...(row.type === 'DeviceGroupType_Inbound' ? ['--inbound'] : ['-outbound']),
     '-t', shellArg(token),
     ...(outbound && wsPort ? ['--ws-port', shellArg(wsPort)] : []),
-    ...(publicAddr.trim() ? ['--public-addr', shellArg(publicAddr.trim())] : []),
+    ...(outbound && publicAddr.trim() ? ['--public-addr', shellArg(publicAddr.trim())] : []),
     ...(privateTransport ? ['--trust-private-network'] : []),
   ].join(' ')
   const master = new URL(location.origin)
@@ -70,10 +70,10 @@ function DeviceSetup({ row, context, close }: { row: Row; context: Context; clos
         {outbound && <label className="field">本机隧道端口
           <input type="number" min={1} max={65535} placeholder="28888" value={wsPort} onChange={event => setWsPort(event.target.value)} />
         </label>}
-        <label className="field">此节点的公网映射地址
+        {outbound && <label className="field">此出口节点的公网隧道地址
           <input value={publicAddr} placeholder="nat.example.com:41000 / :41000" onChange={event => setPublicAddr(event.target.value)} />
           <small className="muted">选填。仅填 :端口 时沿用节点探测地址，留空则不生成公网映射参数。</small>
-        </label>
+        </label>}
       </div>
       {location.protocol === 'http:' && <label className="page-actions">
         <input type="checkbox" checked={privateTransport} onChange={event => setPrivateTransport(event.target.checked)} />

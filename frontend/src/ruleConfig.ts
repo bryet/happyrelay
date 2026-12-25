@@ -71,7 +71,8 @@ export function entryHost(connectHost = '') {
   return first > 0 ? raw.slice(0, first) : raw
 }
 
-export function entryEndpoint(connectHost: string | undefined, port: number) {
+export function entryEndpoint(connectHost: string | undefined, listenPort: number, connectPort = 0) {
   const host = entryHost(connectHost)
+  const port = connectPort > 0 ? connectPort : listenPort
   return host && port > 0 ? `${host}:${port}` : ''
 }

@@ -3,8 +3,8 @@ import { ChevronDown, X } from 'lucide-react'
 import { errorText, type DeviceGroup, type Rule, type RuleChange } from './api'
 import { directPolicy, entryHost, protocolName, ruleConfig, tlsInboundPolicy } from './ruleConfig'
 
-export function Dialog({ title, busy, children, onClose }: {
-  title: string; busy: boolean; children: ReactNode; onClose: () => void
+export function Dialog({ title, busy, children, onClose, className = '' }: {
+  title: string; busy: boolean; children: ReactNode; onClose: () => void; className?: string
 }) {
   const element = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -14,7 +14,7 @@ export function Dialog({ title, busy, children, onClose }: {
   }, [])
 
   return (
-    <dialog ref={element} className="dialog" aria-labelledby="dialog-title" onCancel={event => {
+    <dialog ref={element} className={`dialog ${className}`.trim()} aria-labelledby="dialog-title" onCancel={event => {
       event.preventDefault()
       if (!busy) onClose()
     }}>
@@ -73,15 +73,22 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
     const fields = new FormData(event.currentTarget)
     const name = String(fields.get('name')).trim()
     const port = Number(fields.get('port'))
+    const connectPortText = String(fields.get('connect_port') ?? '').trim()
+    const connectPort = connectPortText ? Number(connectPortText) : 0
     const chosenProtocol = effectiveProtocol
     const targets = String(fields.get('targets')).split('\n').map(target => target.trim()).filter(Boolean)
     if (!name || !targets.length) {
       setError('请输入规则名称和至少一个目标地址')
       return
     }
+    if (!Number.isInteger(connectPort) || connectPort < 0 || connectPort > 65535) {
+      setError('入口连接端口必须为 1–65535，或留空')
+      return
+    }
     const change: RuleChange = {}
     if (!rule || name !== rule.name) change.name = name
     if (port && port !== rule?.listen_port) change.listen_port = port
+    if (!rule || connectPort !== (rule.connect_port ?? 0)) change.connect_port = connectPort
     if (ingress !== rule?.device_group_in) change.device_group_in = ingress
     if (outlet !== '' && Number(outlet) !== rule?.device_group_out) change.device_group_out = Number(outlet)
     if (!rule || chosenProtocol !== initial.protocol) change.protocol = chosenProtocol
@@ -129,12 +136,12 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
   }
 
   return (
-    <Dialog title={rule ? '编辑规则' : copy ? '复制规则' : '新建规则'} busy={busy} onClose={onClose}>
+    <Dialog title={rule ? '编辑规则' : copy ? '复制规则' : '新建规则'} busy={busy} onClose={onClose} className="rule-editor-dialog">
       <form onSubmit={submit}>
         <div className="dialog-body">
           {error && <p className="notice" role="alert">{error}</p>}
           <label className="field">规则名称<input name="name" autoFocus required maxLength={160} defaultValue={rule?.name ?? (copy ? `${copy.name.slice(0, 156)} 副本` : undefined)} placeholder="例如：办公网关" /></label>
-          <div className="field-grid">
+          <div className="field-grid rule-port-grid">
             <label className="field">隧道入口
               <span className="select-wrap">
                 <select value={ingress || ''} required onChange={event => changeIngress(Number(event.target.value))}>
@@ -146,6 +153,10 @@ export function RuleEditor({ rule, copy, groups, onSave, onClose }: {
                 <ChevronDown size={16} />
               </span>
               {entryHost(inbound?.connect_host) && <small className="muted">入口地址 {entryHost(inbound?.connect_host)}</small>}
+            </label>
+            <label className="field">连接端口
+              <input name="connect_port" type="number" min={1} max={65535} defaultValue={rule?.connect_port || copy?.connect_port || ''} placeholder="选填" />
+              <small className="muted">仅用于生成客户端连接地址，不影响入口本地监听端口。</small>
             </label>
             <label className="field">监听端口
               <input name="port" type="number" min={1} max={65535} defaultValue={rule?.listen_port || ''} required={!!rule} placeholder="留空自动分配" />

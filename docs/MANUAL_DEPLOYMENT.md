@@ -94,20 +94,21 @@ journalctl -u happyrelay-node.service -n 80 --no-pager
 
 ## NAT 与 TLS 入站
 
-请在路由器、云平台或防火墙上设置端口映射。入口和出口节点都可以在部署时填写入口可达的公网映射地址。一个 Token 同一时间只允许一台节点服务器在线。旧节点离线后，可在新服务器使用原节点安装命令和原 Token 重新部署，主控会保留该节点的规则、设置和主控中已有的流量记录。新节点不接手旧服务器本地尚未上传的流量日志，也不需要复制旧服务器的状态目录。
+请在路由器、云平台或防火墙上设置端口映射。入口规则监听本地端口，入口服务器的公网端口由网关映射决定。节点部署弹窗中的公网隧道地址仅供出口节点使用。一个 Token 同一时间只允许一台节点服务器在线。旧节点离线后，可在新服务器使用原节点安装命令和原 Token 重新部署，主控会保留该节点的规则、设置和主控中已有的流量记录。新节点不接手旧服务器本地尚未上传的流量日志，也不需要复制旧服务器的状态目录。
 
 | 配置位置 | 示例 | 效果 |
 | --- | --- | --- |
 | 入口节点的「允许端口范围」 | `10443,12000-12999` | 允许监听本机 `10443` 和 `12000` 至 `12999` |
-| 规则的「监听端口」 | `10443` | 节点监听 `10443`，规则列表和复制地址也使用 `10443` |
+| 规则的「监听端口」 | `10443` | 入口节点实际监听的本机端口 |
+| 规则的「入口连接端口」 | `30443` | 可选公网映射端口，只用于规则列表和复制的客户端连接地址 |
 | 出口节点的「本机隧道端口」 | `28888` | 对应 `--ws-port` 或 `HAPPYRELAY_WS_PORT` |
-| 节点的「公网映射地址」 | `nat.example.com:41000` | 对应 `--public-addr` 或 `HAPPYRELAY_PUBLIC_ADDR`，填写后由主控保存并展示 |
+| 出口节点的「公网隧道地址」 | `nat.example.com:41000` | 对应 `--public-addr` 或 `HAPPYRELAY_PUBLIC_ADDR`，用于入口节点连接出口隧道 |
 
-入口允许范围可留空，也可用英文逗号分隔单个端口和区间。若网关把公网 `30443` 转到本机 `10443`，规则填写 `10443`，对外提供的地址使用 `30443`。复制面板地址后请自行替换端口。TLS 卸载只使用 TCP，普通规则可用 TCP、UDP 或两者。
+入口允许范围可留空，也可用英文逗号分隔单个端口和区间。若网关把公网 `30443` 转到本机 `10443`，规则的「监听端口」填写 `10443`，「入口连接端口」填写 `30443`。面板生成的客户端连接地址会使用 `30443`，节点仍在本机监听 `10443`。连接端口留空时，生成地址沿用监听端口。TLS 卸载只使用 TCP，普通规则可用 TCP、UDP 或两者。
 
 `:41000` 沿用主控探测到的节点地址，仅替换端口。探测地址无法从其他节点或客户端访问时，请填写完整地址，例如 `nat.example.com:41000` 或 `[2001:db8::1]:41000`。安装器会保留现有值。取消映射时给安装命令追加 `--public-addr ''`，或将 `HAPPYRELAY_PUBLIC_ADDR` 设为空字符串后重启节点。部署弹窗留空时不会生成公网映射参数。
 
-旧版按规则填写的出口端口已停用。升级时为出口节点配置 `--ws-port 28888`，为需要 NAT 的入口或出口节点配置 `--public-addr :41000`，再升级主控。
+旧版按规则填写的出口端口已停用。升级时为出口节点配置 `--ws-port 28888`，出口节点经过 NAT 时再配置 `--public-addr :41000`，然后升级主控。
 
 ### 配置 TLS 入站
 
@@ -126,7 +127,7 @@ journalctl -u happyrelay-node.service -n 80 --no-pager
 
 ### NAT and inbound TLS
 
-Configure port forwarding at the gateway first. Use local ports for the ingress group and its rules. If the gateway forwards public port `30443` to local port `10443`, set `listen_port` to `10443` and give clients port `30443`. The panel copies the local port. Any node can advertise its mapped address with `--public-addr nat.example.com:41000` or `HAPPYRELAY_PUBLIC_ADDR`. Use `:41000` to keep the detected host. Only one node server can be online with a Token at a time. After the old node is offline, reuse its installation command and Token on the new server. The master retains the node rules, settings and traffic records already stored there. The new node does not take over local traffic journal entries that were not uploaded by the old server, so the old state directory does not need to be copied.
+Configure port forwarding at the gateway first. Use local ports for the ingress group and its rules. If the gateway forwards public port `30443` to local port `10443`, set `listen_port` to `10443` and the optional rule `connect_port` to `30443`. The node listens on `10443` and the panel generates client addresses using `30443`. If `connect_port` is empty, generated addresses use `listen_port`. An egress node can advertise its public tunnel address with `--public-addr nat.example.com:41000` or `HAPPYRELAY_PUBLIC_ADDR`. Use `:41000` to keep the detected host. For an ingress node, configure gateway forwarding from its public client port to the rule's local `listen_port`. The deployment dialog does not set that client-facing mapped port. Only one node server can be online with a Token at a time. After the old node is offline, reuse its installation command and Token on the new server. The master retains the node rules, settings and traffic records already stored there. The new node does not take over local traffic journal entries that were not uploaded by the old server, so the old state directory does not need to be copied.
 
 Set `tls_inbound_policy` to `0` (off), `1` (optional) or `2` (required). TLS termination forwards plaintext over TCP. Distinct SNI names can share a port if their incoming PROXY protocol settings match. The node generates self-signed certificates unless the rule provides a matching PEM `cert` and `key`. Protect backups and exported rules containing private keys.
 

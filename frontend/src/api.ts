@@ -5,6 +5,7 @@ export type Rule = {
   name: string
   paused: boolean
   listen_port: number
+  connect_port?: number
   device_group_in: number
   device_group_out: number
   config: string
@@ -33,6 +34,7 @@ export type RuleSearch = { gid_in?: string; gid_out?: string; listen_port?: stri
 export type RuleChange = {
   name?: string
   listen_port?: number
+  connect_port?: number
   device_group_in?: number
   device_group_out?: number
   protocol?: string

@@ -174,6 +174,10 @@ func (s *forwardRuleService) BatchCreateRules(ctx context.Context, user *model.U
 		}
 		save := ForwardRuleSaveRequest{Name: rule.Name, ListenPort: port, DeviceGroupIn: req.DeviceGroupIn,
 			DeviceGroupOut: &rule.DeviceGroupOut, Config: rule.Config}
+		if rule.ConnectPort > 0 {
+			connectPort := rule.ConnectPort
+			save.ConnectPort = &connectPort
+		}
 		_, err = s.CreateRule(ctx, user, folderID, save)
 		if port != 0 && errors.Is(err, ErrPortInUse) && len(rule.GetParsedConfig().TLS) == 0 {
 			save.ListenPort = 0
@@ -201,6 +205,13 @@ func parseBatchRule(line string, commonConfig map[string]interface{}, defaultOut
 		rule.Name, _ = input["name"].(string)
 		if port, ok := input["listen_port"].(float64); ok && port > 0 {
 			rule.ListenPort = int(port)
+		}
+		if rawPort, exists := input["connect_port"]; exists {
+			port, ok := rawPort.(float64)
+			if !ok || port < 0 || port > 65535 || port != math.Trunc(port) {
+				return model.ForwardRule{}, errors.New("入口连接端口必须为 1–65535，或留空")
+			}
+			rule.ConnectPort = int(port)
 		}
 		if out, ok := input["device_group_out"].(float64); ok && out > 0 {
 			rule.DeviceGroupOut = int64(out)

@@ -160,8 +160,8 @@ Authorization: Bearer <session-token>
 | 接口或消息 | 新增或变化的字段 | 使用方式 |
 | --- | --- | --- |
 | `PUT /panel/devicegroup`、`POST /panel/devicegroup/:id` | `port_range`、`config.tls_inbound_policy` | 入口只接受本机端口和区间，如 `10443,12000-12999`。留空表示不限范围。策略整数 0 关闭、1 允许、2 强制 |
-| `PUT /user/forward`、`POST /user/forward`、`POST /user/forward/:id` | `listen_port`、`tls`、`accept_proxy_protocol` | 指定本机监听端口，TLS 项可放在顶层或 `config` 内。顶层优先，省略保留原配置，`false` 或 `[]` 清除，`true` 表示兜底 |
-| `GET /user/forward`、`POST /user/forward/search_rules` | `listen_port` | 返回和筛选都使用入口本机监听端口 |
+| `PUT /user/forward`、`POST /user/forward`、`POST /user/forward/:id` | `listen_port`、`connect_port`、`tls`、`accept_proxy_protocol` | `listen_port` 指定本机监听端口；可选 `connect_port` 只用于客户端连接地址，留空或设为 0 时回退到 `listen_port`。TLS 项可放在顶层或 `config` 内。顶层优先，省略保留原配置，`false` 或 `[]` 清除，`true` 表示兜底 |
+| `GET /user/forward`、`POST /user/forward/search_rules` | `listen_port`、`connect_port` | 返回本机监听端口和可选客户端连接端口；搜索仍按 `listen_port` 筛选 |
 | `GET /user/forward/:id/diagnose` | 诊断文本 | 查看 SNI、自定义证书标识与出口公网地址，仍沿用地址显示策略 |
 | `GET /system/node/status` | `servers[].public_addr`、`servers[].tunnel_port` | 查看实例上报的公网隧道地址和本机隧道端口 |
 | 节点鉴权与规则同步 | `public_addr`、`listen_port`、`tls_inbound` | 所有节点均可上报公网映射地址。入口按 `listen_port` 原值监听。调试配置不返回证书私钥 |
@@ -174,6 +174,7 @@ Authorization: Bearer <session-token>
   "device_group_in": 1,
   "device_group_out": 2,
   "listen_port": 10443,
+  "connect_port": 30443,
   "protocol": "tcp",
   "dest": ["app.internal:8080"],
   "tls": [{"sni": "app.example.com", "alpn": ["http/1.1"]}]
