@@ -32,6 +32,7 @@ type trafficJournalState struct {
 }
 type trafficJournal struct {
 	health              atomic.Pointer[trafficStorageHealth]
+	control             atomic.Pointer[trafficControl]
 	spaceProbe          func(string) (trafficSpace, error)
 	syncDirectory       func(string) error
 	lastDurable         time.Time

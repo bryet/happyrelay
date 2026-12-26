@@ -27,14 +27,23 @@ type securityDial struct {
 	key, address, network, fingerprint string
 	revoked                            bool // ServerSecurity.mu
 }
+
+type policyState uint8
+
+const (
+	policySuspended policyState = iota // no usable policy or explicitly pending
+	policyOnline
+	policyOffline // last valid policy held across a control connection loss
+)
+
 type ServerSecurity struct {
 	Identity       *Identity
 	AllowPlaintext bool
 	mu             sync.Mutex
 	grants         map[string]securityGrant
-	peers          map[string]bool
+	peerExpiry     map[string]int64 // latest grant expiry, zero for an unlimited grant
 	status         protocol.TunnelStatus
-	connected      bool
+	state          policyState
 	closed         bool
 	active         map[*authorizedConn]string
 	stop           chan struct{}
@@ -99,7 +108,9 @@ func policyFingerprint(grants []protocol.TunnelGrant) string {
 }
 func (s *ServerSecurity) Apply(policy protocol.TunnelPolicy) protocol.TunnelStatus {
 	if policy.Pending {
-		s.Disconnected()
+		s.mu.Lock()
+		s.state = policySuspended
+		s.mu.Unlock()
 		return s.Status()
 	}
 	grants := append([]protocol.TunnelGrant(nil), policy.Grants...)
@@ -151,6 +162,11 @@ func (s *ServerSecurity) Apply(policy protocol.TunnelPolicy) protocol.TunnelStat
 		for key, old := range s.grants {
 			for _, pending := range pendingByScope[old.definition.Scope] {
 				if sameGrantShape(old.definition, pending) {
+					// After a controller restart, the egress may reconnect first.
+					// Give existing flows the new lease while the peer is pending.
+					if s.state == policyOffline && !old.pending {
+						old.leaseUntil = policy.LeaseUntil
+					}
 					old.pending = true
 					if _, fresh := entries[key]; !fresh {
 						entries[key] = old
@@ -159,14 +175,24 @@ func (s *ServerSecurity) Apply(policy protocol.TunnelPolicy) protocol.TunnelStat
 			}
 		}
 	}
-	peers := make(map[string]bool, len(entries))
+	peerExpiry := make(map[string]int64, len(entries))
 	for _, entry := range entries {
-		peers[entry.definition.Peer] = true
+		if entry.pending {
+			continue
+		}
+		g := entry.definition
+		expiry, exists := peerExpiry[g.Peer]
+		if !exists || expiry != 0 && (g.ExpiresAt == 0 || g.ExpiresAt > expiry) {
+			peerExpiry[g.Peer] = g.ExpiresAt
+		}
 	}
 	s.grants = entries
-	s.peers = peers
+	s.peerExpiry = peerExpiry
 	s.status = protocol.TunnelStatus{Fingerprint: policyFingerprint(grants), LeaseUntil: policy.LeaseUntil, Error: failure}
-	s.connected = failure == ""
+	s.state = policyOnline
+	if failure != "" {
+		s.state = policySuspended
+	}
 	s.mu.Unlock()
 	s.expire()
 	return s.Status()
@@ -178,7 +204,9 @@ func (s *ServerSecurity) AllowsPeer(peer string) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.connected && !s.closed && s.peers[peer]
+	now := time.Now().Unix()
+	expiry, ok := s.peerExpiry[peer]
+	return ok && (expiry == 0 || expiry > now) && s.readyLocked(now)
 }
 func (s *ServerSecurity) Status() protocol.TunnelStatus {
 	s.mu.Lock()
@@ -191,13 +219,47 @@ func (s *ServerSecurity) Status() protocol.TunnelStatus {
 		}
 	}
 	copy.ActiveTargets = len(s.active)
-	copy.Ready = s.connected && copy.Error == "" && copy.LeaseUntil > time.Now().Unix()
+	copy.Ready = s.readyLocked(time.Now().Unix())
 	return copy
 }
-func (s *ServerSecurity) Disconnected() { s.mu.Lock(); s.connected = false; s.mu.Unlock() }
+
+func (s *ServerSecurity) readyLocked(now int64) bool {
+	return !s.closed && (s.state == policyOffline || s.state == policyOnline && s.status.LeaseUntil > now)
+}
+
+// Disconnected keeps the last live grants in memory for the same authenticated
+// peers. A failed reconnect must neither discard them nor revive stale grants.
+func (s *ServerSecurity) Disconnected() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state == policyOnline && s.readyLocked(time.Now().Unix()) {
+		s.state = policyOffline
+	}
+}
+
+// Revoke clears the previous session's grants after an explicit control denial.
+func (s *ServerSecurity) Revoke() {
+	s.mu.Lock()
+	s.state = policySuspended
+	s.grants = nil
+	s.peerExpiry = nil
+	s.status = protocol.TunnelStatus{}
+	s.mu.Unlock()
+	s.expire()
+}
+
 func (s *ServerSecurity) validLocked(key, address, network string, now int64) (securityGrant, bool) {
 	g, ok := s.grants[key]
-	return g, ok && s.status.Error == "" && s.status.LeaseUntil > now && g.leaseUntil > now && (g.definition.ExpiresAt == 0 || g.definition.ExpiresAt > now) && g.targets[address] && (g.definition.Protocol == network || g.definition.Protocol == "all")
+	// Only the controller renewal stops offline. Explicit grant expiry, target
+	// restrictions and shutdown still apply on every dial and active-flow sweep.
+	if s.state != policyOffline || g.pending {
+		if s.status.LeaseUntil <= now || g.leaseUntil <= now {
+			return g, false
+		}
+	}
+	return g, ok && !s.closed && s.status.Error == "" &&
+		(g.definition.ExpiresAt == 0 || g.definition.ExpiresAt > now) && g.targets[address] &&
+		(g.definition.Protocol == network || g.definition.Protocol == "all")
 }
 func (s *ServerSecurity) Dial(request authorizedRequest, dial func(string, string) (net.Conn, error)) (net.Conn, error) {
 	key := grantKey(request.peer, request.scope)
@@ -211,7 +273,7 @@ func (s *ServerSecurity) Dial(request authorizedRequest, dial func(string, strin
 	}
 	s.mu.Lock()
 	grant, ok := s.validLocked(key, address, network, time.Now().Unix())
-	ok = ok && s.connected && !grant.pending && s.retiring+s.retiringDials < 16
+	ok = ok && s.state != policySuspended && !grant.pending && s.retiring+s.retiringDials < 16
 	var preparing *securityDial
 	var admission *resource.Lease
 	var operation *resource.Pending
@@ -264,7 +326,7 @@ func (s *ServerSecurity) Dial(request authorizedRequest, dial func(string, strin
 		return nil, e
 	}
 	current, valid := s.validLocked(key, address, network, time.Now().Unix())
-	valid = valid && !preparing.revoked && e == nil && s.connected && !current.pending && current.fingerprint == grant.fingerprint && s.retiring+s.retiringDials < 16
+	valid = valid && !preparing.revoked && e == nil && s.state != policySuspended && !current.pending && current.fingerprint == grant.fingerprint && s.retiring+s.retiringDials < 16
 	if valid {
 		owned.pendingOperation = nil
 		s.active[owned] = key
@@ -373,7 +435,7 @@ func (s *ServerSecurity) Close() {
 		close(s.stop)
 		s.mu.Lock()
 		s.status.LeaseUntil = 0
-		s.connected = false
+		s.state = policySuspended
 		s.closed = true
 		s.mu.Unlock()
 		s.expire()

@@ -12,6 +12,7 @@ const (
 	trafficBacklogLimit  = 16384
 	trafficStorageFloor  = 64 << 20
 	trafficStorageResume = 128 << 20
+	trafficAckTimeout    = 90 * time.Second
 )
 
 type trafficSpace struct {
@@ -32,14 +33,54 @@ type trafficStorageHealth struct {
 	DurabilityUncertain bool
 }
 
-// Only the checkpoint/ACK owner probes the filesystem. Business admission reads
-// one immutable atomic snapshot and never waits for journal I/O or its mutex.
+type trafficControl struct {
+	connectedAt time.Time
+	denied      bool
+}
+
+func (j *trafficJournal) controlConnected() {
+	j.control.Store(&trafficControl{connectedAt: time.Now()})
+}
+
+func (j *trafficJournal) controlDisconnected() {
+	j.control.Store(nil)
+}
+
+func (j *trafficJournal) controlDenied() {
+	j.control.Store(&trafficControl{denied: true})
+}
+
+func (j *trafficJournal) admission(s *trafficStorageHealth) (bool, string) {
+	if s == nil {
+		return false, "uninitialized"
+	}
+	if !s.Allowed {
+		return false, s.Reason
+	}
+	if time.Since(s.checkedAt) > 10*time.Second {
+		return false, "storage_health_stale"
+	}
+	// The batch stays durable across outages. Start its ACK timeout when
+	// both the batch and an authenticated control session are available.
+	if control := j.control.Load(); control != nil {
+		if control.denied {
+			return false, "control_denied"
+		}
+		if !s.pendingSince.IsZero() && time.Since(s.pendingSince) >= trafficAckTimeout && time.Since(control.connectedAt) >= trafficAckTimeout {
+			return false, "pending_ack_stalled"
+		}
+	}
+	return true, s.Reason
+}
+
+// Only the checkpoint/ACK owner probes the filesystem. Business admission
+// reads atomic snapshots and never waits for journal I/O or its mutex.
 func (j *trafficJournal) allowNewTraffic() bool {
 	if j == nil {
 		return false
 	}
-	s := j.health.Load()
-	return s != nil && s.Allowed && time.Since(s.checkedAt) <= 10*time.Second && (s.pendingSince.IsZero() || time.Since(s.pendingSince) < 90*time.Second)
+	allowed, _ := j.admission(j.health.Load())
+	return allowed
 }
 func (j *trafficJournal) refreshStorage(size int, writeErr error) {
 	probe := j.spaceProbe
@@ -99,13 +140,6 @@ func (j *trafficJournal) storageStats() diagnostics.TrafficStorageStats {
 	if s == nil {
 		return diagnostics.TrafficStorageStats{Reason: "uninitialized"}
 	}
-	allowed, reason := s.Allowed, s.Reason
-	if allowed && !j.allowNewTraffic() {
-		allowed = false
-		reason = "storage_health_stale"
-		if !s.pendingSince.IsZero() && time.Since(s.pendingSince) >= 90*time.Second {
-			reason = "pending_ack_stalled"
-		}
-	}
+	allowed, reason := j.admission(s)
 	return diagnostics.TrafficStorageStats{AdmissionAllowed: allowed, Reason: reason, AvailableBytes: s.Available, AvailableInodes: s.AvailableInodes, JournalBytes: s.JournalBytes, CheckedAtMS: s.CheckedAtMS, LastDurableMS: s.LastDurableMS, DurabilityUncertain: s.DurabilityUncertain, MinFreeBytes: trafficStorageFloor, ResumeFreeBytes: trafficStorageResume, JournalLimitBytes: trafficJournalLimit}
 }

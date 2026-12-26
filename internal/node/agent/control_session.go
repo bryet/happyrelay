@@ -49,7 +49,6 @@ func (a *Agent) connectAndRun() error {
 	conn.SetReadLimit(protocol.MaxControlBytes)
 	connCtx, cancel := context.WithCancel(a.ctx)
 	defer cancel()
-	defer a.security.Disconnected()
 
 	a.writeMu.Lock()
 	a.conn = conn
@@ -68,14 +67,20 @@ func (a *Agent) connectAndRun() error {
 		return err
 	}
 	if !auth.Success {
+		a.rejectControlSession()
 		logrus.Errorf("鉴权失败: %s", auth.Message)
 		time.Sleep(5 * time.Second)
 		return nil
 	}
 	plan, err := a.prepareControlSession(auth)
 	if err != nil {
+		a.rejectControlSession()
 		return err
 	}
+	defer a.security.Disconnected()
+	j := a.journal()
+	j.controlConnected()
+	defer j.controlDisconnected()
 	a.authenticated = true
 	authSpan.End()
 	authEnded = true
@@ -89,6 +94,15 @@ func (a *Agent) connectAndRun() error {
 
 	go a.runControlReports(connCtx, conn)
 	return a.readControlMessages(connCtx, conn, plan, refresh)
+}
+
+// A rejected session must not leave the node forwarding indefinitely under
+// its previous identity. A transport error alone never takes this path.
+func (a *Agent) rejectControlSession() {
+	a.security.Revoke()
+	if j := a.journal(); j != nil {
+		j.controlDenied()
+	}
 }
 
 func (a *Agent) dialControl() (*websocket.Conn, error) {
