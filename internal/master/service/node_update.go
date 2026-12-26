@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -12,17 +10,19 @@ import (
 	"time"
 
 	"happyrelay/internal/master/middleware"
+	"happyrelay/internal/noderelease"
 	"happyrelay/pkg/protocol"
 
 	"github.com/sirupsen/logrus"
 )
 
 type NodeUpdateStatus struct {
-	ID     string `json:"id"`
-	NodeID uint   `json:"node_id"`
-	State  string `json:"state"`
-	SHA256 string `json:"sha256"`
-	Error  string `json:"error,omitempty"`
+	ID            string `json:"id"`
+	NodeID        uint   `json:"node_id"`
+	State         string `json:"state"`
+	SHA256        string `json:"sha256"`
+	ArchiveSHA256 string `json:"archive_sha256"`
+	Error         string `json:"error,omitempty"`
 }
 
 type nodeUpdateJob struct {
@@ -51,7 +51,7 @@ func (m *NodeManager) QueueNodeUpdates(ctx context.Context, htmlPath string, own
 	}
 	now := time.Now()
 	nodes := make([]*ConnectedNode, 0, len(handles))
-	releases := make(map[string]string, 2)
+	releases := make(map[string]noderelease.Digests, 2)
 	seen := make(map[string]bool, len(handles))
 	for _, handle := range handles {
 		if _, err := ownedNodeKey(ctx, owner, handle); err != nil {
@@ -70,14 +70,17 @@ func (m *NodeManager) QueueNodeUpdates(ctx context.Context, htmlPath string, own
 		if !cap.Update || protocol.NodeReleaseName(cap.Arch) == "" || len(cap.Build) != 64 {
 			return nil, fmt.Errorf("节点 #%d 未启用 HTTPS 远程更新", node.ID)
 		}
-		if releases[cap.Arch] == "" {
-			hash, err := publishedNodeDigest(htmlPath, cap.Arch)
+		if !cap.ArchiveUpdate {
+			return nil, fmt.Errorf("节点 #%d 不支持压缩包更新，请先使用节点部署命令重新安装一次", node.ID)
+		}
+		if _, ok := releases[cap.Arch]; !ok {
+			hash, err := publishedNodeDigests(htmlPath, cap.Arch)
 			if err != nil {
 				return nil, err
 			}
 			releases[cap.Arch] = hash
 		}
-		if releases[cap.Arch] == cap.Build {
+		if releases[cap.Arch].Binary == cap.Build {
 			return nil, fmt.Errorf("节点 #%d 已运行当前发行包", node.ID)
 		}
 		nodes = append(nodes, node)
@@ -99,12 +102,13 @@ func (m *NodeManager) QueueNodeUpdates(ctx context.Context, htmlPath string, own
 	results := make([]NodeUpdateStatus, 0, len(nodes))
 	for _, node := range nodes {
 		id := middleware.GenerateToken()
+		hash := releases[node.Maintenance.Arch]
 		job := &nodeUpdateJob{
-			NodeUpdateStatus: NodeUpdateStatus{ID: id, NodeID: node.ID, State: "queued", SHA256: releases[node.Maintenance.Arch]},
+			NodeUpdateStatus: NodeUpdateStatus{ID: id, NodeID: node.ID, State: "queued", SHA256: hash.Binary, ArchiveSHA256: hash.Archive},
 			owner:            owner, node: node, created: now,
 		}
 		m.updates[id] = job
-		if !sendMaintenance(node, protocol.MsgTypeNodeUpdate, protocol.NodeUpdateRequest{ID: id, SHA256: job.SHA256}) {
+		if !sendMaintenance(node, protocol.MsgTypeNodeUpdate, protocol.NodeUpdateRequest{ID: id, SHA256: job.SHA256, ArchiveSHA256: job.ArchiveSHA256}) {
 			job.State, job.Error = "failed", "节点控制通道不可用，未能下发"
 		}
 		logrus.WithFields(logrus.Fields{"actor_id": owner, "node_id": node.ID, "update_state": job.State, "release_sha256": job.SHA256}).Info("节点更新")
@@ -157,21 +161,16 @@ func (m *NodeManager) observeUpdateRestart(node *ConnectedNode) {
 	}
 }
 
-func publishedNodeDigest(htmlPath, arch string) (string, error) {
+func publishedNodeDigests(htmlPath, arch string) (noderelease.Digests, error) {
 	filename := filepath.Join(htmlPath, "download", protocol.NodeReleaseName(arch))
-	binary, err := os.Open(filename)
+	archive, err := os.Open(filename)
 	if err != nil {
-		return "", errors.New("主控尚未发布对应架构的节点程序")
+		return noderelease.Digests{}, fmt.Errorf("主控尚未发布节点压缩包 %s", filepath.Base(filename))
 	}
-	defer binary.Close()
-	info, err := binary.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > protocol.MaxNodeRelease {
-		return "", errors.New("已发布节点程序大小无效")
+	defer archive.Close()
+	info, err := archive.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > noderelease.MaxArchiveSize {
+		return noderelease.Digests{}, errors.New("已发布节点压缩包大小无效")
 	}
-	digest := sha256.New()
-	n, err := io.Copy(digest, io.LimitReader(binary, protocol.MaxNodeRelease+1))
-	if err != nil || n != info.Size() {
-		return "", errors.New("无法读取完整的已发布节点程序")
-	}
-	return hex.EncodeToString(digest.Sum(nil)), nil
+	return noderelease.Extract(io.Discard, archive)
 }

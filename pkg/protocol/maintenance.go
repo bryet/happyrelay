@@ -10,10 +10,11 @@ const (
 )
 
 type NodeMaintenance struct {
-	Terminal bool   `json:"terminal,omitempty"`
-	Update   bool   `json:"update,omitempty"`
-	Arch     string `json:"arch,omitempty"`
-	Build    string `json:"build,omitempty"`
+	Terminal      bool   `json:"terminal,omitempty"`
+	Update        bool   `json:"update,omitempty"`
+	ArchiveUpdate bool   `json:"archive_update,omitempty"`
+	Arch          string `json:"arch,omitempty"`
+	Build         string `json:"build,omitempty"`
 }
 
 type TerminalFrame struct {
@@ -23,8 +24,9 @@ type TerminalFrame struct {
 }
 
 type NodeUpdateRequest struct {
-	ID     string `json:"id"`
-	SHA256 string `json:"sha256"`
+	ID            string `json:"id"`
+	SHA256        string `json:"sha256"` // installed executable, also reported as Build
+	ArchiveSHA256 string `json:"archive_sha256"`
 }
 
 type NodeUpdateReport struct {
@@ -33,11 +35,11 @@ type NodeUpdateReport struct {
 	Error string `json:"error,omitempty"`
 }
 
-// NodeReleaseName is shared by Master and Node when distributing node binaries.
+// NodeReleaseName matches the archives distributed in the master release.
 func NodeReleaseName(arch string) string {
 	switch arch {
 	case "amd64", "arm64":
-		return "node_linux_" + arch
+		return "happyrelay-node-linux-" + arch + ".tar.gz"
 	default:
 		return ""
 	}

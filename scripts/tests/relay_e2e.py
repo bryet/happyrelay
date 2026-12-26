@@ -13,6 +13,7 @@ import socket
 import ssl
 import struct
 import subprocess
+import tarfile
 import tempfile
 import threading
 import time
@@ -553,7 +554,7 @@ def check_maintenance(master_bin, node_bin, work_dir):
          "-keyout", key_path, "-out", cert_path, "-days", "2", "-config", ext_path])
 
     arch = "arm64" if os.uname().machine in ("aarch64", "arm64") else "amd64"
-    rel_name = f"node_linux_{arch}"
+    rel_name = f"happyrelay-node-linux-{arch}.tar.gz"
     node_exec = os.path.join(p1, "live_node")
     shutil.copy2(node_bin, node_exec)
     os.chmod(node_exec, 0o755)
@@ -567,8 +568,12 @@ def check_maintenance(master_bin, node_bin, work_dir):
     v2_sha = hashlib.sha256(open(v2_stage, "rb").read()).hexdigest()
     assert v1_sha != v2_sha
 
-    rel_bin = os.path.join(dl_dir, rel_name)
-    shutil.copy2(v2_stage, rel_bin)
+    archive = pathlib.Path(dl_dir) / rel_name
+    with tarfile.open(archive, "w:gz") as package:
+        package.add(REPO_ROOT / "scripts/release/node.env", arcname="happyrelay/node/config/node.env")
+        package.add(v2_stage, arcname="happyrelay/node/bin/node")
+        package.add(REPO_ROOT / "scripts/release/start-node.sh", arcname="happyrelay/node/start-node.sh")
+    archive_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
 
     master_port = free_port("127.0.0.1")
     proxy_port = free_port("127.0.0.1")
@@ -674,10 +679,33 @@ tls-key: ""
         term_ws = None
         print("[PASS] 5. Reverse-proxy HTTPS Remote Terminal PTY WebSocket executed command & returned live output", flush=True)
 
+        # A bad release must leave the working program and its backup untouched.
+        good_archive = archive.with_suffix(".saved")
+        archive.rename(good_archive)
+        archive.write_bytes(b"not a gzip archive")
+        _, invalid = api(proxy_url, "POST", "/api/v1/system/node/update", {"target": [handle]}, jwt, client_ssl)
+        assert invalid["code"] != 0 and "gzip" in invalid["msg"], invalid
+        with tarfile.open(archive, "w:gz") as package:
+            package.add(REPO_ROOT / "scripts/release/node.env", arcname="happyrelay/node/bin/node")
+        _, invalid = api(proxy_url, "POST", "/api/v1/system/node/update", {"target": [handle]}, jwt, client_ssl)
+        invalid_id = invalid["data"][0]["id"]
+
+        def rejected():
+            _, result = api(proxy_url, "GET", f"/api/v1/system/node/update/{invalid_id}", token=jwt, ctx=client_ssl)
+            return result["data"] if result["data"]["state"] == "failed" else None
+
+        failed = wait_until("invalid executable rejected", rejected, timeout=10)
+        assert "节点程序无效" in failed["error"], failed
+        assert hashlib.sha256(pathlib.Path(node_exec).read_bytes()).hexdigest() == v1_sha
+        assert not os.path.exists(node_exec + ".previous") and sup_proc_holder["restarts"] == 0
+        good_archive.replace(archive)
+        print("[PASS] Invalid archive and invalid executable both rejected before replacement", flush=True)
+
         # Test 6: Real Reverse-Proxy OTA Upgrade E2E (v1 -> v2)
         _, upd_resp = api(proxy_url, "POST", "/api/v1/system/node/update", {"target": [handle]}, jwt, client_ssl)
         jobs = upd_resp["data"]
         assert len(jobs) == 1 and jobs[0]["state"] == "queued", f"unexpected update jobs: {upd_resp}"
+        assert jobs[0]["sha256"] == v2_sha and jobs[0]["archive_sha256"] == archive_sha, jobs
         job_id = jobs[0]["id"]
 
         def ota_succeeded():
@@ -691,8 +719,12 @@ tls-key: ""
         new_sha = hashlib.sha256(open(node_exec, "rb").read()).hexdigest()
         assert new_sha == v2_sha, f"Replaced binary SHA mismatch: got {new_sha} want {v2_sha}"
         assert os.path.isfile(node_exec + ".previous"), "Expected .previous backup file after OTA upgrade"
+        assert hashlib.sha256(pathlib.Path(node_exec + ".previous").read_bytes()).hexdigest() == v1_sha
         assert sup_proc_holder["restarts"] >= 1, "Expected node process to restart during OTA"
-        print(f"[PASS] 6. Reverse-proxy HTTPS OTA Upgrade verified (v1 -> v2, .previous backup & state={done_job['state']})", flush=True)
+        current = ota_node_ready()
+        _, repeated = api(proxy_url, "POST", "/api/v1/system/node/update", {"target": [current["handle"]]}, jwt, client_ssl)
+        assert repeated["code"] != 0 and "已运行当前发行包" in repeated["msg"], repeated
+        print(f"[PASS] 6. HTTPS .tar.gz upgrade verified (v1 -> v2, backup, duplicate detection & state={done_job['state']})", flush=True)
     finally:
         stop_sup.set()
         if term_ws:

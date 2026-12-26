@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
+	"debug/elf"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"runtime"
 	"time"
 
+	"happyrelay/internal/noderelease"
 	"happyrelay/pkg/protocol"
 
 	"github.com/gorilla/websocket"
@@ -33,6 +35,7 @@ func maintenanceCapabilities(cfg NodeConfig) *protocol.NodeMaintenance {
 			n, err := io.Copy(digest, io.LimitReader(exe, protocol.MaxNodeRelease+1))
 			if err == nil && n > 0 && n <= protocol.MaxNodeRelease {
 				cap.Update, cap.Arch, cap.Build = true, runtime.GOARCH, hex.EncodeToString(digest.Sum(nil))
+				cap.ArchiveUpdate = true
 			}
 		}
 	}
@@ -73,7 +76,7 @@ func (a *Agent) runNodeUpdate(ctx context.Context, conn *websocket.Conn, job pro
 		fail(errors.New("无法确定当前节点程序路径"))
 		return
 	}
-	err = installNodeRelease(ctx, a.cfg.MasterURL, executable, a.maintenance.Arch, job.SHA256)
+	err = installNodeRelease(ctx, a.cfg.MasterURL, executable, a.maintenance.Arch, job)
 	if err != nil {
 		fail(err)
 		return
@@ -87,22 +90,26 @@ func (a *Agent) runNodeUpdate(ctx context.Context, conn *websocket.Conn, job pro
 	close(a.restart)
 }
 
-func installNodeRelease(ctx context.Context, master, executable, arch, expected string) error {
-	decoded, err := hex.DecodeString(expected)
+func installNodeRelease(ctx context.Context, master, executable, arch string, job protocol.NodeUpdateRequest) error {
 	release := protocol.NodeReleaseName(arch)
-	if err != nil || len(decoded) != sha256.Size || release == "" {
-		return errors.New("更新摘要或节点架构无效")
+	if release == "" {
+		return errors.New("不支持的节点架构")
+	}
+	for _, digest := range []string{job.SHA256, job.ArchiveSHA256} {
+		if decoded, err := hex.DecodeString(digest); err != nil || len(decoded) != sha256.Size {
+			return errors.New("节点压缩包或程序的更新摘要无效")
+		}
 	}
 	endpoint, err := url.Parse(master)
 	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
 		return errors.New("节点更新需要受信任的 HTTPS 主控")
 	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	binary, err := fetchRelease(ctx, client, endpoint.JoinPath("download", release).String(), protocol.MaxNodeRelease)
+	archive, err := fetchRelease(ctx, client, endpoint.JoinPath("download", release).String(), noderelease.MaxArchiveSize)
 	if err != nil {
-		return fmt.Errorf("下载节点程序失败: %w", err)
+		return fmt.Errorf("下载节点压缩包失败: %w", err)
 	}
-	defer binary.Close()
+	defer archive.Close()
 
 	current, err := os.Stat(executable)
 	if err != nil || !current.Mode().IsRegular() {
@@ -114,13 +121,21 @@ func installNodeRelease(ctx context.Context, master, executable, arch, expected 
 	}
 	defer os.Remove(staged.Name())
 	defer staged.Close()
-	digest := sha256.New()
-	n, err := io.Copy(io.MultiWriter(staged, digest), binary)
-	if err != nil || n == 0 || n > protocol.MaxNodeRelease {
-		return errors.New("节点程序下载不完整或大小超限")
+	digests, err := noderelease.Extract(staged, archive)
+	if err != nil {
+		return err
 	}
-	if hex.EncodeToString(digest.Sum(nil)) != expected {
+	if digests.Archive != job.ArchiveSHA256 {
+		return errors.New("节点压缩包摘要与更新任务不匹配")
+	}
+	if digests.Binary != job.SHA256 {
 		return errors.New("节点程序摘要与更新任务不匹配")
+	}
+	// A mislabeled archive would otherwise make the service unable to restart.
+	image, err := elf.NewFile(staged)
+	if err != nil || image.Class != elf.ELFCLASS64 || image.Data != elf.ELFDATA2LSB ||
+		(arch == "amd64" && image.Machine != elf.EM_X86_64) || (arch == "arm64" && image.Machine != elf.EM_AARCH64) {
+		return errors.New("压缩包内的节点程序无效或与本机架构不匹配")
 	}
 	if err := staged.Chmod(current.Mode().Perm()); err != nil {
 		return errors.New("无法设置节点程序权限")
@@ -153,6 +168,7 @@ func fetchRelease(ctx context.Context, client *http.Client, address string, limi
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Accept-Encoding", "identity")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, errors.New("无法连接发布端点")

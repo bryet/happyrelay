@@ -162,6 +162,12 @@ tail -n 100 /opt/happyrelay/node/logs/node.log
 
 升级前备份主控数据库和节点 `/opt/happyrelay/node/data/state`，升级时保留原配置和状态目录。
 
+### 从控制台更新节点
+
+在「节点探针」中可更新单台节点、批量更新或更新全部可升级节点。主控按节点架构从 `public/download/` 读取 `happyrelay-node-linux-amd64.tar.gz` 或 `happyrelay-node-linux-arm64.tar.gz`。节点通过 HTTPS 下载对应压缩包，校验压缩包及包内程序的 SHA-256，只替换 `happyrelay/node/bin/node` 对应的运行程序。旧程序保存在同目录的 `node.previous`，本地配置和流量账本保留。节点重启后，主控核对运行程序的摘要并确认升级结果。
+
+远程更新需要 HTTPS 主控、systemd 托管并启用 `HAPPYRELAY_REMOTE_UPDATE="1"`。手动部署时请确保服务使用 `Restart=always`，以便更新完成后自动重启。只支持旧版裸文件更新的节点需先使用当前主控提供的部署命令重新安装一次。
+
 ## 节点离线安装
 
 节点压缩包已经传到节点服务器时，在主控的节点部署弹窗选择“离线安装”，选对应架构并填写节点服务器上的压缩包绝对路径，然后复制生成的命令到该节点执行。命令会从压缩包安装节点程序和服务文件，写入当前节点令牌、节点类型及主控地址，并启用节点服务。它不下载在线安装脚本或节点程序，也不要求压缩包内另带安装脚本。

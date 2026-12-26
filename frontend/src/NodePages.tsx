@@ -411,7 +411,9 @@ export function Nodes({ context, compact, userId }: { context: Context; compact:
   const targets = selected.filter(handle => eligible.has(handle))
   const detail = rows.find(row => row.id === details)
   function updateNodes(nodes: string[], title: string, description: string, all = false) {
-    operations.open({ title, description, run: async () => {
+    operations.open({ title, description: <><p>{description}</p>
+      <p>节点将从主控下载对应架构的 .tar.gz 压缩包，校验后替换节点程序并重启。配置和数据会保留。</p>
+    </>, run: async () => {
       const jobs: UpdateJob[] = []
       const failed: { node: string; error: string }[] = []
       for (const target of all ? nodes.map(node => [node]) : [nodes]) {
@@ -493,7 +495,7 @@ export function Nodes({ context, compact, userId }: { context: Context; compact:
         <IconAction label="详情" icon={<Info size={16} />} onClick={() => setDetails(row.id)} />
         {server.remote_terminal === true && <IconAction label="终端" href={`#/terminal/${handle}`} icon={<TerminalSquare size={16} />} />}
         <IconAction label="更新" tooltip="更新节点" icon={<ArrowUpCircle size={16} />} disabled={server.remote_update !== true} onClick={() => updateNodes([string(server.handle)],
-          '更新节点', `「${string(row.name)}」将安装主控发布的节点程序并重启。`)} />
+          '更新节点', `即将更新「${string(row.name)}」。`)} />
         {string(row.gType) === 'DeviceGroupType_OutboundBySite' && <IconAction label="权重" tooltip="调整权重" icon={<SlidersHorizontal size={16} />} onClick={() => operations.open({ title: '调整节点权重', initial: { value: server.weight },
           fields: [{ key: 'value', label: '权重', type: 'number', min: 0, max: 10, step: 1, required: true }],
           run: async data => { await operations.mutate(`/system/node/weight/${row.gid ?? row.id}/${handle}`, 'PUT', data); initial.refresh() },
@@ -523,7 +525,7 @@ export function Nodes({ context, compact, userId }: { context: Context; compact:
   return <><PageTitle title="节点探针" description={streaming ? '实时更新已连接' : '使用最近一次节点快照'}>
     <a className="button" href={compact ? '#/nodes' : '#/nodes/compact'}>{compact ? '详细视图' : '紧凑视图'}</a>
     <button className="button" disabled={!targets.length} onClick={() => updateNodes(targets, '批量更新节点',
-      `选中的 ${targets.length} 台节点将安装主控发布的节点程序并重启。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>
+      `即将更新选中的 ${targets.length} 台节点。`)}>批量更新{targets.length ? `（${targets.length}）` : ''}</button>
     <button className="button" disabled={!eligible.size} onClick={() => updateNodes([...eligible], '更新所有可升级节点',
       `逐台提交 ${eligible.size} 个更新请求，结果按节点显示。`, true)}>更新全部可升级节点</button>
     <button className="button" disabled={!offline} onClick={() => operations.open({ title: '清理离线节点',
